@@ -71,6 +71,8 @@ export interface Task {
   enabled?: boolean;
   /** Last time the reminder actually fired. */
   lastTriggeredAt?: string;
+  /** One-off snooze timestamp, stored locally so the dashboard reflects it. */
+  snoozedUntil?: string;
   createdAt: string;
 }
 

@@ -11,13 +11,24 @@ const isRepeating = (t: Task) => !!t.repeat && t.repeat.unit !== "none";
 export const getReminderBucket = (task: Task, now: Date = new Date()): ReminderBucket => {
   if (task.completed) return "completed";
   if (task.enabled === false) return "disabled";
-  if (!task.dueDate) return "nodate";
-  const due = new Date(`${task.dueDate}T${task.dueTime || "23:59"}:00`);
+  if (!task.dueDate && !task.snoozedUntil) return "nodate";
+  const due = task.snoozedUntil
+    ? new Date(task.snoozedUntil)
+    : new Date(`${task.dueDate}T${task.dueTime || "23:59"}:00`);
+  if (!Number.isFinite(due.getTime())) return "nodate";
   // Repeating reminders roll forward, so they are never "missed".
-  if (!isRepeating(task) && due.getTime() < now.getTime()) return "missed";
-  if (task.dueDate === ymd(now)) return "today";
-  if (task.dueDate < ymd(now)) return isRepeating(task) ? "today" : "missed";
+  if (!task.snoozedUntil && !isRepeating(task) && due.getTime() < now.getTime()) return "missed";
+  if (!task.snoozedUntil && task.dueDate && task.dueDate < ymd(now)) return isRepeating(task) ? "today" : "missed";
+  if (ymd(due) === ymd(now)) return "today";
+  if (due.getTime() < now.getTime()) return "missed";
   return "upcoming";
+};
+
+/** New reminders require a title and an actual future date and time. */
+export const isValidFutureReminder = (title: string, dueDate: string, dueTime: string, now: Date = new Date()) => {
+  if (!title.trim() || !dueDate || !dueTime) return false;
+  const due = new Date(`${dueDate}T${dueTime}:00`);
+  return Number.isFinite(due.getTime()) && due.getTime() > now.getTime();
 };
 
 /** Early reminders must never ring as a Strong alarm — they are always a light heads-up. */

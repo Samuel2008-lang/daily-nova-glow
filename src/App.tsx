@@ -32,8 +32,12 @@ import { rescheduleAllTaskNotifications } from "./lib/task-reminders";
 import { completeReminder, snoozeReminder } from "./lib/reminder-actions";
 import type { ReminderActionPayload } from "./lib/reminder-actions";
 import { Button } from "./components/ui/button";
-import { Card } from "./components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
 import FormatPickerHost from "./components/FormatPicker";
+import { AlarmClock, BellRing, Bell, CalendarDays, Clock3 } from "lucide-react";
+import { playSound, startVibration, stopVibration } from "./lib/alarm-audio";
+import { plainText } from "./lib/rich-text";
+import { SNOOZE_OPTIONS } from "./lib/reminder-status";
 
 const queryClient = new QueryClient();
 
@@ -57,6 +61,7 @@ const NotificationRouter = () => {
             alertLevel: extra.alertLevel,
             notificationSound: extra.notificationSound,
             snoozeMinutes: Number(extra.snoozeMinutes || 10),
+            vibrationEnabled: extra.vibrationEnabled !== false,
           };
 
           if (actionId === "complete") {
@@ -87,6 +92,7 @@ const NotificationRouter = () => {
                 alertLevel: extra.alertLevel,
                 notificationSound: extra.notificationSound,
                 snoozeMinutes: Number(extra.snoozeMinutes || 10),
+                vibrationEnabled: extra.vibrationEnabled !== false,
               } satisfies ReminderActionPayload,
             }));
           }
@@ -103,47 +109,81 @@ const NotificationRouter = () => {
 
 const FullScreenReminderOverlay = () => {
   const [reminder, setReminder] = useState<ReminderActionPayload | null>(null);
-  const [thumb, setThumb] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  const [snoozeMinutes, setSnoozeMinutes] = useState(10);
 
   useEffect(() => {
-    const onReminder = (event: Event) => setReminder((event as CustomEvent<ReminderActionPayload>).detail);
+    const onReminder = (event: Event) => {
+      const next = (event as CustomEvent<ReminderActionPayload>).detail;
+      setReminder(next);
+      setSnoozeMinutes(SNOOZE_OPTIONS.includes(Number(next.snoozeMinutes)) ? Number(next.snoozeMinutes) : 10);
+    };
     window.addEventListener("dailynova:reminder-alert", onReminder);
     return () => window.removeEventListener("dailynova:reminder-alert", onReminder);
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    setThumb(null);
-    if (!reminder?.taskId) return;
-    const task = storage.getTasks().find((t) => t.id === reminder.taskId);
-    const first = task?.imageIds?.[0];
-    if (!first) return;
-    import("./lib/reminder-images").then(({ reminderImages }) =>
-      reminderImages.get(first).then((img) => { if (!cancelled && img) setThumb(img.dataUrl); })
-    );
-    return () => { cancelled = true; };
-  }, [reminder?.taskId]);
+    if (!reminder) return;
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, [reminder?.taskId, reminder?.visibleId]);
+
+  useEffect(() => {
+    if (!reminder || reminder.alertLevel !== "strong") return;
+    const stopAlarm = playSound(reminder.notificationSound || "system_alarm", true);
+    if (reminder.vibrationEnabled !== false) startVibration();
+    return () => {
+      stopAlarm();
+      stopVibration();
+    };
+  }, [reminder?.taskId, reminder?.visibleId, reminder?.alertLevel, reminder?.notificationSound, reminder?.vibrationEnabled]);
 
   if (!reminder) return null;
 
   const task = storage.getTasks().find((t) => t.id === reminder.taskId);
-  const title = task?.memo || task?.title || reminder.title || "Reminder";
-  const strong = reminder.alertLevel === "strong";
+  const title = task?.title || reminder.title || "Reminder";
+  const fullMemo = plainText(task?.memo || task?.description || "");
+  const description = task?.description || fullMemo.split("\n").filter((line) => line.trim() && line.trim() !== title.trim()).join("\n").trim();
+  const scheduledAt = task?.dueDate ? new Date(`${task.dueDate}T${task.dueTime || "00:00"}:00`) : null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background/95 backdrop-blur-xl px-6 animate-fade-in">
-      <Card className={`glass w-full max-w-sm p-6 text-center border-primary/40 ${strong ? "animate-pulse-glow" : ""}`}>
-        {thumb && (
-          <img src={thumb} alt="" className="w-full h-40 object-cover rounded-lg mb-4" />
-        )}
-        <div className="mx-auto mb-4 h-12 w-12 rounded-2xl bg-primary/20 flex items-center justify-center text-2xl">🔔</div>
-        <p className="text-[10px] uppercase tracking-[0.3em] text-primary mb-2">{strong ? "Alarm" : "Reminder"}</p>
-        <h2 className="text-xl font-bold text-foreground mb-6 whitespace-pre-wrap">{title}</h2>
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="outline" onClick={async () => { await snoozeReminder(reminder); setReminder(null); }}>Snooze</Button>
-          <Button onClick={async () => { await completeReminder(reminder); setReminder(null); }}>Complete</Button>
+    <div role="dialog" aria-modal="true" aria-label="Strong reminder alarm" className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col bg-background px-6 py-6 animate-fade-in">
+      <header className="flex items-center justify-between border-b border-border/50 pb-4">
+        <div className="flex items-center gap-2 text-primary"><AlarmClock className="h-5 w-5" /><span className="text-xs font-semibold uppercase">Strong alarm</span></div>
+        <span className="text-xs text-muted-foreground">Daily Nova</span>
+      </header>
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center text-center">
+        <div className="mb-8 flex items-center gap-2 text-sm text-muted-foreground">
+          <CalendarDays className="h-4 w-4" />
+          <span>{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</span>
+          {scheduledAt && Number.isFinite(scheduledAt.getTime()) && <><span aria-hidden="true">·</span><Clock3 className="h-4 w-4" /><span>Due {scheduledAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></>}
         </div>
-      </Card>
+        <div className="font-mono text-6xl font-semibold tabular-nums text-foreground" aria-label={now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}>
+          {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+        </div>
+        <div aria-hidden="true" className="my-8 flex h-10 items-center gap-1.5 text-primary">
+          {Array.from({ length: 11 }, (_, i) => <span key={i} className="w-1 rounded-full bg-current animate-wave" style={{ height: `${12 + ((i * 13) % 25)}px`, animationDelay: `${i * 70}ms` }} />)}
+        </div>
+        <div className="mb-8 max-w-md">
+          <h1 className="text-3xl font-bold text-foreground">{title}</h1>
+          {description && <p className="mt-3 whitespace-pre-wrap text-base text-muted-foreground">{description}</p>}
+        </div>
+        <div className="w-full max-w-sm space-y-3">
+          <div className="flex items-center justify-center gap-3">
+            <span className="text-sm text-muted-foreground">Snooze for</span>
+            <Select value={String(snoozeMinutes)} onValueChange={(value) => setSnoozeMinutes(Number(value))}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>{SNOOZE_OPTIONS.map((minutes) => <SelectItem key={minutes} value={String(minutes)}>{minutes} minutes</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <Button variant="outline" className="h-14 w-full gap-2 text-base" onClick={async () => { await snoozeReminder({ ...reminder, snoozeMinutes }); setReminder(null); }}>
+            <BellRing className="h-5 w-5" /> Snooze
+          </Button>
+          <Button className="h-14 w-full gap-2 text-base" onClick={async () => { await completeReminder(reminder); setReminder(null); }}>
+            <Bell className="h-5 w-5" /> Mark as completed
+          </Button>
+        </div>
+      </main>
     </div>
   );
 };

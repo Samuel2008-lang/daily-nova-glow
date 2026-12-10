@@ -1,5 +1,6 @@
 import { storage, Task } from "@/lib/storage";
 import { notificationService } from "@/lib/notifications";
+import { earlyReminderLevel } from "@/lib/reminder-status";
 
 const minutes = (value: number) => value * 60 * 1000;
 
@@ -67,23 +68,28 @@ export const parseTaskReminder = (text: string): Pick<Task, "dueDate" | "dueTime
 };
 
 export const scheduleTaskNotifications = async (task: Task) => {
-  if (!task.dueDate || !task.dueTime) return;
+  if (task.enabled === false || !task.dueDate || !task.dueTime || task.completed) {
+    await cancelTaskNotifications(task);
+    return;
+  }
   let taskTime = new Date(`${task.dueDate}T${task.dueTime}`);
   if (Number.isNaN(taskTime.getTime())) return;
   taskTime = nextFutureOccurrence(taskTime, task);
   if (taskTime <= new Date()) return;
 
-  const label = taskTime.toDateString() === new Date().toDateString() ? "Today" : task.dueDate;
+  const label = taskTime.toDateString() === new Date().toDateString() ? "Today" : taskTime.toLocaleDateString();
   const repeat = getTaskRepeatConfig(task);
+  const description = task.description?.trim();
 
   await notificationService.scheduleTaskAlarm({
     id: getTaskNotificationId(task.id, 2000),
     title: task.title,
-    body: `${label} · ${task.dueTime}`,
+    body: description ? `${description} · ${label} · ${taskTime.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `${label} · ${taskTime.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`,
     at: taskTime,
     repeat,
     alertLevel: task.alertLevel || 'light',
     notificationSound: task.notificationSound || 'gentle',
+    vibrationEnabled: task.vibrationEnabled !== false,
     taskId: task.id,
     snoozeMinutes: task.snoozeMinutes || 10,
     route: "/tasks",
@@ -94,11 +100,12 @@ export const scheduleTaskNotifications = async (task: Task) => {
     if (beforeTime > new Date()) {
       await notificationService.scheduleTaskAlarm({
         id: getTaskNotificationId(task.id, 3000),
-        title: "Daily Nova reminder",
-        body: `${task.title} · ${task.reminderBefore} minutes remaining`,
+        title: task.title,
+        body: `Reminder in ${task.reminderBefore} minutes${description ? ` · ${description}` : ""}`,
         at: beforeTime,
-        alertLevel: task.alertLevel || 'light',
+        alertLevel: earlyReminderLevel(),
         notificationSound: task.notificationSound || 'gentle',
+        vibrationEnabled: task.vibrationEnabled !== false,
         taskId: task.id,
         snoozeMinutes: task.snoozeMinutes || 10,
         route: "/tasks",
@@ -114,6 +121,7 @@ export const scheduleTaskNotifications = async (task: Task) => {
       at: new Date(taskTime.getTime() + minutes(task.reminderAfter)),
       alertLevel: task.alertLevel || 'light',
       notificationSound: task.notificationSound || 'gentle',
+      vibrationEnabled: task.vibrationEnabled !== false,
       taskId: task.id,
       snoozeMinutes: task.snoozeMinutes || 10,
       route: "/tasks",
@@ -125,10 +133,11 @@ export const cancelTaskNotifications = async (task: Task) => {
   await notificationService.cancelNotification(getTaskNotificationId(task.id, 2000));
   await notificationService.cancelNotification(getTaskNotificationId(task.id, 3000));
   await notificationService.cancelNotification(getTaskNotificationId(task.id, 4000));
+  await notificationService.cancelNotification(getTaskNotificationId(task.id, 9000));
 };
 
 export const rescheduleAllTaskNotifications = async () => {
-  const tasks = storage.getTasks().filter((task) => !task.completed && task.dueDate && task.dueTime);
+  const tasks = storage.getTasks().filter((task) => !task.completed && task.enabled !== false && task.dueDate && task.dueTime);
   for (const task of tasks) {
     await scheduleTaskNotifications(task);
   }

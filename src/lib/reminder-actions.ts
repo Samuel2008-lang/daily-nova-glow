@@ -7,9 +7,12 @@ export interface ReminderActionPayload {
   visibleId?: number;
   title?: string;
   alertLevel?: "light" | "medium" | "strong";
-  notificationSound?: "gentle" | "classic";
+  notificationSound?: Task["notificationSound"];
   snoozeMinutes?: number;
+  vibrationEnabled?: boolean;
 }
+
+const notifyTaskChanges = () => window.dispatchEvent(new Event("dailynova:tasks-updated"));
 
 const getTask = (taskId?: string): Task | undefined => {
   if (!taskId) return undefined;
@@ -21,8 +24,9 @@ export const completeReminder = async (payload: ReminderActionPayload) => {
   const task = getTask(payload.taskId);
   if (!task) return;
   const nowIso = new Date().toISOString();
-  storage.saveTasks(storage.getTasks().map((t) => (t.id === task.id ? { ...t, completed: true, completedAt: nowIso } : t)));
+  storage.saveTasks(storage.getTasks().map((t) => (t.id === task.id ? { ...t, completed: true, completedAt: nowIso, snoozedUntil: undefined } : t)));
   await cancelTaskNotifications(task);
+  notifyTaskChanges();
 };
 
 
@@ -31,15 +35,23 @@ export const snoozeReminder = async (payload: ReminderActionPayload) => {
   if (!payload.taskId) return;
   const task = getTask(payload.taskId);
   const snoozeMinutes = Math.max(1, Number(payload.snoozeMinutes || task?.snoozeMinutes || 10));
+  const snoozedUntil = new Date(Date.now() + snoozeMinutes * 60 * 1000);
+  if (task) {
+    storage.saveTasks(storage.getTasks().map((item) => item.id === task.id ? { ...item, snoozedUntil: snoozedUntil.toISOString() } : item));
+  }
+  const snoozeId = getTaskNotificationId(payload.taskId, 9000);
+  await notificationService.cancelNotification(snoozeId);
   await notificationService.scheduleTaskAlarm({
-    id: getTaskNotificationId(payload.taskId, 9000),
+    id: snoozeId,
     title: task?.title || payload.title || "Reminder",
     body: `Snoozed for ${snoozeMinutes} minutes`,
-    at: new Date(Date.now() + snoozeMinutes * 60 * 1000),
+    at: snoozedUntil,
     alertLevel: task?.alertLevel || payload.alertLevel || "medium",
     notificationSound: task?.notificationSound || payload.notificationSound || "gentle",
+    vibrationEnabled: task?.vibrationEnabled !== false && payload.vibrationEnabled !== false,
     taskId: payload.taskId,
     snoozeMinutes,
     route: "/tasks",
   });
+  notifyTaskChanges();
 };

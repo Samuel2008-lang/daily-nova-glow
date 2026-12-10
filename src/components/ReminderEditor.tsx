@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Star, Camera, ListChecks, Clock, Repeat as RepeatIcon, AlarmClock, Volume2, Mic, Tag, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Star, Camera, ListChecks, Clock, Repeat as RepeatIcon, AlarmClock, Volume2, Mic, Tag, Plus, Trash2, Bell, BellRing, Play, Square, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,8 +8,11 @@ import { AmPmTimePicker } from "@/components/AmPmTimePicker";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Switch } from "@/components/ui/switch";
 import type { AlertLevel, ChecklistItem, DurationType, ReminderSound, RepeatUnit, Task, TaskLocation } from "@/lib/storage";
+import { isValidFutureReminder, EARLY_REMINDER_OPTIONS, SNOOZE_OPTIONS } from "@/lib/reminder-status";
+import { playSound, stopSound } from "@/lib/alarm-audio";
 import { haptics } from "@/lib/haptics";
 import { REMINDER_CATEGORIES, REMINDER_COLORS } from "@/lib/reminder-constants";
 import { reminderImages } from "@/lib/reminder-images";
@@ -32,8 +35,8 @@ const REPEAT_UNITS: { value: RepeatUnit; label: string }[] = [
 ];
 
 const ALERT_LEVELS: { value: AlertLevel; label: string; desc: string }[] = [
-  { value: "light", label: "Light", desc: "Banner + short sound. Minimal disruption." },
-  { value: "medium", label: "Medium", desc: "Full-screen alert + short sound with actions." },
+  { value: "light", label: "Light", desc: "A standard notification with a short sound." },
+  { value: "medium", label: "Medium", desc: "A noticeable notification with Snooze and Complete actions." },
   { value: "strong", label: "Strong", desc: "Full-screen alarm that sounds until dismissed." },
 ];
 
@@ -77,6 +80,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
   const isEdit = !!initialTask;
   const { toast } = useToast();
   const now = new Date();
+  const defaultSchedule = new Date(now.getTime() + 60 * 60 * 1000);
 
   const [memo, setMemo] = useState(initialTask?.memo || initialTask?.title || initialTitle);
   const [important, setImportant] = useState(!!initialTask?.important);
@@ -88,13 +92,12 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
   const [pickerOpen, setPickerOpen] = useState(false);
   const [location, setLocation] = useState<TaskLocation | undefined>(initialTask?.location);
 
-  const [timeEnabled, setTimeEnabled] = useState(!!initialTask?.dueDate);
-  const [date, setDate] = useState(initialTask?.dueDate || toDateStr(now));
+  const [date, setDate] = useState(initialTask?.dueDate || toDateStr(defaultSchedule));
   const [hour, setHour] = useState(
-    initialTask?.dueTime ? String(parseInt(initialTask.dueTime.split(":")[0], 10)) : String(now.getHours())
+    initialTask?.dueTime ? String(parseInt(initialTask.dueTime.split(":")[0], 10)) : String(defaultSchedule.getHours())
   );
   const [minute, setMinute] = useState(
-    initialTask?.dueTime ? String(parseInt(initialTask.dueTime.split(":")[1], 10)) : String(now.getMinutes())
+    initialTask?.dueTime ? String(parseInt(initialTask.dueTime.split(":")[1], 10)) : String(defaultSchedule.getMinutes())
   );
 
   const [repeatUnit, setRepeatUnit] = useState<RepeatUnit>(initialTask?.repeat?.unit || "none");
@@ -109,6 +112,18 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
   const [alertLevel, setAlertLevel] = useState<AlertLevel>(initialTask?.alertLevel || "light");
   const [notificationSound, setNotificationSound] = useState<ReminderSound>(initialTask?.notificationSound || "system_notification");
   const [snoozeMinutes, setSnoozeMinutes] = useState(initialTask?.snoozeMinutes || 10);
+  const [reminderBefore, setReminderBefore] = useState(initialTask?.reminderBefore || 0);
+  const [vibrationEnabled, setVibrationEnabled] = useState(initialTask?.vibrationEnabled !== false);
+  const [showAdditionalSettings, setShowAdditionalSettings] = useState(false);
+  const [isPreviewing, setIsPreviewing] = useState(false);
+  const previewStopRef = useRef<(() => void) | null>(null);
+  const previewTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (previewTimerRef.current) window.clearTimeout(previewTimerRef.current);
+    previewStopRef.current?.();
+    stopSound();
+  }, []);
 
   const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (t) => setMemo((prev) => (prev ? prev + " " + t : t)),
@@ -116,7 +131,6 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
 
   const applyPreset = (preset: "1h" | "07" | "12" | "18" | "22") => {
     haptics.light();
-    setTimeEnabled(true);
     const d = new Date();
     if (preset === "1h") d.setTime(d.getTime() + 60 * 60 * 1000);
     else if (preset === "07") d.setHours(7, 0, 0, 0);
@@ -134,19 +148,36 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
     setShowChecklist(true);
   };
 
+  const stopPreview = () => {
+    if (previewTimerRef.current) window.clearTimeout(previewTimerRef.current);
+    previewTimerRef.current = null;
+    previewStopRef.current?.();
+    previewStopRef.current = null;
+    setIsPreviewing(false);
+  };
+
+  const previewSound = () => {
+    stopPreview();
+    const stop = playSound(notificationSound);
+    previewStopRef.current = stop;
+    setIsPreviewing(true);
+    previewTimerRef.current = window.setTimeout(() => {
+      if (previewStopRef.current === stop) stopPreview();
+    }, 1800);
+  };
+
   const handleSave = async () => {
     if (!memo.trim()) return;
     void learnCorrections(memo);
-    if (timeEnabled) {
-      const selected = new Date(`${date}T${pad(Number(hour))}:${pad(Number(minute))}:00`);
-      if (!Number.isFinite(selected.getTime()) || selected.getTime() <= Date.now()) {
-        toast({ title: "This time has already passed. Please select a future time.", variant: "destructive" });
-        return;
-      }
+    const title = plainText(memo.trim()).split("\n")[0].trim();
+    const dueTime = `${pad(parseInt(hour, 10))}:${pad(parseInt(minute, 10))}`;
+    if (!isValidFutureReminder(title, date, dueTime)) {
+      toast({ title: "Add a title and choose a future date and time.", variant: "destructive" });
+      return;
     }
     haptics.success();
     const payload: ReminderEditorPayload = {
-      title: plainText(memo.trim()).split("\n")[0].slice(0, 200),
+      title: title.slice(0, 200),
       memo: memo.trim(),
       important,
       color,
@@ -154,8 +185,8 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
       checklist: checklist.filter((c) => c.text.trim()),
       imageIds,
       location,
-      dueDate: timeEnabled ? date : undefined,
-      dueTime: timeEnabled ? `${pad(parseInt(hour, 10))}:${pad(parseInt(minute, 10))}` : undefined,
+      dueDate: date,
+      dueTime,
       repeat: { unit: repeatUnit, every: Math.max(1, repeatEvery) },
       duration:
         durationType === "count"
@@ -166,6 +197,8 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
       alertLevel,
       notificationSound,
       snoozeMinutes: Math.max(1, snoozeMinutes),
+      reminderBefore: reminderBefore || undefined,
+      vibrationEnabled,
     };
     await onSave(payload);
     // clean up removed images on edit
@@ -327,95 +360,34 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
 
           {/* Time */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Clock className="w-4 h-4 text-muted-foreground" />
-                <span>Add time</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTimeEnabled((v) => !v)}
-                className={`text-xs px-2 py-1 rounded-full border ${timeEnabled ? "border-primary text-primary" : "border-border/60 text-muted-foreground"}`}
-              >
-                {timeEnabled ? "On" : "Off"}
-              </button>
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Clock className="w-4 h-4 text-muted-foreground" />
+              <span>Reminder time</span>
+              <span className="text-xs text-muted-foreground">Required</span>
             </div>
-            {timeEnabled && (
-              <>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { k: "1h", label: "In 1 hour" },
-                    { k: "07", label: "07:00" },
-                    { k: "12", label: "12:00" },
-                    { k: "18", label: "18:00" },
-                    { k: "22", label: "22:00" },
-                  ].map((p) => (
-                    <Button key={p.k} size="sm" variant="outline" className="text-xs h-8" onClick={() => applyPreset(p.k as any)}>
-                      {p.label}
-                    </Button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Date</Label>
-                    <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="bg-background border-border/40 text-sm" />
-                  </div>
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Time</Label>
-                    <AmPmTimePicker hour={hour} minute={minute} onTimeChange={(h, m) => { setHour(h); setMinute(m); }} />
-                  </div>
-                </div>
-
-                {/* Repeat */}
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-medium mb-2">
-                    <RepeatIcon className="w-4 h-4 text-muted-foreground" /> Repeat
-                  </div>
-                  <div className="flex gap-2">
-                    <Select value={repeatUnit} onValueChange={(v) => setRepeatUnit(v as RepeatUnit)}>
-                      <SelectTrigger className="bg-background border-border/40 text-sm flex-1">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {REPEAT_UNITS.map((u) => (<SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>))}
-                      </SelectContent>
-                    </Select>
-                    {repeatUnit !== "none" && (
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs text-muted-foreground">Every</span>
-                        <Input type="number" min={1} value={repeatEvery} onChange={(e) => setRepeatEvery(parseInt(e.target.value, 10) || 1)} className="w-16 bg-background border-border/40 text-sm" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {repeatUnit !== "none" && (
-                  <div>
-                    <div className="text-sm font-medium mb-2">Duration</div>
-                    <RadioGroup value={durationType} onValueChange={(v) => setDurationType(v as DurationType)} className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="forever" id="dur-forever" />
-                        <Label htmlFor="dur-forever" className="text-sm">Forever</Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="count" id="dur-count" />
-                        <Label htmlFor="dur-count" className="text-sm">Times</Label>
-                        {durationType === "count" && (
-                          <Input type="number" min={1} value={durationCount} onChange={(e) => setDurationCount(parseInt(e.target.value, 10) || 1)} className="w-16 h-7 bg-background border-border/40 text-sm" />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="until" id="dur-until" />
-                        <Label htmlFor="dur-until" className="text-sm">Until</Label>
-                        {durationType === "until" && (
-                          <Input type="date" value={durationUntil} onChange={(e) => setDurationUntil(e.target.value)} className="h-7 bg-background border-border/40 text-sm flex-1" />
-                        )}
-                      </div>
-                    </RadioGroup>
-                  </div>
-                )}
-              </>
-            )}
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { k: "1h", label: "In 1 hour" },
+                { k: "07", label: "07:00" },
+                { k: "12", label: "12:00" },
+                { k: "18", label: "18:00" },
+                { k: "22", label: "22:00" },
+              ].map((p) => (
+                <Button key={p.k} size="sm" variant="outline" className="text-xs h-8" onClick={() => applyPreset(p.k as any)}>
+                  {p.label}
+                </Button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs text-muted-foreground">Date</Label>
+                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="bg-background border-border/40 text-sm" />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Time</Label>
+                <AmPmTimePicker hour={hour} minute={minute} onTimeChange={(h, m) => { setHour(h); setMinute(m); }} />
+              </div>
+            </div>
           </section>
 
           {/* Place (offline geofence) */}
@@ -428,42 +400,86 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
             <div className="flex items-center gap-2 text-sm font-medium mb-2">
               <AlarmClock className="w-4 h-4 text-muted-foreground" /> Alert style
             </div>
-            <RadioGroup value={alertLevel} onValueChange={(v) => setAlertLevel(v as AlertLevel)} className="space-y-2">
+            <RadioGroup value={alertLevel} onValueChange={(v) => setAlertLevel(v as AlertLevel)} className="grid gap-2 sm:grid-cols-3">
               {ALERT_LEVELS.map((a) => (
-                <label key={a.value} className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${alertLevel === a.value ? "border-primary bg-primary/5" : "border-border/40"}`}>
-                  <RadioGroupItem value={a.value} id={`alert-${a.value}`} className="mt-1" />
-                  <div>
-                    <div className="text-sm font-medium">{a.label}</div>
-                    <div className="text-xs text-muted-foreground">{a.desc}</div>
+                <label key={a.value} className={`flex min-h-28 cursor-pointer flex-col gap-2 rounded-md border p-3 transition-colors ${alertLevel === a.value ? "border-primary bg-primary/5" : "border-border/40"}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      {a.value === "strong" ? <AlarmClock className="h-4 w-4 text-primary" /> : a.value === "medium" ? <BellRing className="h-4 w-4 text-primary" /> : <Bell className="h-4 w-4 text-primary" />}
+                      {a.label}
+                    </span>
+                    <RadioGroupItem value={a.value} id={`alert-${a.value}`} />
                   </div>
+                  <span className="text-xs leading-relaxed text-muted-foreground">{a.desc}</span>
                 </label>
               ))}
             </RadioGroup>
           </section>
 
-          {/* Sound + snooze */}
-          <section className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="flex items-center gap-2 text-sm font-medium mb-2">
-                <Volume2 className="w-4 h-4 text-muted-foreground" /> Sound
-              </div>
-              <Select value={notificationSound} onValueChange={(v) => setNotificationSound(v as ReminderSound)}>
-                <SelectTrigger className="bg-background border-border/40 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {SOUND_OPTIONS.map((s) => (<SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <div className="text-sm font-medium mb-2">Snooze</div>
-              <Select value={String(snoozeMinutes)} onValueChange={(v) => setSnoozeMinutes(parseInt(v, 10))}>
-                <SelectTrigger className="bg-background border-border/40 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {[5, 10, 15, 30, 60].map((m) => (<SelectItem key={m} value={String(m)}>{m} minutes</SelectItem>))}
-                </SelectContent>
-              </Select>
-            </div>
-          </section>
+          <Collapsible open={showAdditionalSettings} onOpenChange={setShowAdditionalSettings}>
+            <section>
+              <CollapsibleTrigger asChild>
+                <Button variant="outline" className="w-full justify-between">
+                  Additional settings
+                  <ChevronDown className={`h-4 w-4 transition-transform ${showAdditionalSettings ? "rotate-180" : ""}`} />
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="mt-3 space-y-5 rounded-md border border-border/40 p-3">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-medium mb-2"><RepeatIcon className="w-4 h-4 text-muted-foreground" /> Repeat</div>
+                  <div className="flex gap-2">
+                    <Select value={repeatUnit} onValueChange={(v) => setRepeatUnit(v as RepeatUnit)}>
+                      <SelectTrigger className="bg-background border-border/40 text-sm flex-1"><SelectValue /></SelectTrigger>
+                      <SelectContent>{REPEAT_UNITS.map((u) => <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                    {repeatUnit !== "none" && <div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">Every</span><Input type="number" min={1} value={repeatEvery} onChange={(e) => setRepeatEvery(parseInt(e.target.value, 10) || 1)} className="w-16 bg-background border-border/40 text-sm" /></div>}
+                  </div>
+                  {repeatUnit !== "none" && <div className="mt-3">
+                    <div className="text-sm font-medium mb-2">Duration</div>
+                    <RadioGroup value={durationType} onValueChange={(v) => setDurationType(v as DurationType)} className="space-y-2">
+                      <div className="flex items-center gap-2"><RadioGroupItem value="forever" id="dur-forever" /><Label htmlFor="dur-forever" className="text-sm">Forever</Label></div>
+                      <div className="flex items-center gap-2"><RadioGroupItem value="count" id="dur-count" /><Label htmlFor="dur-count" className="text-sm">Times</Label>{durationType === "count" && <Input type="number" min={1} value={durationCount} onChange={(e) => setDurationCount(parseInt(e.target.value, 10) || 1)} className="w-16 h-7 bg-background border-border/40 text-sm" />}</div>
+                      <div className="flex items-center gap-2"><RadioGroupItem value="until" id="dur-until" /><Label htmlFor="dur-until" className="text-sm">Until</Label>{durationType === "until" && <Input type="date" value={durationUntil} onChange={(e) => setDurationUntil(e.target.value)} className="h-7 bg-background border-border/40 text-sm flex-1" />}</div>
+                    </RadioGroup>
+                  </div>}
+                </div>
+
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-medium mb-2"><Volume2 className="w-4 h-4 text-muted-foreground" /> Sound</div>
+                  <div className="flex gap-2">
+                    <Select value={notificationSound} onValueChange={(v) => { stopPreview(); setNotificationSound(v as ReminderSound); }}>
+                      <SelectTrigger className="bg-background border-border/40 text-sm flex-1"><SelectValue /></SelectTrigger>
+                      <SelectContent>{SOUND_OPTIONS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Button type="button" size="icon" variant="outline" onClick={isPreviewing ? stopPreview : previewSound} aria-label={isPreviewing ? "Stop sound preview" : "Play sound preview"}>
+                      {isPreviewing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div><div className="text-sm font-medium">Vibration</div><div className="text-xs text-muted-foreground">Vibrate when this reminder sounds.</div></div>
+                  <Switch checked={vibrationEnabled} onCheckedChange={setVibrationEnabled} aria-label="Vibration" />
+                </div>
+
+                <div>
+                  <div className="text-sm font-medium mb-2">Early reminder</div>
+                  <Select value={String(reminderBefore)} onValueChange={(v) => setReminderBefore(Number(v))}>
+                    <SelectTrigger className="bg-background border-border/40 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>{EARLY_REMINDER_OPTIONS.map((option) => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <div className="text-sm font-medium mb-2">Snooze duration</div>
+                  <Select value={String(snoozeMinutes)} onValueChange={(v) => setSnoozeMinutes(parseInt(v, 10))}>
+                    <SelectTrigger className="bg-background border-border/40 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>{SNOOZE_OPTIONS.map((minutes) => <SelectItem key={minutes} value={String(minutes)}>{minutes} minutes</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              </CollapsibleContent>
+            </section>
+          </Collapsible>
         </div>
       </div>
 

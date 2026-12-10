@@ -29,8 +29,8 @@ export const REMINDER_SOUNDS: ReminderSound[] = [
   "system_alarm",
 ];
 
-const channelForAlert = (level: AlertLevel, sound: ReminderSound = "gentle"): string => {
-  return `dailynova-reminders-${level}-${sound}-pink-v3`;
+const channelForAlert = (level: AlertLevel, sound: ReminderSound = "gentle", vibrationEnabled = true): string => {
+  return `dailynova-reminders-${level}-${sound}-v4-${vibrationEnabled ? "vibrate" : "silent"}`;
 };
 
 /**
@@ -112,13 +112,15 @@ export const notificationService = {
     notificationSound?: ReminderSound;
     taskId?: string;
     snoozeMinutes?: number;
+    vibrationEnabled?: boolean;
     route?: string;
   }) {
     if (!isNative) return;
     if (!isReminderChannelEnabled("tasks")) return;
     const alertLevel = config.alertLevel || "light";
     const notificationSound = config.notificationSound || "gentle";
-    const channelId = channelForAlert(alertLevel, notificationSound);
+    const vibrationEnabled = config.vibrationEnabled !== false;
+    const channelId = channelForAlert(alertLevel, notificationSound, vibrationEnabled);
 
     try {
       await this.ensureAlarmsChannel();
@@ -184,10 +186,11 @@ export const notificationService = {
           alertLevel,
           notificationSound,
           snoozeMinutes: config.snoozeMinutes || 10,
-          importance: alertLevel === "strong" ? 5 : alertLevel === "medium" ? 5 : 4,
-          fullScreen: alertLevel !== "light",
+          importance: alertLevel === "strong" ? 5 : alertLevel === "medium" ? 4 : 3,
+          fullScreen: alertLevel === "strong",
           timeoutAfterMs: alertLevel === "light" ? 7000 : undefined,
           insistent: alertLevel === "strong",
+          vibrationEnabled,
           repeatEveryMs,
           repeatIndex: idx,
         },
@@ -216,41 +219,43 @@ export const notificationService = {
       });
 
       for (const sound of REMINDER_SOUNDS) {
-        await LocalNotifications.createChannel?.({
-          id: channelForAlert("light", sound),
-          name: `Reminders Light (${sound})`,
-          description: "Standard notification with one short sound.",
-          importance: 3,
-          visibility: 1,
-          vibration: true,
-          lights: true,
-          lightColor: "#ff69b4",
-          sound: soundFileFor(sound),
-        } as any);
+        for (const vibrationEnabled of [true, false]) {
+          await LocalNotifications.createChannel?.({
+            id: channelForAlert("light", sound, vibrationEnabled),
+            name: `Reminders Light (${sound})`,
+            description: "Standard reminder notification.",
+            importance: 3,
+            visibility: 1,
+            vibration: vibrationEnabled,
+            lights: true,
+            lightColor: "#ff69b4",
+            sound: soundFileFor(sound),
+          } as any);
 
-        await LocalNotifications.createChannel?.({
-          id: channelForAlert("medium", sound),
-          name: `Reminders Medium (${sound})`,
-          description: "High priority full-screen reminder with one short sound.",
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-          lights: true,
-          lightColor: "#ff69b4",
-          sound: soundFileFor(sound),
-        } as any);
+          await LocalNotifications.createChannel?.({
+            id: channelForAlert("medium", sound, vibrationEnabled),
+            name: `Reminders Medium (${sound})`,
+            description: "Noticeable notification with reminder actions.",
+            importance: 4,
+            visibility: 1,
+            vibration: vibrationEnabled,
+            lights: true,
+            lightColor: "#ff69b4",
+            sound: soundFileFor(sound),
+          } as any);
 
-        await LocalNotifications.createChannel?.({
-          id: channelForAlert("strong", sound),
-          name: `Reminders Strong (${sound})`,
-          description: "Maximum priority full-screen reminder that keeps sounding until handled.",
-          importance: 5,
-          visibility: 1,
-          vibration: true,
-          lights: true,
-          lightColor: "#ff69b4",
-          sound: soundFileFor(sound),
-        } as any);
+          await LocalNotifications.createChannel?.({
+            id: channelForAlert("strong", sound, vibrationEnabled),
+            name: `Reminders Strong (${sound})`,
+            description: "Full-screen alarm notification.",
+            importance: 5,
+            visibility: 1,
+            vibration: vibrationEnabled,
+            lights: true,
+            lightColor: "#ff69b4",
+            sound: soundFileFor(sound),
+          } as any);
+        }
       }
     } catch (err) {
       console.error("Failed to create alarm channels:", err);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { getReminderBucket, earlyReminderLevel } from "./reminder-status";
+import { getReminderBucket, earlyReminderLevel, isValidFutureReminder } from "./reminder-status";
 import type { Task } from "./storage";
 
 const now = new Date("2026-11-07T12:00:00");
@@ -23,5 +23,14 @@ describe("reminder buckets", () => {
   });
   it("early reminder never uses the strong alarm", () => {
     expect(earlyReminderLevel()).toBe("light");
+  });
+  it("requires a title, date, and time in the future", () => {
+    expect(isValidFutureReminder("Read", "2026-11-07", "12:01", now)).toBe(true);
+    expect(isValidFutureReminder(" ", "2026-11-07", "12:01", now)).toBe(false);
+    expect(isValidFutureReminder("Read", "", "12:01", now)).toBe(false);
+    expect(isValidFutureReminder("Read", "2026-11-07", "11:59", now)).toBe(false);
+  });
+  it("uses the snoozed time for the dashboard bucket", () => {
+    expect(getReminderBucket({ ...base, dueDate: "2026-11-06", dueTime: "09:00", snoozedUntil: "2026-11-07T13:00:00" }, now)).toBe("today");
   });
 });
