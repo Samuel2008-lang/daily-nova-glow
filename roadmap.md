@@ -2,6 +2,7 @@
 
 - [x] Deliver the privacy policy immediately as copyable text and downloadable TXT/HTML files
 - [ ] Fix native reminder delivery, sound, alarm screen, time validation, location and sound pickers
+- [ ] Finish Phase 5 reminder dashboard categories, pause/resume controls, and native-device verification
 - [ ] Correct task views, habit restore, tags, transcription, and remaining import/export work
 - [x] Sync Dashboard and Quotes quote state, add quote category badges to the page and shared image, and grant exactly one quote per completed ad
 - [ ] Add consistent delete confirmation and finish cross-feature Tags assignment/filtering

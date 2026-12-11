@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Bell, Repeat as RepeatIcon, Star, Search, ListChecks, Image as ImageIcon, RotateCcw, MapPin } from "lucide-react";
+import { Plus, Trash2, Bell, BellRing, AlarmClock, Repeat as RepeatIcon, Star, Search, ListChecks, Image as ImageIcon, RotateCcw, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { storage, Task } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -16,8 +17,7 @@ import { syncWidget } from "@/lib/widget-sync";
 import { RichText, plainText } from "@/lib/rich-text";
 import ReminderEditor, { type ReminderEditorPayload } from "@/components/ReminderEditor";
 import DeleteConfirmation from "@/components/DeleteConfirmation";
-
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+import { getReminderBucket } from "@/lib/reminder-status";
 
 const formatTime = (time?: string) => {
   if (!time) return "";
@@ -138,6 +138,22 @@ const Tasks = () => {
     }
   };
 
+  const toggleReminderEnabled = async (id: string, enabled: boolean) => {
+    const target = tasks.find((task) => task.id === id);
+    if (!target || target.completed) return;
+    const updated = { ...target, enabled };
+    const next = tasks.map((task) => task.id === id ? updated : task);
+    setTasks(next);
+    storage.saveTasks(next);
+    if (enabled) {
+      await scheduleTaskNotifications(updated);
+      toast({ title: "Reminder enabled" });
+    } else {
+      await cancelTaskNotifications(target);
+      toast({ title: "Reminder paused" });
+    }
+  };
+
   const deleteTask = async (id: string) => {
     const task = tasks.find((t) => t.id === id);
     if (task) {
@@ -170,16 +186,14 @@ const Tasks = () => {
   }, [tasks, search]);
 
   const groups = useMemo(() => {
-    const today = ymd(new Date());
-    const active = filtered.filter((t) => !t.completed);
+    const byBucket = (bucket: ReturnType<typeof getReminderBucket>) => filtered.filter((task) => getReminderBucket(task) === bucket);
     return {
-      today: sortByDue(active.filter((t) => t.dueDate === today)),
-      overdue: sortByDue(active.filter((t) => t.dueDate && t.dueDate < today)),
-      all: sortByDue(filtered),
-      scheduled: sortByDue(active.filter((t) => t.dueDate && t.dueDate > today)),
-      noDate: sortNewest(active.filter((t) => !t.dueDate)),
-      important: sortByDue(active.filter((t) => t.important)),
-      completed: sortNewest(filtered.filter((t) => t.completed)),
+      today: sortByDue(byBucket("today")),
+      upcoming: sortByDue(byBucket("upcoming")),
+      missed: sortByDue(byBucket("missed")),
+      paused: sortByDue(byBucket("disabled")),
+      unscheduled: sortNewest(byBucket("nodate")),
+      completed: sortNewest(byBucket("completed")),
     };
   }, [filtered]);
 
@@ -189,6 +203,9 @@ const Tasks = () => {
     const stripe = colorValue(task.color);
     const checklistTotal = task.checklist?.length || 0;
     const checklistDone = task.checklist?.filter((c) => c.done).length || 0;
+    const intensity = task.alertLevel || "light";
+    const IntensityIcon = intensity === "strong" ? AlarmClock : intensity === "medium" ? BellRing : Bell;
+    const intensityLabel = intensity.charAt(0).toUpperCase() + intensity.slice(1);
 
     return (
       <Card
@@ -230,6 +247,9 @@ const Tasks = () => {
                       <RepeatIcon className="w-3 h-3" /> {repeatLabel(task)}
                     </span>
                   )}
+                  <span className="inline-flex items-center gap-1 rounded-sm border border-primary/30 bg-primary/5 px-1.5 py-0.5 text-[10px] text-primary">
+                    <IntensityIcon className="h-3 w-3" /> {intensityLabel}
+                  </span>
                   {task.location && (
                     <span className="flex items-center gap-1 text-primary">
                       <MapPin className="w-3 h-3" />
@@ -252,6 +272,16 @@ const Tasks = () => {
                 </div>
               </div>
               <div className="flex flex-col gap-1" onClick={(e) => e.stopPropagation()}>
+                <div className="flex flex-col items-center gap-0.5 px-1 py-1" onClick={(e) => e.stopPropagation()}>
+                  <Switch
+                    checked={task.enabled !== false}
+                    onCheckedChange={(enabled) => void toggleReminderEnabled(task.id, enabled)}
+                    disabled={task.completed}
+                    aria-label={task.enabled === false ? "Enable reminder" : "Pause reminder"}
+                    className="scale-90"
+                  />
+                  <span className="text-[9px] text-muted-foreground">{task.enabled === false ? "Paused" : "On"}</span>
+                </div>
                 <Button
                   size="icon"
                   variant="ghost"
@@ -261,7 +291,7 @@ const Tasks = () => {
                 >
                   <Star className={`w-4 h-4 ${task.important ? "fill-primary" : ""}`} />
                 </Button>
-                {task.completed ? (
+                {task.completed && (
                   <Button
                     size="icon"
                     variant="ghost"
@@ -271,17 +301,16 @@ const Tasks = () => {
                   >
                     <RotateCcw className="w-4 h-4" />
                   </Button>
-                ) : (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => setDeleteId(task.id)}
-                    className="text-muted-foreground hover:text-destructive"
-                    aria-label="Delete"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
                 )}
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setDeleteId(task.id)}
+                  className="text-muted-foreground hover:text-destructive"
+                  aria-label="Delete"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
               </div>
             </div>
           </div>
@@ -329,29 +358,21 @@ const Tasks = () => {
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="grid grid-cols-5 w-full h-auto">
-            <TabsTrigger value="all" className="px-1 text-xs sm:text-sm">All</TabsTrigger>
-            <TabsTrigger value="today">Today</TabsTrigger>
-            <TabsTrigger value="scheduled" className="px-1 text-xs sm:text-sm">Scheduled</TabsTrigger>
-            <TabsTrigger value="important" className="px-1 text-xs sm:text-sm">Important</TabsTrigger>
-            <TabsTrigger value="completed">Done</TabsTrigger>
+          <TabsList className="grid grid-cols-3 sm:grid-cols-6 w-full h-auto">
+            <TabsTrigger value="today" className="px-1 text-[11px] sm:text-sm">Today</TabsTrigger>
+            <TabsTrigger value="upcoming" className="px-1 text-[11px] sm:text-sm">Upcoming</TabsTrigger>
+            <TabsTrigger value="missed" className="px-1 text-[11px] sm:text-sm">Missed</TabsTrigger>
+            <TabsTrigger value="paused" className="px-1 text-[11px] sm:text-sm">Paused</TabsTrigger>
+            <TabsTrigger value="unscheduled" className="px-1 text-[11px] sm:text-sm">No date</TabsTrigger>
+            <TabsTrigger value="completed" className="px-1 text-[11px] sm:text-sm">Completed</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="today" className="mt-4 space-y-6">
-            {groups.overdue.length > 0 && <Section label="Overdue" items={groups.overdue} empty="" />}
-            <Section label="Today" items={groups.today} empty="No reminders for today. Enjoy the calm." />
-            {groups.noDate.length > 0 && <Section label="No date" items={groups.noDate} empty="" />}
-          </TabsContent>
-          <TabsContent value="all" className="mt-4"><Section label="" items={groups.all} empty="No reminders yet." /></TabsContent>
-          <TabsContent value="scheduled" className="mt-4">
-            <Section label="" items={groups.scheduled} empty="Nothing scheduled ahead." />
-          </TabsContent>
-          <TabsContent value="important" className="mt-4">
-            <Section label="" items={groups.important} empty="Star reminders to see them here." />
-          </TabsContent>
-          <TabsContent value="completed" className="mt-4">
-            <Section label="" items={groups.completed} empty="Completed reminders will appear here." />
-          </TabsContent>
+          <TabsContent value="today" className="mt-4"><Section label="" items={groups.today} empty="No reminders for today." /></TabsContent>
+          <TabsContent value="upcoming" className="mt-4"><Section label="" items={groups.upcoming} empty="Nothing scheduled ahead." /></TabsContent>
+          <TabsContent value="missed" className="mt-4"><Section label="" items={groups.missed} empty="No missed reminders." /></TabsContent>
+          <TabsContent value="paused" className="mt-4"><Section label="" items={groups.paused} empty="No paused reminders." /></TabsContent>
+          <TabsContent value="unscheduled" className="mt-4"><Section label="" items={groups.unscheduled} empty="No reminders without a date." /></TabsContent>
+          <TabsContent value="completed" className="mt-4"><Section label="" items={groups.completed} empty="Completed reminders will appear here." /></TabsContent>
         </Tabs>
       </div>
 

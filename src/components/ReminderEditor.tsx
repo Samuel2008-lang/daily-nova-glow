@@ -67,6 +67,8 @@ export interface ReminderEditorPayload {
   alertLevel: AlertLevel;
   notificationSound: ReminderSound;
   snoozeMinutes: number;
+  reminderBefore?: number;
+  vibrationEnabled?: boolean;
 }
 
 interface Props {
