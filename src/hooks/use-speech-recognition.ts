@@ -147,7 +147,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
       await SpeechRecognition.stop();
-    } catch {}
+    } catch { /* Speech recognition may already be stopped or unavailable. */ }
     window.setTimeout(() => {
       listenerCleanupRef.current?.();
       listenerCleanupRef.current = null;
