@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Lock, Delete } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface PinSetupProps {
-  onComplete: (pin: string) => void;
+  onComplete: (pin: string) => void | Promise<void>;
   onCancel: () => void;
 }
 
@@ -12,12 +12,16 @@ const PinSetup = ({ onComplete, onCancel }: PinSetupProps) => {
   const [firstPin, setFirstPin] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const handleDigit = (digit: string) => {
-    if (pin.length >= 4) return;
+    if (savingRef.current || pin.length >= 4) return;
     const newPin = pin + digit;
     setPin(newPin);
     setError(false);
+    setSaveError(false);
 
     if (newPin.length === 4) {
       if (step === "create") {
@@ -26,7 +30,19 @@ const PinSetup = ({ onComplete, onCancel }: PinSetupProps) => {
         setStep("confirm");
       } else {
         if (newPin === firstPin) {
-          onComplete(newPin);
+          savingRef.current = true;
+          setIsSaving(true);
+          void (async () => {
+            try {
+              await onComplete(newPin);
+            } catch {
+              setSaveError(true);
+              setPin("");
+            } finally {
+              savingRef.current = false;
+              setIsSaving(false);
+            }
+          })();
         } else {
           setError(true);
           setTimeout(() => {
@@ -39,8 +55,10 @@ const PinSetup = ({ onComplete, onCancel }: PinSetupProps) => {
   };
 
   const handleDelete = () => {
+    if (savingRef.current) return;
     setPin((prev) => prev.slice(0, -1));
     setError(false);
+    setSaveError(false);
   };
 
   const dots = Array.from({ length: 4 }, (_, i) => (
@@ -71,6 +89,10 @@ const PinSetup = ({ onComplete, onCancel }: PinSetupProps) => {
         {error && (
           <p className="text-destructive text-sm -mt-2">PINs don't match. Try again.</p>
         )}
+        {saveError && (
+          <p className="text-destructive text-sm -mt-2">PIN could not be saved. Please try again.</p>
+        )}
+        {isSaving && <p className="text-muted-foreground text-sm -mt-2" role="status">Saving PIN…</p>}
 
         <div className="grid grid-cols-3 gap-4">
           {digits.map((d, i) => {
@@ -81,6 +103,7 @@ const PinSetup = ({ onComplete, onCancel }: PinSetupProps) => {
                   key={i}
                   variant="ghost"
                   className="w-16 h-16 rounded-full text-muted-foreground"
+                  disabled={isSaving}
                   onClick={handleDelete}
                 >
                   <Delete className="w-6 h-6" />
@@ -89,6 +112,7 @@ const PinSetup = ({ onComplete, onCancel }: PinSetupProps) => {
             return (
               <button
                 key={i}
+                disabled={isSaving}
                 className="w-16 h-16 rounded-full text-xl font-semibold glass border border-border/50 text-foreground active:bg-primary active:text-primary-foreground active:scale-95 transition-transform duration-75"
                 onClick={() => handleDigit(d)}
               >
@@ -98,7 +122,7 @@ const PinSetup = ({ onComplete, onCancel }: PinSetupProps) => {
           })}
         </div>
 
-        <Button variant="ghost" className="text-muted-foreground mt-4" onClick={onCancel}>
+        <Button variant="ghost" className="text-muted-foreground mt-4" disabled={isSaving} onClick={onCancel}>
           Cancel
         </Button>
       </div>

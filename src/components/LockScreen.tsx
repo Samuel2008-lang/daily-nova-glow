@@ -3,10 +3,11 @@ import { Lock, Delete, Fingerprint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { biometricService } from "@/lib/biometric";
 import { haptics } from "@/lib/haptics";
+import { verifyPin } from "@/lib/pin-security";
 
 interface LockScreenProps {
   onUnlock: () => void;
-  pinKey?: string;     // localStorage key holding the expected PIN (defaults to app PIN)
+  pinKey?: string;     // localStorage key holding the PIN verifier (defaults to app PIN)
   title?: string;      // optional custom title (e.g. "Unlock Diary")
 }
 
@@ -14,8 +15,6 @@ const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN
   const [pin, setPin] = useState("");
   const [error, setError] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
-  // Per-area PIN if set, otherwise fall back to the master app PIN
-  const savedPin = localStorage.getItem(pinKey) || localStorage.getItem("dailynova_app_pin") || "";
   const biometricEnabled = localStorage.getItem("dailynova_biometric_enabled") === "true";
 
   useEffect(() => {
@@ -42,18 +41,27 @@ const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN
     setError(false);
 
     if (newPin.length === 4) {
-      if (newPin === savedPin) {
-        haptics.success();
-        // Let the 4th dot render & paint before unlocking, so the user sees it fill
-        setTimeout(() => onUnlock(), 180);
-      } else {
+      void verifyPin(pinKey, newPin).then((isValid) => {
+        if (isValid) {
+          haptics.success();
+          // Let the 4th dot render & paint before unlocking, so the user sees it fill
+          setTimeout(() => onUnlock(), 180);
+          return;
+        }
         haptics.error();
         setError(true);
         setTimeout(() => {
           setPin("");
           setError(false);
         }, 800);
-      }
+      }).catch(() => {
+        haptics.error();
+        setError(true);
+        setTimeout(() => {
+          setPin("");
+          setError(false);
+        }, 800);
+      });
     }
   };
 

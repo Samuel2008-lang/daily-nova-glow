@@ -1,5 +1,8 @@
 import { useState } from "react";
 import LockScreen from "./LockScreen";
+import { hasStoredPin } from "@/lib/pin-security";
+
+const unlockedGateKeys = new Set<string>();
 
 interface PinGateProps {
   /** "dailynova_diary_lock" or "dailynova_journal_lock" — toggle that enables this gate */
@@ -13,15 +16,14 @@ interface PinGateProps {
 
 /**
  * PinGate: gates content behind a PIN.
- * IMPORTANT: unlocked state is persisted in sessionStorage so navigating
- * between pages does NOT re-prompt for the PIN within the same session.
+ * Unlocked state exists only in this page's memory: route changes stay unlocked,
+ * while a refresh starts locked again and browser storage cannot bypass the gate.
  */
 const PinGate = ({ storageKey, pinKey, title, children }: PinGateProps) => {
-  const sessionKey = `${storageKey}__unlocked`;
-  const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(sessionKey) === "true");
+  const [unlocked, setUnlocked] = useState(() => unlockedGateKeys.has(storageKey));
 
-  const hasAreaPin = pinKey && localStorage.getItem(pinKey);
-  const hasAppPin = localStorage.getItem("dailynova_app_pin");
+  const hasAreaPin = pinKey && hasStoredPin(pinKey);
+  const hasAppPin = hasStoredPin("dailynova_app_pin");
   const isLockActive =
     localStorage.getItem(storageKey) === "true" &&
     (hasAreaPin || (localStorage.getItem("dailynova_lock_enabled") === "true" && hasAppPin));
@@ -30,7 +32,7 @@ const PinGate = ({ storageKey, pinKey, title, children }: PinGateProps) => {
     return (
       <LockScreen
         onUnlock={() => {
-          sessionStorage.setItem(sessionKey, "true");
+          unlockedGateKeys.add(storageKey);
           setUnlocked(true);
         }}
         pinKey={pinKey}

@@ -45,6 +45,7 @@ import { useToast } from "@/hooks/use-toast";
 import { storage } from "@/lib/storage";
 import { format } from "date-fns";
 import { haptics } from "@/lib/haptics";
+import { hasStoredPin, savePin } from "@/lib/pin-security";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -63,13 +64,41 @@ const Settings = () => {
   const [journalLock, setJournalLock] = useState(localStorage.getItem("dailynova_journal_lock") === "true");
   const [showPinSetup, setShowPinSetup] = useState(false);
   const [pinSetupTarget, setPinSetupTarget] = useState<"app" | "diary" | "journal">("app");
-  const [hasDiaryPin, setHasDiaryPin] = useState(!!localStorage.getItem("dailynova_diary_pin"));
-  const [hasJournalPin, setHasJournalPin] = useState(!!localStorage.getItem("dailynova_journal_pin"));
+  const [hasDiaryPin, setHasDiaryPin] = useState(hasStoredPin("dailynova_diary_pin"));
+  const [hasJournalPin, setHasJournalPin] = useState(hasStoredPin("dailynova_journal_pin"));
   const [biometricEnabled, setBiometricEnabled] = useState(localStorage.getItem("dailynova_biometric_enabled") === "true");
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricChecked, setBiometricChecked] = useState(false);
   const [biometricStatus, setBiometricStatus] = useState("Checking phone security…");
   const { toast } = useToast();
+
+  const handlePinSetupComplete = async (newPin: string) => {
+    const targetKey = pinSetupTarget === "diary"
+      ? "dailynova_diary_pin"
+      : pinSetupTarget === "journal"
+        ? "dailynova_journal_pin"
+        : "dailynova_app_pin";
+
+    try {
+      await savePin(targetKey, newPin);
+      if (pinSetupTarget === "diary") {
+        setHasDiaryPin(true);
+        toast({ title: "Diary PIN set", description: "Diary now uses its own PIN." });
+      } else if (pinSetupTarget === "journal") {
+        setHasJournalPin(true);
+        toast({ title: "Journal PIN set", description: "Journal now uses its own PIN." });
+      } else {
+        localStorage.setItem("dailynova_lock_enabled", "true");
+        setLockEnabled(true);
+        toast({ title: "PIN set!", description: "App lock is now enabled." });
+      }
+      setShowPinSetup(false);
+      setPinSetupTarget("app");
+    } catch {
+      toast({ title: "PIN could not be saved", description: "Please try again on this device.", variant: "destructive" });
+      throw new Error("PIN save failed.");
+    }
+  };
 
   // Probe device biometric availability (native only)
   useEffect(() => {
@@ -155,7 +184,6 @@ const Settings = () => {
   const clearAllData = () => {
     localStorage.clear();
     sessionStorage.setItem("dailynova_splash_shown", "true");
-    sessionStorage.setItem("dailynova_app_unlocked", "true");
     toast({ title: "Data cleared", description: "All app data has been deleted." });
     setLockEnabled(false);
     setDiaryLock(false);
@@ -168,24 +196,7 @@ const Settings = () => {
   if (showPinSetup) {
     return (
       <PinSetup
-        onComplete={(newPin) => {
-          if (pinSetupTarget === "diary") {
-            localStorage.setItem("dailynova_diary_pin", newPin);
-            setHasDiaryPin(true);
-            toast({ title: "Diary PIN set", description: "Diary now uses its own PIN." });
-          } else if (pinSetupTarget === "journal") {
-            localStorage.setItem("dailynova_journal_pin", newPin);
-            setHasJournalPin(true);
-            toast({ title: "Journal PIN set", description: "Journal now uses its own PIN." });
-          } else {
-            localStorage.setItem("dailynova_app_pin", newPin);
-            localStorage.setItem("dailynova_lock_enabled", "true");
-            setLockEnabled(true);
-            toast({ title: "PIN set!", description: "App lock is now enabled." });
-          }
-          setShowPinSetup(false);
-          setPinSetupTarget("app");
-        }}
+        onComplete={handlePinSetupComplete}
         onCancel={() => { setShowPinSetup(false); setPinSetupTarget("app"); }}
       />
     );
@@ -305,8 +316,7 @@ const Settings = () => {
                 <Switch id="app-lock" checked={lockEnabled} onCheckedChange={(checked) => {
                   haptics.light();
                   if (checked) {
-                    const existingPin = localStorage.getItem("dailynova_app_pin");
-                    if (existingPin) {
+                    if (hasStoredPin("dailynova_app_pin")) {
                       localStorage.setItem("dailynova_lock_enabled", "true");
                       setLockEnabled(true);
                     } else {

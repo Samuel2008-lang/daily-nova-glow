@@ -38,6 +38,7 @@ import { AlarmClock, BellRing, Bell, CalendarDays, Clock3 } from "lucide-react";
 import { playSound, startVibration, stopVibration } from "./lib/alarm-audio";
 import { plainText } from "./lib/rich-text";
 import { SNOOZE_OPTIONS } from "./lib/reminder-status";
+import { hasStoredPin } from "./lib/pin-security";
 
 const queryClient = new QueryClient();
 
@@ -190,14 +191,12 @@ const FullScreenReminderOverlay = () => {
 
 
 const App = () => {
-  // Splash & app lock only on TRUE cold-start within a session — never re-trigger on navigation.
+  // Splash is session-scoped; app unlock remains in memory and resets on page reload.
   const [showSplash, setShowSplash] = useState(() => sessionStorage.getItem("dailynova_splash_shown") !== "true");
   const [showWelcome, setShowWelcome] = useState(false);
   const [isLocked, setIsLocked] = useState(() => {
-    if (sessionStorage.getItem("dailynova_app_unlocked") === "true") return false;
-    const pin = localStorage.getItem("dailynova_app_pin");
     const lockEnabled = localStorage.getItem("dailynova_lock_enabled") === "true";
-    return !!(pin && lockEnabled);
+    return hasStoredPin("dailynova_app_pin") && lockEnabled;
   });
 
   useEffect(() => {
@@ -238,7 +237,6 @@ const App = () => {
   };
 
   const handleUnlock = () => {
-    sessionStorage.setItem("dailynova_app_unlocked", "true");
     setIsLocked(false);
   };
 
