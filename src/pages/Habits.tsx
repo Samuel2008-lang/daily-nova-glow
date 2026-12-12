@@ -278,7 +278,7 @@ const Habits = () => {
                         <span className={`text-xs ${isCompletedToday ? "text-success font-medium" : "text-muted-foreground"}`}>
                           {isCompletedToday ? "Done today" : "Due today"}
                         </span>
-                        <HabitStreakCalendar streak={streak} completedDates={habit.completedDates} createdAt={(habit as any).createdAt} />
+                        <HabitStreakCalendar streak={streak} completedDates={habit.completedDates} createdAt={habit.createdAt} />
                       </div>
                       
                       {/* Per-habit reminder — collapsible */}
