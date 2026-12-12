@@ -22,6 +22,7 @@ export type Database = {
           message: string
           platform: string | null
         }
+        ComputedFields: never
         Insert: {
           app_version?: string | null
           created_at?: string
