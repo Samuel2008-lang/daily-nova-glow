@@ -230,7 +230,7 @@ export const notificationService = {
             lights: true,
             lightColor: "#ff69b4",
             sound: soundFileFor(sound),
-          } as any);
+          } as unknown as Parameters<typeof LocalNotifications.createChannel>[0]);
 
           await LocalNotifications.createChannel?.({
             id: channelForAlert("medium", sound, vibrationEnabled),
