@@ -269,7 +269,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
       if (stoppedByUserRef.current) emitAndReset();
     };
 
-    recognition.onerror = (event: any) => {
+    recognition.onerror = (event: BrowserSpeechErrorEvent) => {
       if (event.error === "not-allowed") {
         stoppedByUserRef.current = true;
         toast({ title: "Microphone denied", description: "Allow microphone access in browser settings.", variant: "destructive" });
