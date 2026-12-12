@@ -23,5 +23,5 @@
     }
   },
   "postCreateCommand": "npm ci --legacy-peer-deps",
-  "postStartCommand": "echo 'Daily Nova workspace ready. Run: npm run dev -- --host 0.0.0.0'"
+  "postStartCommand": "if ! curl -fsS http://localhost:8080/ >/dev/null 2>&1; then nohup npm run dev -- --host 0.0.0.0 > /tmp/daily-nova-vite.log 2>&1 & fi"
 }
