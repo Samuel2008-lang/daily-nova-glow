@@ -254,7 +254,7 @@ export const notificationService = {
             lights: true,
             lightColor: "#ff69b4",
             sound: soundFileFor(sound),
-          } as any);
+          } as unknown as Parameters<typeof LocalNotifications.createChannel>[0]);
         }
       }
     } catch (err) {
@@ -267,7 +267,7 @@ export const notificationService = {
     try {
       const ids = Array.from({ length: 500 }, (_, i) => ({ id: id + i }));
       await LocalNotifications.cancel({ notifications: ids });
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: ids } as any);
+      await LocalNotifications.removeDeliveredNotifications?.({ notifications: ids } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
     } catch (err) {
       console.error("Failed to cancel notification:", err);
     }
@@ -276,7 +276,7 @@ export const notificationService = {
   async clearVisibleNotification(id: number) {
     if (!isNative) return;
     try {
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as any);
+      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as unknown as Parameters<typeof LocalNotifications.createChannel>[0]);
     } catch (error) {
       console.error("Failed to check exact alarm permission:", error);
     }
@@ -369,7 +369,9 @@ export const notificationService = {
         localStorage.setItem("dailynova_exact_alarm_asked", "true");
         await exactAlarmNotifications.changeExactNotificationSetting?.();
       }
-    } catch {}
+    } catch (error) {
+      console.error("Notification cleanup failed:", error);
+    }
   },
 
   async setupDailyReminders() {
