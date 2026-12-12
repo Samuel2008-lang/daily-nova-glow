@@ -50,7 +50,10 @@ const LocationPanel = ({ value, onChange }: Props) => {
         </div>
         <button
           type="button"
-          onClick={() => (enabled ? onChange(undefined) : useCurrent())}
+          onClick={() => {
+            if (enabled) onChange(undefined);
+            else void useCurrent();
+          }}
           className={`text-xs px-2 py-1 rounded-full border ${enabled ? "border-primary text-primary" : "border-border/60 text-muted-foreground"}`}
         >
           {enabled ? "On" : "Off"}
