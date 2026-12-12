@@ -235,3 +235,11 @@ When starting a new Daily Nova chat, read this file first and continue from its 
 - No code fixes or app behaviour changes were made. No build, lint, test, browser, or device run is claimed as passed.
 - ChatGPT Stage 0 is complete. ChatGPT Stage 1 is complete at source-review level. ChatGPT Stage 2 is next.
 - Required reminder: before proceeding beyond Stage 1, ask the owner to explain **Developer Self-Diagnostics**. Do not invent or begin that checkpoint until explained.
+
+
+### 2026-12-12 — Product scope correction
+- Owner clarified Daily Nova has no Premium plan, subscription, paid upgrade, cloud-sync offering, or general online platform. The intended external-service scope is limited to online quote retrieval and advertisements.
+- The repository's `Premium.tsx` is an unwanted/obsolete code artifact, not an approved product feature. Before removing it, inspect whether any route or navigation item still references it. Do not describe Premium as part of Daily Nova.
+- Privacy-policy/code references to hosted feedback and online speech recognition need checking against the owner's intended online-service scope; do not assume they are approved features.
+- Developer Self-Diagnostics is deferred until implementation work is complete and the app reaches the testing stage. It is not a post-Stage-1 checkpoint.
+- No application code changed in this update.
