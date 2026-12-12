@@ -311,8 +311,10 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
 };
 
 export const useSpeechRecognition = ({ onResult }: UseSpeechRecognitionProps) => {
-  if (Capacitor.isNativePlatform()) {
-    return useNativeSpeechRecognition(onResult);
-  }
-  return useWebSpeechRecognition(onResult);
+  // Both implementations must be called on every render to preserve React's
+  // hook order. Only the implementation matching the current platform is used.
+  const nativeRecognition = useNativeSpeechRecognition(onResult);
+  const webRecognition = useWebSpeechRecognition(onResult);
+
+  return Capacitor.isNativePlatform() ? nativeRecognition : webRecognition;
 };
