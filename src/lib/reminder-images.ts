@@ -94,7 +94,9 @@ export const reminderImages = {
   async remove(id: string): Promise<void> {
     try {
       await tx("readwrite", (s) => s.delete(id) as IDBRequest<undefined>);
-    } catch {}
+    } catch {
+      // IndexedDB cleanup can fail when storage is unavailable or already closed.
+    }
   },
 
   async removeMany(ids: string[]): Promise<void> {
