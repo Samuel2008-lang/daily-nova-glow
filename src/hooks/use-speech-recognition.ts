@@ -14,6 +14,27 @@ interface UseSpeechRecognitionProps {
   context?: string;
 }
 
+type BrowserSpeechResult = { isFinal: boolean; 0: { transcript: string } };
+type BrowserSpeechEvent = { results: ArrayLike<BrowserSpeechResult> };
+type BrowserSpeechErrorEvent = { error: string };
+type BrowserSpeechRecognition = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onstart: (() => void) | null;
+  onresult: ((event: BrowserSpeechEvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: BrowserSpeechErrorEvent) => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
+type SpeechRecognitionWindow = Window & {
+  SpeechRecognition?: BrowserSpeechRecognitionConstructor;
+  webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor;
+};
+
 /**
  * Native speech recognition using @capacitor-community/speech-recognition
  */
