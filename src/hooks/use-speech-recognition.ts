@@ -238,7 +238,9 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
     processedRef.current = false;
     stoppedByUserRef.current = false;
 
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const speechWindow = window as SpeechRecognitionWindow;
+    const SR = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!SR) return;
     const recognition = new SR();
     recognition.continuous = true;
     recognition.interimResults = true;
