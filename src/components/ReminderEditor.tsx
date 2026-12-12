@@ -131,7 +131,9 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
     onResult: (t) => setMemo((prev) => (prev ? prev + " " + t : t)),
   });
 
-  const applyPreset = (preset: "1h" | "07" | "12" | "18" | "22") => {
+  type ReminderPreset = "1h" | "07" | "12" | "18" | "22";
+
+  const applyPreset = (preset: ReminderPreset) => {
     haptics.light();
     const d = new Date();
     if (preset === "1h") d.setTime(d.getTime() + 60 * 60 * 1000);
