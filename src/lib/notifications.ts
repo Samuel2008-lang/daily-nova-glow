@@ -357,7 +357,11 @@ export const notificationService = {
   async ensureExactAlarms() {
     if (!isNative) return;
     try {
-      const check = await (LocalNotifications as any).checkExactNotificationSetting?.();
+      const exactAlarmNotifications = LocalNotifications as typeof LocalNotifications & {
+        checkExactNotificationSetting?: () => Promise<{ exact_alarm?: string }>;
+        changeExactNotificationSetting?: () => Promise<void>;
+      };
+      const check = await exactAlarmNotifications.checkExactNotificationSetting?.();
       if (check && check.exact_alarm !== "granted") {
         if (localStorage.getItem("dailynova_exact_alarm_asked") === "true") return;
         localStorage.setItem("dailynova_exact_alarm_asked", "true");
