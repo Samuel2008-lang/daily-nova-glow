@@ -307,12 +307,12 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
     setIsProcessing(true);
     const inst = recognitionRef.current;
     if (inst) {
-      try { inst.stop(); } catch {}
+      try { inst.stop(); } catch { /* The recognition engine may already have stopped. */ }
       // Hard fallback: if onend never fires (happens in some Android WebViews),
       // force-finalize after 600ms so the mic toggle is never stuck on "Listening…".
       if (stopFallbackRef.current) window.clearTimeout(stopFallbackRef.current);
       stopFallbackRef.current = window.setTimeout(() => {
-        try { inst.abort(); } catch {}
+        try { inst.abort(); } catch { /* The recognition engine may already have stopped. */ }
         emitAndReset();
       }, 900);
     } else {
@@ -326,8 +326,8 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
     if (stopFallbackRef.current) window.clearTimeout(stopFallbackRef.current);
     const inst = recognitionRef.current;
     if (inst) {
-      try { inst.abort(); } catch {}
-      try { inst.stop(); } catch {}
+      try { inst.abort(); } catch { /* The recognition engine may already have stopped. */ }
+      try { inst.stop(); } catch { /* The recognition engine may already have stopped. */ }
     }
   }, []);
 
