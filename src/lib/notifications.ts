@@ -365,7 +365,7 @@ export const notificationService = {
       if (check && check.exact_alarm !== "granted") {
         if (localStorage.getItem("dailynova_exact_alarm_asked") === "true") return;
         localStorage.setItem("dailynova_exact_alarm_asked", "true");
-        await (LocalNotifications as any).changeExactNotificationSetting?.();
+        await exactAlarmNotifications.changeExactNotificationSetting?.();
       }
     } catch {}
   },
