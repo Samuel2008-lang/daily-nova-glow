@@ -52,7 +52,7 @@ const LocationPanel = ({ value, onChange }: Props) => {
           type="button"
           onClick={() => {
             if (enabled) onChange(undefined);
-            else void useCurrent();
+            else void getCurrentLocation();
           }}
           className={`text-xs px-2 py-1 rounded-full border ${enabled ? "border-primary text-primary" : "border-border/60 text-muted-foreground"}`}
         >
@@ -76,7 +76,7 @@ const LocationPanel = ({ value, onChange }: Props) => {
             <p className="text-xs text-muted-foreground">
               {value.lat.toFixed(5)}, {value.lng.toFixed(5)}
             </p>
-            <Button size="sm" variant="outline" className="gap-1 h-8" onClick={useCurrent} disabled={loading}>
+            <Button size="sm" variant="outline" className="gap-1 h-8" onClick={getCurrentLocation} disabled={loading}>
               {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <LocateFixed className="w-3 h-3" />}
               Use current
             </Button>
