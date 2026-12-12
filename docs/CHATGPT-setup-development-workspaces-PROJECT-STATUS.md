@@ -154,6 +154,14 @@ Earlier project review notes identified items to examine during Stage 1. Treat t
 
 ---
 
+### 2026-12-12 — Dedicated ChatGPT file naming and handover requirement
+- Renamed the central record to `docs/CHATGPT-setup-development-workspaces-PROJECT-STATUS.md` to identify it clearly as ChatGPT's own log for its dedicated branch.
+- Removed the previous generic `docs/PROJECT_STATUS.md` after creating and verifying the dedicated replacement.
+- Owner's requirement: keep this record current whenever a message changes project facts, decisions, stage status, requirements, scope, priorities, or next steps. Do not create unnecessary commits for ordinary conversation that changes no project information.
+- The file is intended as a portable handover for another ChatGPT conversation or another AI assistant. It should explain the project sufficiently for a new assistant to continue without asking the owner to restate established context.
+- At the start of a new AI session, the assistant should read this file and relevant linked project documents, check the live branch state, and distinguish verified facts from owner-reported status and historical notes.
+- This file is the durable GitHub record; it does not automatically synchronize into other AI products or guarantee that another assistant will read it. The owner may need to provide the GitHub link or connect the repository in that product.
+
 ## 9. How to update this file
 
 At the end of each meaningful Daily Nova work session:
