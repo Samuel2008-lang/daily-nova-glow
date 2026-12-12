@@ -185,7 +185,7 @@ const Notes = () => {
       if (result === "copied") {
         toast({ title: "Copied!", description: "Note copied to clipboard for sharing." });
       }
-    } catch (err: any) {
+    } catch {
       toast({ title: "Share failed", description: "Could not share note.", variant: "destructive" });
     }
   };
