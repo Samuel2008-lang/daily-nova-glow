@@ -16,7 +16,7 @@
 - **App development stage:** Stage 5, as reported by the project owner. Do not confuse the app's own stages with ChatGPT's separate development plan.
 - **App Stage 5 context:** The existing repository roadmap refers to Phase 5 reminder work, including reminder dashboard categories, pause/resume controls, and native-device verification. Confirm the exact current completion state during the audit; do not assume every checklist item is complete.
 - **ChatGPT development plan:** Not started. Begin with Stage 0 below.
-- **Current activity:** Establishing a reliable project handover record and preparing for the audit/recommendations phase.
+- **Current activity:** ChatGPT Stage 1 source-level app audit completed; preparing the findings for Stage 2.
 - **Current scope:** Web app only. Android APK builds, Android/iOS packaging, and mobile releases are deferred until the web app is complete and the owner reopens that scope.
 - **No production changes:** Do not merge to or directly modify `main` without the owner's explicit approval.
 
@@ -36,7 +36,7 @@
 ## 3. ChatGPT's development plan
 
 ### Stage 0 — Project Status and Documentation Check
-**Current status: In progress / setup checkpoint**
+**Current status: Completed (2026-12-12)**
 
 - Confirm the app's own current stage and distinguish it from ChatGPT's stages.
 - Review the latest GitHub branches, project documents, and recorded decisions.
@@ -45,12 +45,12 @@
 - Do not change production or Lovable's branch.
 
 ### Stage 1 — Complete App Audit
-**Status: Not started**
+**Status: Completed at source/documentation review level (2026-12-12). Runtime/browser verification remains outstanding and is clearly listed below.**
 
 Review the app's screens, features, code structure, interactions, responsive layouts, bugs, incomplete work, privacy, security, performance, storage, and offline/error behaviour. Verify findings where possible; clearly label anything that cannot be tested.
 
 ### Stage 2 — Audit Findings and Recommendations
-**Status: Not started**
+**Status: Not started; next step.**
 
 Present findings in simple language, grouped as working well, needs improvement, problem, or recommendation. Explain importance, impact, priority, and whether each item is necessary or optional.
 
@@ -139,7 +139,57 @@ Earlier project review notes identified items to examine during Stage 1. Treat t
 - Review loading, empty, and error states; accessibility and keyboard navigation; mobile/desktop layouts; and app metadata.
 - A previous attempt to install dependencies in the tool environment timed out, so a successful build/test result was not established then. Re-run checks in a suitable environment before drawing conclusions.
 
-## 8. Session update log
+
+## 8. ChatGPT Stage 1 audit — 2026-12-12
+
+**Audit coverage:** Reviewed the current ChatGPT branch's full tracked-file tree (260 files), package configuration, route setup, primary feature pages, shared storage, reminder/notification logic, data export, app lock, voice recognition, Quick Capture, tags, timeline, quotes, feedback, privacy policy sources, CI workflow, selected native integration files, and the supplied product blueprint and strategic roadmap. This was a source/documentation audit, not a live browser or device test.
+
+### Confirmed strengths
+- Core content modules (Notes, Tasks, Habits, Diary, Journal) use local device storage by default; the privacy policy describes the local-first model and the exceptions.
+- Main feature routes exist for Dashboard, Notes, Tasks, Habits, Diary, Journal, Timeline, Quotes, Tags, Settings, Feedback, and Privacy Policy.
+- Secondary pages are lazy-loaded in `App.tsx`, while Dashboard is loaded directly.
+- PIN storage uses salted PBKDF2-SHA256 with 600,000 iterations; biometric verification is delegated to a native plugin. The privacy policy correctly warns that the app lock is not encryption.
+- Quick Capture's classification runs locally using rules and learned corrections; it does not send captured content to a cloud classifier.
+- Habit Recently Deleted/restore, shared quote state, reminder bucketing, rich-text helpers, and speech formatting have unit-test files.
+- A privacy policy is present in the in-app text source and standalone HTML export; current policy wording broadly matches the implemented hosted feedback flow.
+
+### Confirmed issues / gaps to address in Stage 2
+1. **Clear-all-data does not clear all app data (high).** `Settings.tsx` calls `localStorage.clear()` but does not delete the IndexedDB databases used by reminder images and speech corrections, clear the native widget Preferences snapshot, or cancel pending/delivered native notifications. The UI then says all app data has been deleted. It also clears all localStorage entries for the origin, not just Daily Nova keys.
+2. **Core storage can fail on malformed saved data (high).** `storage.get()` calls `JSON.parse` without error handling or checking that the result is the expected array shape. A malformed key can break a feature or startup path. `storage.set()` also does not handle storage quota/write failures. `DailyReset.tsx` separately parses saved JSON without a try/catch.
+3. **Browser reminders are not implemented (high for web scope).** `notifications.ts` returns immediately when `Capacitor.isNativePlatform()` is false. The reminder overlay in `App.tsx` is activated by native notification events. Therefore web builds do not schedule browser notifications or deliver Strong alarm notifications when the page is not active. The web geofence fallback polls only while the page is running; it is not a background service.
+4. **Minute picker does not meet the blueprint (medium).** `AmPmTimePicker.tsx` offers only 00, 05, 10 … 55, not every minute. This contradicts the blueprint's minute-by-minute time selection requirement and remains on the repository roadmap.
+5. **Full backup is incomplete (high).** `Settings.tsx` exports notes, diary entries, journal entries, habits, and tasks only. It omits tags, reminder-image IndexedDB records, speech correction data, Quick Capture learning data, quote state, and other app preferences. No user-facing import/restore flow was found in Settings. This does not yet meet a complete app backup expectation.
+6. **PDF/text export is not reliable for full backups (medium/high).** `data-export.ts` uses JSON text for an object export in both PDF and text formats. Its PDF builder produces one page and silently truncates after 46 lines. Longer content can therefore be cut off; Unicode rendering is also not guaranteed by the built-in Helvetica font.
+7. **PIN lock is a convenience gate, not strong private-data protection (medium).** PIN verifier hashing is substantially better than plaintext, but the PIN is only four digits, there is no visible failed-attempt throttling/lockout in `LockScreen.tsx`, and content remains readable in browser storage by someone with device/browser access. Diary and Journal are PIN-gated when configured but are not encrypted at rest. This is consistent with the policy disclaimer, but product wording must not imply vault-grade security.
+8. **Feedback instructions are inconsistent (medium).** Current code sends feedback to the Supabase `feedback` table and keeps a local retry queue/log. The privacy policy describes hosted feedback and possible local queued copies. However, `.lovable/memory/features/native-feedback-form.md` says feedback opens an email app via mailto and must never be saved locally. That memory is stale or conflicts with current implementation and needs owner/Lovable clarification before anyone follows it.
+9. **Feedback endpoint can receive anonymous submissions (review).** The migration grants `INSERT` to `anon` and `authenticated` with an always-true insert policy. The schema limits message length to 5,000 characters, but no rate limiting or anti-spam control is visible in the checked migration. Review abuse protection and retention.
+10. **Tags currently cover only Notes, Tasks, and Habits (medium).** `Tags.tsx` counts and filters those three item types, not Diary or Journal. Removing a tag removes it from the tag-name list but does not clear matching `category` values on content; the tag can be re-discovered and re-added on the next load. No confirmation is shown for tag removal.
+11. **Timeline habit actions can drift from the habit tracker (medium).** `Timeline.tsx` changes a habit streak by +1/-1 directly instead of using the same streak calculation as the Habits page. Its task completion action updates local task data but does not visibly reschedule/cancel task notifications or sync the home-screen widget.
+12. **Dashboard's “Next Task” is not sorted by due time (medium).** It displays the first incomplete task in storage order rather than selecting the earliest upcoming due task.
+13. **Accessibility focus indication is suppressed globally (medium).** `src/index.css` removes outlines and shadows for buttons, links, role=button elements, inputs, and textareas, including focus-visible states. Keyboard users may not be able to see which control has focus. Navigation's More control also lacks an explicit expanded-state label.
+14. **Premium screen is a non-functional placeholder (product decision needed).** `Premium.tsx` advertises a $9.99/month plan, cloud sync, and ad removal, but its Upgrade button has no purchase action. This conflicts with the current product direction recorded in project context (no subscription / no paid-upgrade pressure); confirm whether the route should be removed, hidden, or redesigned before changing it.
+15. **Quick Capture is rules-based, not an AI model (expectation clarity).** The current implementation uses regular expressions and locally learned keyword/phrase weights. It is offline and useful, but the strategic roadmap's “AI-detected” / “Offline AI” wording should not be treated as evidence that an AI model is implemented.
+16. **Product-spec gaps need owner confirmation.** The blueprint describes Diary mood tracking and the strategic roadmap describes an AI assistant, on-device AI, native biometric parity, E2EE vaults, SQLite/CRDT sync, and other future capabilities. The current checked implementation does not establish those as completed features. Treat the strategic roadmap's Phase 1–3 items as future vision, not current behaviour, unless the owner confirms otherwise.
+17. **Release metadata is not fully branded (low/medium).** `index.html` still points Open Graph/Twitter images to a Lovable-hosted image and sets Twitter site to `@Lovable`. `package.json` retains the generic Vite scaffold package name and version `0.0.0`, while Android Gradle metadata says version `1.2.0`. Review before release.
+
+### Test and verification status
+- Seven unit-test files are present and import `bun:test`.
+- `package.json` has no test script and the checked GitHub Actions workflow installs Node 22, runs ESLint and `npm run build`, but does not install Bun or run those tests.
+- No successful build, lint, unit-test, interactive browser, accessibility, or native-device run was performed as part of this audit. Do not report these as passing.
+- The source tree includes Android native code and patch scripts, but Android/APK/device verification is outside the current web-only scope and remains deferred.
+- Static review cannot prove the exact visual layout, touch behaviour, ad presentation, browser notification behaviour, or native alarm delivery. These require a live preview/device in later testing.
+
+### Documentation conflicts / age
+- The supplied Blueprint identifies itself as v1.1.0 with v1.2.0 in development and contains an older bug tracker. The current repository has later feature code and a roadmap checklist; reconcile old blueprint bugs against current code rather than assuming every old bug still exists.
+- The supplied strategic roadmap describes a v1.0.0 ecosystem and a future strategic path. It contains aspirational capabilities that are not verified in the current code.
+- The repository's `roadmap.md` remains the live app backlog reference, but it has duplicate/overlapping open items and does not clearly mark every item as completed or tested.
+
+### Stage 1 conclusion
+The audit found several concrete data-management, web-reminder, export, test-automation, accessibility, and documentation issues. No source code or product behaviour was changed. Stage 1 is complete as a static/source audit; runtime verification is still outstanding and must be planned transparently in later testing.
+
+**Next:** Stage 2 — present these findings in beginner-friendly language, explain impact and priority, and separate necessary fixes from optional improvements. Do not implement fixes until the owner reviews and agrees.
+
+## 9. Session update log
 
 ### 2026-12-12 — Handover record established
 - Confirmed the repository is `Samuel2008-lang/daily-nova-glow`.
@@ -162,7 +212,7 @@ Earlier project review notes identified items to examine during Stage 1. Treat t
 - At the start of a new AI session, the assistant should read this file and relevant linked project documents, check the live branch state, and distinguish verified facts from owner-reported status and historical notes.
 - This file is the durable GitHub record; it does not automatically synchronize into other AI products or guarantee that another assistant will read it. The owner may need to provide the GitHub link or connect the repository in that product.
 
-## 9. How to update this file
+## 10. How to update this file
 
 At the end of each meaningful Daily Nova work session:
 
@@ -174,3 +224,14 @@ At the end of each meaningful Daily Nova work session:
 6. Commit updates only to ChatGPT's `setup/development-workspaces` branch unless the owner explicitly approves a different action.
 
 When starting a new Daily Nova chat, read this file first and continue from its latest verified status. If GitHub cannot be reached, say so and do not pretend the record was updated.
+
+### 2026-12-12 — ChatGPT Stage 1 source audit completed
+- Completed a source/documentation audit of the ChatGPT working branch and the supplied Blueprint, Strategic Product Roadmap PDF, and privacy policy.
+- Reviewed core routes and features, shared storage, reminder scheduling, data export, app lock, speech recognition, Quick Capture, tags, timeline, quotes, feedback, privacy sources, CI, and selected native integration code.
+- Recorded confirmed findings, strengths, documentation conflicts, and verification limits in the Stage 1 audit section above.
+- Confirmed seven Bun unit-test files exist, but the package scripts and CI do not run them.
+- Confirmed web reminder scheduling is currently a no-op outside native platforms.
+- Confirmed clear-all-data does not cover all storage layers and does not cancel scheduled native reminders.
+- No code fixes or app behaviour changes were made. No build, lint, test, browser, or device run is claimed as passed.
+- ChatGPT Stage 0 is complete. ChatGPT Stage 1 is complete at source-review level. ChatGPT Stage 2 is next.
+- Required reminder: before proceeding beyond Stage 1, ask the owner to explain **Developer Self-Diagnostics**. Do not invent or begin that checkpoint until explained.
