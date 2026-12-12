@@ -276,7 +276,7 @@ export const notificationService = {
   async clearVisibleNotification(id: number) {
     if (!isNative) return;
     try {
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as unknown as Parameters<typeof LocalNotifications.createChannel>[0]);
+      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
     } catch (error) {
       console.error("Failed to check exact alarm permission:", error);
     }
