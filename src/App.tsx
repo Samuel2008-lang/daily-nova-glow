@@ -98,7 +98,9 @@ const NotificationRouter = () => {
             }));
           }
         });
-      } catch {}
+      } catch (error) {
+        console.error("Failed to register notification listeners:", error);
+      }
     })();
     return () => {
       handle?.remove();
