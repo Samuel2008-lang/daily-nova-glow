@@ -26,7 +26,7 @@ const WelcomeScreen = ({ onComplete }: WelcomeScreenProps) => {
         <Sparkles className="w-10 h-10 text-background" />
       </div>
       <h1 className="text-4xl font-bold mb-4 bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">
-        Welcome to DailyNova
+        Welcome to Daily Nova
       </h1>
       <p className="text-lg text-muted-foreground max-w-md">
         Your all-in-one personal productivity companion for notes, tasks, habits, journaling, and daily inspiration.

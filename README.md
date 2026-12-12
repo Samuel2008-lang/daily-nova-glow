@@ -1,11 +1,11 @@
 # Daily Nova 
 
-Absolutely! Let’s create a full, final list of all features for your combined DailyNova app, including everything we discussed with voice mode, offline capability, and unique design elements. I’ll organize it clearly by sections.
+Absolutely! Let’s create a full, final list of all features for your combined Daily Nova app, including everything we discussed with voice mode, offline capability, and unique design elements. I’ll organize it clearly by sections.
 
 
 ---
 
-DailyNova App — Feature List
+Daily Nova App — Feature List
 
 
 ---

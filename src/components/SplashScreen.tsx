@@ -48,7 +48,7 @@ const SplashScreen = ({ onComplete }: SplashScreenProps) => {
         <h1 className={`text-5xl font-bold bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent transition-all duration-500 ${
           phase === 'text' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
         }`}>
-          DailyNova
+          Daily Nova
         </h1>
         
         <p className={`mt-3 text-lg text-muted-foreground transition-all duration-500 delay-200 ${

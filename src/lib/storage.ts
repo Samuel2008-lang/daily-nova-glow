@@ -1,4 +1,4 @@
-// Local storage utilities for DailyNova
+// Local storage utilities for Daily Nova
 
 export interface Note {
   id: string;

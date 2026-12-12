@@ -82,12 +82,12 @@ function patchIosInfoPlist() {
   let changed = false;
 
   const usages = {
-    NSMicrophoneUsageDescription: 'DailyNova needs microphone access for voice capture.',
-    NSSpeechRecognitionUsageDescription: 'DailyNova converts your voice to text on-device.',
-    NSFaceIDUsageDescription: 'DailyNova uses Face ID to unlock the app.',
-    NSCameraUsageDescription: 'DailyNova uses the camera to attach photos to your reminders.',
-    NSPhotoLibraryUsageDescription: 'DailyNova lets you attach photos from your library to reminders.',
-    NSPhotoLibraryAddUsageDescription: 'DailyNova saves attached reminder photos to your library.',
+    NSMicrophoneUsageDescription: 'Daily Nova needs microphone access for voice capture.',
+    NSSpeechRecognitionUsageDescription: 'Daily Nova converts your voice to text on-device.',
+    NSFaceIDUsageDescription: 'Daily Nova uses Face ID to unlock the app.',
+    NSCameraUsageDescription: 'Daily Nova uses the camera to attach photos to your reminders.',
+    NSPhotoLibraryUsageDescription: 'Daily Nova lets you attach photos from your library to reminders.',
+    NSPhotoLibraryAddUsageDescription: 'Daily Nova saves attached reminder photos to your library.',
     GADApplicationIdentifier: ADMOB_APP_ID,
   };
 

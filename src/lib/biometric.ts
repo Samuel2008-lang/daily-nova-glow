@@ -24,11 +24,11 @@ export const biometricService = {
     }
   },
 
-  async authenticate(reason = "Unlock DailyNova"): Promise<boolean> {
+  async authenticate(reason = "Unlock Daily Nova"): Promise<boolean> {
     if (!Capacitor.isNativePlatform()) return false;
     try {
       const { NativeBiometric } = await import("@capgo/capacitor-native-biometric");
-      await NativeBiometric.verifyIdentity({ reason, title: "DailyNova", subtitle: "Confirm your identity" });
+      await NativeBiometric.verifyIdentity({ reason, title: "Daily Nova", subtitle: "Confirm your identity" });
       return true;
     } catch {
       return false;

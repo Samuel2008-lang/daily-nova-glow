@@ -74,7 +74,7 @@ const Dashboard = () => {
       <div className="max-w-4xl mx-auto animate-fade-in">
         <div className="text-center mb-12">
           <h1 className="text-5xl md:text-6xl font-bold mb-4 bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">
-            DailyNova
+            Daily Nova
           </h1>
           <p className="text-muted-foreground text-lg">
             Your personal productivity companion

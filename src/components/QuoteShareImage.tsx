@@ -104,7 +104,7 @@ export const useQuoteShareImage = () => {
     const brandY = size - PAD - 10;
     ctx.fillStyle = PURPLE;
     ctx.font = `bold 30px 'Segoe UI', Arial, sans-serif`;
-    ctx.fillText("\u2726  DailyNova  \u2726", size / 2, brandY);
+    ctx.fillText("\u2726  Daily Nova  \u2726", size / 2, brandY);
     ctx.fillStyle = "rgba(139, 109, 255, 0.7)";
     ctx.font = `14px 'Segoe UI', Arial, sans-serif`;
     ctx.fillText("Your Daily Inspiration", size / 2, brandY + 26);
@@ -155,7 +155,7 @@ export const useQuoteShareImage = () => {
         console.error("Native share error:", err);
         try {
           await Share.share({
-            title: "Quote of the Day — DailyNova",
+            title: "Quote of the Day — Daily Nova",
             dialogTitle: "Share Quote",
           });
           return;
@@ -169,7 +169,7 @@ export const useQuoteShareImage = () => {
     const file = new File([blob], "quote.png", { type: "image/png" });
     try {
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ title: "Quote of the Day — DailyNova", files: [file] });
+        await navigator.share({ title: "Quote of the Day — Daily Nova", files: [file] });
         return;
       }
     } catch (err) {
@@ -178,7 +178,7 @@ export const useQuoteShareImage = () => {
 
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Quote of the Day — DailyNova" });
+        await navigator.share({ title: "Quote of the Day — Daily Nova" });
         return;
       }
     } catch (err) {

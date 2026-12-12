@@ -34,7 +34,7 @@ const Premium = () => {
             Unlock Your Full Potential
           </h1>
           <p className="text-lg text-muted-foreground">
-            Supercharge your productivity with DailyNova Premium
+            Supercharge your productivity with Daily Nova Premium
           </p>
         </div>
 
