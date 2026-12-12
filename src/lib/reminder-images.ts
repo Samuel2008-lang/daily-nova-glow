@@ -93,7 +93,7 @@ export const reminderImages = {
 
   async remove(id: string): Promise<void> {
     try {
-      await tx("readwrite", (s) => s.delete(id) as unknown as IDBRequest<any>);
+      await tx("readwrite", (s) => s.delete(id) as IDBRequest<undefined>);
     } catch {}
   },
 
