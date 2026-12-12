@@ -177,7 +177,8 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSupported] = useState(() => {
     if (typeof window === "undefined") return false;
-    return !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+    const speechWindow = window as SpeechRecognitionWindow;
+    return !!(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition);
   });
   const { toast } = useToast();
   const recognitionRef = useRef<any>(null);
