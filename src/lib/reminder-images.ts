@@ -129,7 +129,7 @@ export const pickImages = async (source: "camera" | "library"): Promise<StoredIm
     input.type = "file";
     input.accept = "image/*";
     input.multiple = source === "library";
-    if (source === "camera") input.capture = "environment" as any;
+    if (source === "camera") input.capture = "environment";
     input.onchange = async () => {
       const files = Array.from(input.files || []);
       const out: StoredImage[] = [];
