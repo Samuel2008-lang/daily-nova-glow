@@ -252,7 +252,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
       recognitionRef.current = recognition;
     };
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: BrowserSpeechEvent) => {
       for (let i = 0; i < event.results.length; i++) {
         const chunk = event.results[i][0].transcript.trim();
         if (event.results[i].isFinal && !capturedIndicesRef.current.has(i)) {
