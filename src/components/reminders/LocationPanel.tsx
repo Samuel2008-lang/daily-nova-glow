@@ -21,7 +21,7 @@ const LocationPanel = ({ value, onChange }: Props) => {
 
   const enabled = !!value;
 
-  const useCurrent = async () => {
+  const getCurrentLocation = async () => {
     if (loading) return;
     setLoading(true);
     const pos = await getCurrentPosition();
