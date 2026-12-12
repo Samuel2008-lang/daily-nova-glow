@@ -377,7 +377,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 { k: "18", label: "18:00" },
                 { k: "22", label: "22:00" },
               ].map((p) => (
-                <Button key={p.k} size="sm" variant="outline" className="text-xs h-8" onClick={() => applyPreset(p.k as any)}>
+                <Button key={p.k} size="sm" variant="outline" className="text-xs h-8" onClick={() => applyPreset(p.k as ReminderPreset)}>
                   {p.label}
                 </Button>
               ))}
