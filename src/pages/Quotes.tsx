@@ -177,11 +177,12 @@ const Quotes = () => {
 
       if (data?.quotes && Array.isArray(data.quotes) && data.quotes.length > 0) {
         const seen = getSeenQuotes();
-        const newQuotes: Quote[] = data.quotes.map((q: any) => ({
+        type QuoteApiItem = { text?: string; q?: string; author?: string; a?: string; category?: string; type?: string };
+        const newQuotes: Quote[] = (data.quotes as QuoteApiItem[]).map((q) => ({
           text: q.text || q.q || "",
           author: q.author || q.a || "Unknown",
           category: q.category || q.type || "Inspiration",
-        })).filter((q: Quote) => q.text && !seen.has(q.text)); // filter out previously-seen quotes
+        })).filter((q) => q.text && !seen.has(q.text)); // filter out previously-seen quotes
 
         const pickedQuotes = newQuotes.slice(0, count);
 
