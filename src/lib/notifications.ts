@@ -277,7 +277,9 @@ export const notificationService = {
     if (!isNative) return;
     try {
       await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as any);
-    } catch {}
+    } catch (error) {
+      console.error("Failed to check exact alarm permission:", error);
+    }
   },
 
   async cancelAll() {
