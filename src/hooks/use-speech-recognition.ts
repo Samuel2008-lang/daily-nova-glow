@@ -181,7 +181,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
     return !!(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition);
   });
   const { toast } = useToast();
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const stoppedByUserRef = useRef(false);
   const processedRef = useRef(false);
   const stopFallbackRef = useRef<number | null>(null);
