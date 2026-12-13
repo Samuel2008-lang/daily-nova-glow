@@ -442,3 +442,11 @@ Stage 2 is formally closed. The source/documentation audit findings have been re
 
 ### Next stage
 Proceed to **Stage 3 — Planning and Prioritisation**. Convert approved decisions and audit findings into a prioritised, dependency-aware development plan, separating essential fixes from recommended improvements and optional future work. Preserve the current web-only scope. Native/Capacitor verification remains deferred until the owner reopens that scope. Do not begin implementation until the Stage 3 plan has been reviewed and explicitly approved by the owner.
+
+
+## Final Stage 2 clarification — tags coverage
+
+- Owner approved extending the existing tag system to **Diary and Journal**, in addition to Notes, Tasks, and Habits.
+- Tags should be consistently available for supported content types and usable through the approved unified-search/organisation experience.
+- This is a planning decision only; no implementation is authorised yet.
+- Stage 2 decisions are now considered complete. Proceed to Stage 3 — Planning and Prioritisation.
