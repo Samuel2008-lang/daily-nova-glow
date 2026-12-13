@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { storage, Note, Task, Habit, JournalEntry, DiaryEntry } from "@/lib/storage";
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { calculateHabitStreak, getLocalDateString } from "@/lib/habit-streak";
+import { cancelTaskNotifications, scheduleTaskNotifications } from "@/lib/task-reminders";
+import { syncWidget } from "@/lib/widget-sync";
 
 interface TimelineItem {
   id: string;
@@ -134,31 +137,50 @@ const Timeline = () => {
     return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   };
 
-  const toggleTask = (rawId: string) => {
+  const toggleTask = async (rawId: string) => {
     const tasks = storage.getTasks();
-    const updated = tasks.map((t) => t.id === rawId ? { ...t, completed: !t.completed } : t);
+    const target = tasks.find((task) => task.id === rawId);
+    if (!target) return;
+    const nowIso = new Date().toISOString();
+    const updated = tasks.map((task) =>
+      task.id === rawId
+        ? { ...task, completed: !task.completed, completedAt: !task.completed ? nowIso : undefined, snoozedUntil: undefined }
+        : task
+    );
     storage.saveTasks(updated);
+    const changed = updated.find((task) => task.id === rawId);
+    if (!target.completed) {
+      await cancelTaskNotifications(target);
+    } else if (changed) {
+      await scheduleTaskNotifications(changed);
+    }
+    await syncWidget();
+    window.dispatchEvent(new Event("dailynova:tasks-updated"));
     loadTimeline();
-    const task = updated.find((t) => t.id === rawId);
-    toast({ title: task?.completed ? "Task completed ✓" : "Task reopened" });
+    toast({ title: changed?.completed ? "Task completed ✓" : "Task reopened" });
   };
 
   const toggleHabit = (rawId: string) => {
     const now = new Date();
-    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const todayLocal = getLocalDateString(now);
     const habits = storage.getHabits();
-    const updated = habits.map((h) => {
-      if (h.id !== rawId) return h;
-      const done = h.completedDates.includes(todayLocal);
-      if (done) {
-        return { ...h, completedDates: h.completedDates.filter((d) => d !== todayLocal), streak: Math.max(0, h.streak - 1) };
-      } else {
-        return { ...h, completedDates: [...h.completedDates, todayLocal], lastMarkedDate: todayLocal, streak: h.streak + 1 };
-      }
+    const updated = habits.map((habit) => {
+      if (habit.id !== rawId) return habit;
+      const done = habit.completedDates.includes(todayLocal);
+      const completedDates = (done
+        ? habit.completedDates.filter((date) => date !== todayLocal)
+        : [...habit.completedDates, todayLocal]
+      ).sort();
+      return {
+        ...habit,
+        completedDates,
+        lastMarkedDate: completedDates.length > 0 ? completedDates[completedDates.length - 1] : undefined,
+        streak: calculateHabitStreak(completedDates, now),
+      };
     });
     storage.saveHabits(updated);
     loadTimeline();
-    const habit = updated.find((h) => h.id === rawId);
+    const habit = updated.find((item) => item.id === rawId);
     const isDone = habit?.completedDates.includes(todayLocal);
     toast({ title: isDone ? "Habit logged ✓" : "Habit unmarked" });
   };
