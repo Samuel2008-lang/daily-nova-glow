@@ -952,3 +952,32 @@ No engine/provider/model/host has been selected or integrated. Use the same cons
 - Native APK, physical-device notifications/alarms and biometrics remain outside the current web-only scope.
 
 **Stage 5 remains in progress.** It must not be marked complete while critical/high dependency findings remain unresolved, the 7 hook warnings are unreviewed, browser QA is unperformed, and speech candidates have not been benchmarked. The successful CI runs prove the existing tests/lint/build pipeline passes at the recorded commits; they do not prove these remaining areas are safe or complete. Do not merge to `main`.
+
+
+### Dependency audit detail — exact locked versions inspected
+
+The package-lock at the latest code batch was parsed to identify the exact installed versions, not just manifest ranges:
+
+| Package | Locked version(s) found | Audit significance |
+|---|---|---|
+| `@capacitor/android` | 8.1.0 | Critical; direct |
+| `@capacitor/ios` | 8.1.0 | Critical; direct |
+| `@capacitor/core` | 8.1.0 root; 7.5.0 nested under AdMob plugin | Check Capacitor family/plugin alignment before coordinated update |
+| `@capacitor/cli` | 8.1.0 root; 5.7.8 nested under assets tooling | Mixed major versions in tree; inspect dependency paths |
+| `cross-spawn` | 7.0.6 | Critical; transitive; patched upstream release must be selected |
+| `tar` | 7.5.10 root; 6.2.1 nested under `@capacitor/assets` | Critical; transitive; both paths require resolution |
+| `@xmldom/xmldom` | 0.8.11 root; 0.7.13 nested in two packages | High; multiple vulnerable copies |
+| `zod` | 3.25.76 | High; audit's suggested remediation is Zod 4.6.7 (major migration) |
+| `glob` | 10.4.5 root; 7.2.3, 9.3.5 and 11.0.3 nested | High; multiple copies |
+| `lodash` | 4.17.21 | High |
+| `minimatch` | 3.1.2, 3.0.5, 8.0.7, 9.0.5 and 10.1.1 | High; multiple copies |
+| `ws` | 8.18.3 | High |
+| `@isaacs/brace-expansion` | 5.0.0 | High |
+
+The audit also reports other findings outside the production-only dependency graph, including `@capacitor/assets` (suggested fix 4.0.0 is a major version), `@tailwindcss/typography` (suggested fix 0.5.4 is a major downgrade from the current 0.5.16 range), `postcss`, `vite`, and several transitive packages. The audit's suggested fixes are not all safe to apply mechanically. npm's own guidance says to inspect semver-major recommendations and dependency paths before applying them: https://docs.npmjs.com/auditing-package-dependencies-for-security-vulnerabilities/.
+
+The Capacitor critical advisory GHSA-rvm3-566m-v7fv describes a remote-content/origin issue and lists patched 8.x versions including 8.3.5, 8.4.3 and 8.5.1 for their respective affected ranges: https://github.com/ionic-team/capacitor/security/advisories/GHSA-rvm3-566m-v7fv. The lock currently contains 8.1.0 for Android and iOS, which is inside the affected range. The fact that native builds are deferred does not make it appropriate to silently ignore this for future app releases.
+
+Cross-spawn's Windows command-injection advisory lists 7.1.0 as a patched version for one critical issue, with further December 2026 advisories requiring 7.1.1 for another affected range: https://github.com/advisories/GHSA-ghv9-86vm-4v8m and https://github.com/advisories/GHSA-w3gc-668g-rf8f. The locked 7.0.6 needs updating through its parent dependency path.
+
+**No package or lockfile update has been made.** The safe next step is to regenerate the lockfile in a controlled Node/npm environment using a reviewed, coordinated set of updates, then rerun tests, lint, build and audit. Do not claim the critical/high findings have been fixed until a fresh audit verifies that.
