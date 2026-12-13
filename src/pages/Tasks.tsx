@@ -54,6 +54,18 @@ const Tasks = () => {
   const [thumbCache, setThumbCache] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
+  useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (!entryId) return;
+    const task = tasks.find((item) => item.id === entryId);
+    if (task) {
+      setSearch(task.title);
+      const bucket = getReminderBucket(task);
+      setTab(bucket === "disabled" ? "paused" : bucket === "nodate" ? "unscheduled" : bucket);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [tasks]);
+
   // Keep the home-screen widget and offline geofences in sync with reminders.
   useEffect(() => {
     syncWidget();
