@@ -115,15 +115,86 @@ const STORAGE_KEYS = {
   FIRST_LAUNCH: 'dailynova_first_launch',
 };
 
+export const STORAGE_ISSUE_EVENT = "dailynova:storage-issue";
+
+export interface StorageIssue {
+  key: string;
+  kind: "read" | "write";
+  reason: "invalid-json" | "invalid-shape" | "unavailable" | "quota";
+}
+
+const blockedKeys = new Set<string>();
+
+const notifyStorageIssue = (issue: StorageIssue) => {
+  if (typeof window === "undefined" || typeof CustomEvent === "undefined") return;
+  window.setTimeout(() => {
+    window.dispatchEvent(new CustomEvent<StorageIssue>(STORAGE_ISSUE_EVENT, { detail: issue }));
+  }, 0);
+};
+
+const isStoredRecord = (value: unknown): value is { id: string } =>
+  typeof value === "object" && value !== null && !Array.isArray(value) &&
+  "id" in value && typeof (value as { id?: unknown }).id === "string" &&
+  (value as { id: string }).id.length > 0;
+
 export const storage = {
-  // Generic storage functions
+  // Generic storage functions. Damaged originals are retained and made read-only
+  // until a successful restore explicitly marks the key as repaired.
   get: <T>(key: string): T[] => {
-    const data = localStorage.getItem(key);
-    return data ? JSON.parse(data) : [];
+    let data: string | null;
+    try {
+      data = localStorage.getItem(key);
+    } catch {
+      blockedKeys.add(key);
+      notifyStorageIssue({ key, kind: "read", reason: "unavailable" });
+      return [];
+    }
+    if (data === null) return [];
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(data);
+    } catch {
+      blockedKeys.add(key);
+      notifyStorageIssue({ key, kind: "read", reason: "invalid-json" });
+      return [];
+    }
+
+    if (!Array.isArray(parsed)) {
+      blockedKeys.add(key);
+      notifyStorageIssue({ key, kind: "read", reason: "invalid-shape" });
+      return [];
+    }
+
+    const valid = parsed.filter(isStoredRecord);
+    if (valid.length !== parsed.length) {
+      blockedKeys.add(key);
+      notifyStorageIssue({ key, kind: "read", reason: "invalid-shape" });
+    }
+    return valid as T[];
   },
 
-  set: <T>(key: string, data: T[]): void => {
-    localStorage.setItem(key, JSON.stringify(data));
+  set: <T>(key: string, data: T[]): boolean => {
+    if (blockedKeys.has(key)) {
+      notifyStorageIssue({ key, kind: "write", reason: "invalid-shape" });
+      return false;
+    }
+    if (!Array.isArray(data)) {
+      notifyStorageIssue({ key, kind: "write", reason: "invalid-shape" });
+      return false;
+    }
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+      return true;
+    } catch {
+      notifyStorageIssue({ key, kind: "write", reason: "quota" });
+      return false;
+    }
+  },
+
+  /** Call only after a validated restore has safely replaced this key. */
+  clearReadIssue: (key: string): void => {
+    blockedKeys.delete(key);
   },
 
   // Notes
