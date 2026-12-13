@@ -847,3 +847,18 @@ Inspected on `setup/development-workspaces`:
 - Add package-level and end-to-end regression tests.
 
 No application source code was changed in this work session. No workspace migration, dependency change, recognition-provider integration, or merge to `main` was performed. Stage 5 remains in progress.
+
+
+### Voice UI call-site audit completed — 2026-12-13
+
+The app-level consumers of `useSpeechRecognition` are exactly:
+- `src/pages/Notes.tsx`
+- `src/pages/Diary.tsx`
+- `src/pages/Journal.tsx`
+- `src/components/QuickCapture.tsx`
+
+Each appends recognized text to an existing editor value and invokes `learnCorrections(finalEditorText)` when saving. No other app-level hook call sites were found in the inspected `src/` source tree; Tasks, Timeline, Settings and App do not directly use the speech hook.
+
+**Critical learning defect confirmed:** the hook stores emitted transcript segments, then compares every segment against the entire final editor content. Existing saved text, manually typed content, and other dictation sessions can therefore contaminate the comparison and produce incorrect learned mappings. This is especially risky when editing an existing entry. Learning is fire-and-forget from save handlers and does not currently define a contained failure path.
+
+The architecture document now records the call-site audit, defect, implications, and proposed safe sequence. Next is to design a session-scoped transcript/insertion contract and tests before changing code. No source code or package/workspace files have been changed. Stage 5 remains in progress.
