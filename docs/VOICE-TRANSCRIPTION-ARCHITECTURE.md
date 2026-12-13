@@ -206,3 +206,55 @@ Not yet done:
 - End-to-end voice regression testing.
 
 No code implementation or provider selection is authorised by this architecture update alone. Continue with source inspection and a migration plan before restructuring the repository.
+
+
+## 13. UI integration call-site audit — 2026-12-13
+
+The repository source tree was inspected on `setup/development-workspaces`. The current app-level consumers of `useSpeechRecognition` are:
+
+| Consumer | Recognition result destination | Learning call |
+|---|---|---|
+| `src/pages/Notes.tsx` | Appends transcript to `noteContent` | `learnCorrections(noteContent)` during save |
+| `src/pages/Diary.tsx` | Appends transcript to `currentEntry` | `learnCorrections(currentEntry)` during save |
+| `src/pages/Journal.tsx` | Appends transcript to `currentEntry` | `learnCorrections(currentEntry)` during save |
+| `src/components/QuickCapture.tsx` | Appends transcript to Quick Capture `text` | `learnCorrections(text)` during save |
+
+No additional `useSpeechRecognition` call sites were found in the inspected application source tree. Tasks, Timeline, Settings and App do not directly use this hook.
+
+### Confirmed learning-boundary defect
+
+Both native and browser hook implementations keep an array of emitted transcript segments. At save time, each emitted segment is independently compared against the **entire final editor text**:
+
+```ts
+for (const segment of segments) {
+  for (const fix of extractCorrections(segment, finalText)) {
+    await recordSpeechCorrection(fix.heard, fix.corrected);
+  }
+}
+```
+
+This comparison is not a reliable way to isolate what the user corrected. The final editor may contain:
+- Text that existed before the voice session (especially when editing an existing note, diary entry, or journal entry).
+- Multiple separate voice insertions.
+- Text typed manually before or after dictation.
+- Reordered, moved, or rewritten content.
+
+Consequently, the current learner can compare a short voice segment with unrelated surrounding text and may infer incorrect word mappings. This is a correctness issue, not merely a missing test. It must be fixed before silent learning is considered safe.
+
+### Integration implications
+
+- The host editor owns the complete content; the voice engine should not own or overwrite it.
+- Recognition should return a distinct transcription result/session identifier and enough provenance to associate that result with the exact text inserted by the host.
+- The host integration must preserve a baseline/snapshot or explicit insertion range for each dictation session. Learning should compare only the original recognized words with the corresponding user-edited words—not the entire note or entry.
+- If the inserted range can no longer be identified reliably because the user substantially rewrote or moved content, skip learning. A missed learning opportunity is safer than teaching a wrong correction.
+- Multiple dictation sessions in one editor must be tracked independently.
+- Existing content and manually typed text must never become training examples.
+- Save flows currently invoke learning with `void` and do not wait for it. The package API should define safe asynchronous failure handling so a learning/storage error cannot block saving the user's entry or produce an unhandled rejection.
+
+### Next implementation sequence
+
+1. Design a session-scoped transcript result contract and editor insertion tracking, without changing user-facing UI.
+2. Add pure tests for baseline content, existing-entry edits, multiple dictation sessions, manually typed text, punctuation-only edits, moved text, ambiguous rewrites, and session cancellation.
+3. Define conservative confidence gates; if alignment is ambiguous, learn nothing.
+4. Only then extract reusable formatting/vocabulary/learning logic into `packages/personal-voice-engine`.
+5. Integrate the package into Notes, Diary, Journal and Quick Capture through a thin app adapter; preserve existing microphone controls and no-settings product decision.
