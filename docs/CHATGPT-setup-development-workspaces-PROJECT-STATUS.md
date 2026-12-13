@@ -2,7 +2,7 @@
 
 > **Purpose:** This is the central handover record for Daily Nova work carried out by ChatGPT and decisions agreed with the project owner. Update it after each meaningful work session so a new chat can continue without asking the owner to repeat established information.
 >
-> **Last updated:** 2026-12-12
+> **Last updated:** 2026-12-13
 > **Record owner:** ChatGPT only
 > **Dedicated branch:** `setup/development-workspaces`
 > **File:** `docs/CHATGPT-setup-development-workspaces-PROJECT-STATUS.md`
@@ -15,8 +15,8 @@
 
 - **App development stage:** Stage 5, as reported by the project owner. Do not confuse the app's own stages with ChatGPT's separate development plan.
 - **App Stage 5 context:** The existing repository roadmap refers to Phase 5 reminder work, including reminder dashboard categories, pause/resume controls, and native-device verification. Confirm the exact current completion state during the audit; do not assume every checklist item is complete.
-- **ChatGPT development plan:** Stage 0 and Stage 1 completed; Stage 2 (Audit Findings and Recommendations) is currently in progress.
-- **Current activity:** Stage 1 source-level audit completed. Stage 2 is underway; findings are being reviewed collaboratively with the owner, with no code changes until recommendations are agreed.
+- **ChatGPT development plan:** Stages 0–3 completed; Stage 4 (Development and Testing Foundation) is currently in progress.
+- **Current activity:** Stage 4 CI verification is now successful. The foundation still needs its remaining documentation/repeatability checks and review of non-blocking warnings before it can be closed.
 - **Current scope:** Web app only. Android APK builds, Android/iOS packaging, and mobile releases are deferred until the web app is complete and the owner reopens that scope.
 - **No production changes:** Do not merge to or directly modify `main` without the owner's explicit approval.
 
@@ -597,20 +597,51 @@ Do not treat superseded interim notes as current requirements.
 
 # Stage 4 — Development and Testing Foundation (in progress)
 
-## Initial foundation work completed
-1. Added `npm test` script mapped to `bun test` in `package.json`, matching the existing unit tests' `bun:test` imports.
-2. Updated `.github/workflows/ci.yml` to set up Bun and run `npm test` before ESLint and the production web build.
-3. These changes are committed on `setup/development-workspaces`; they do not change application features or user data.
+## Foundation changes completed
+1. Added the `npm test` script mapped to `bun test` in `package.json`, matching the existing unit tests' `bun:test` imports.
+2. Updated `.github/workflows/ci.yml` to install Bun and run `npm test` before ESLint and the production web build.
+3. Changes are committed on `setup/development-workspaces`; no application feature behaviour or user data was changed.
 
-## Verification status
-- The workflow is configured to run the test suite, lint and production build.
-- A GitHub Actions run has not yet been inspected in this work session. Do not claim tests, lint or build passed until the actual run reports success.
-- Existing CI still uses Node.js 22 and `npm ci --legacy-peer-deps`; Bun is added for the test runner.
-- Next: inspect the CI run/results, address any test-runner or environment issues, and document a reliable local/CI verification procedure before beginning feature fixes.
+## Verified GitHub Actions result
+- Workflow: **Daily Nova CI**, run **#95**.
+- Run URL: https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49073143291
+- Commit tested: `af111412d3249175c8b23da65a86b7dd5d14a38e` on `setup/development-workspaces`.
+- Overall result: **success**.
+- Dependency installation: passed (`npm ci --legacy-peer-deps`).
+- Unit tests: passed (`npm test` / `bun test`); **56 passed, 0 failed**.
+- ESLint: completed with **0 errors and 20 warnings**.
+- Production web build: passed (`npm run build`).
+- Build artifact: `daily-nova-web-dist` uploaded successfully.
+- An earlier run (#93) was cancelled during Node setup before tests or build began; it is not the verification run used for the success claim.
+
+## Non-blocking findings to track
+1. Dependency installation reported **43 npm audit vulnerabilities** (15 moderate, 23 high, 5 critical). The install output did not provide a package-by-package assessment. Do not run a broad automatic dependency upgrade; investigate affected direct/transitive packages and compatibility before proposing changes.
+2. ESLint reported **20 warnings** and no errors. These include React hook dependency warnings and Fast Refresh export warnings. Track and address them deliberately rather than suppressing rules indiscriminately.
+3. Vite reported dynamic/static import chunking warnings during the successful build. These are not build failures; review if they affect loading/performance during later feature/performance work.
+4. The npm postinstall hook attempted Capacitor sync before `dist/` existed and printed a missing-web-assets message, but the hook intentionally suppresses the error and dependency installation continued. Native packaging is out of current scope; avoid treating this as a verified native build.
+5. GitHub Actions emitted a warning that some pinned major-version actions currently target Node.js 20 and are being run under Node.js 24. Review action versions when maintaining CI.
+
+## Repeatable web development and verification commands
+Run these from the repository root after installing dependencies:
+
+- Install from the lockfile: `npm ci --legacy-peer-deps`
+- Start the Vite development server: `npm run dev`
+- Run unit tests: `npm test` (requires Bun)
+- Run lint: `npm run lint`
+- Create a production web build: `npm run build`
+- Preview the production build locally: `npm run preview` (after building)
+
+The CI workflow now runs dependency installation, tests, lint, production build, and uploads the web build artifact. The verified environment is GitHub Actions on Ubuntu with Node.js 22 and Bun 1.4.5. Local commands are documented, but have not yet been independently run on the owner's laptop in this session.
+
+## Stage 4 remaining work
+- Confirm the documented local setup is clear and matches the repository's current scripts/toolchain.
+- Review whether any small CI configuration improvements are needed without expanding into native/Capacitor builds.
+- Decide how to handle the recorded dependency, lint, and build warnings: investigate and prioritise, without risky bulk upgrades or unrelated feature work.
+- Update this handover with final Stage 4 completion evidence before beginning Stage 5.
 
 ## Stage 4 guardrails
 - Keep changes on `setup/development-workspaces`.
 - Do not merge to `main` without explicit owner approval.
-- Do not implement product features until the development/testing foundation is reliable.
-- Keep Developer Self-Diagnostics out of scope until Stage 8, after application updates are complete and testing begins.
+- Do not implement product features until Stage 4 is closed.
+- Keep Developer Self-Diagnostics out of scope until Stage 8, after application updates are complete and full application testing begins.
 - Native/Capacitor APK and biometric verification remain deferred until the owner reopens native scope.
