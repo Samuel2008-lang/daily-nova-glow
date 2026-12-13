@@ -15,6 +15,7 @@ import { habitTrash, softDelete, restore, purge, DeletedHabit, PERMANENT_HABIT_D
 import DeleteConfirmation from "@/components/DeleteConfirmation";
 import { RotateCcw } from "lucide-react";
 import { HabitStreakCalendar } from "@/components/HabitStreakCalendar";
+import { calculateHabitStreak, getLocalDateString } from "@/lib/habit-streak";
 
 const Habits = () => {
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -67,11 +68,6 @@ const Habits = () => {
     toast({ title: "Habit added", description: "Start building your streak!" });
   };
 
-  const getLocalDateString = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  };
-
   const toggleHabitToday = (id: string) => {
     const today = getLocalDateString();
     const updatedHabits = habits.map((habit) => {
@@ -79,7 +75,7 @@ const Habits = () => {
       const isCompletedToday = habit.completedDates.includes(today);
       if (isCompletedToday) {
         const completedDates = habit.completedDates.filter((date) => date !== today);
-        const streak = calculateStreak(completedDates);
+        const streak = calculateHabitStreak(completedDates);
         return { ...habit, completedDates, lastMarkedDate: completedDates.length > 0 ? completedDates[completedDates.length - 1] : undefined, streak };
       } else {
         const completedDates = [...habit.completedDates, today].sort();
@@ -160,27 +156,6 @@ const Habits = () => {
     setHabits(updatedHabits);
     storage.saveHabits(updatedHabits);
     haptics.success();
-  };
-
-  const calculateStreak = (completedDates: string[]): number => {
-    if (completedDates.length === 0) return 0;
-    const sorted = [...completedDates].sort().reverse();
-    const today = getLocalDateString();
-    const yesterday = (() => {
-      const d = new Date();
-      d.setDate(d.getDate() - 1);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    })();
-    if (sorted[0] !== today && sorted[0] !== yesterday) return 0;
-    let streak = 1;
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const current = new Date(sorted[i]);
-      const next = new Date(sorted[i + 1]);
-      const diffDays = Math.floor((current.getTime() - next.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) streak++;
-      else break;
-    }
-    return streak;
   };
 
   const today = getLocalDateString();
