@@ -1,3 +1,5 @@
+import { storage } from "@/lib/storage";
+
 // Personal Speech Corrections Dictionary.
 // Learns how the user fixes their own transcription (e.g. "forgex" → "ForgeX",
 // personal names, slang, dialect) and applies those fixes to future mic input.
@@ -91,21 +93,25 @@ function idbPut(entry: SpeechCorrection): Promise<void> {
   });
 }
 
+const isSpeechCorrection = (value: unknown): value is SpeechCorrection =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  typeof (value as Record<string, unknown>).heard_phrase === "string" &&
+  typeof (value as Record<string, unknown>).corrected_phrase === "string" &&
+  typeof (value as Record<string, unknown>).count === "number" &&
+  Number.isFinite((value as Record<string, unknown>).count) &&
+  typeof (value as Record<string, unknown>).updated_at === "string";
+
+const isSpeechCorrectionArray = (value: unknown): value is SpeechCorrection[] =>
+  Array.isArray(value) && value.every(isSpeechCorrection);
+
 function lsLoad(): SpeechCorrection[] {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    return raw ? (JSON.parse(raw) as SpeechCorrection[]) : [];
-  } catch {
-    return [];
-  }
+  return storage.getJsonValue(LS_KEY, isSpeechCorrectionArray, []);
 }
 
 function lsSave(list: SpeechCorrection[]) {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(list));
-  } catch {
-    /* storage full — ignore */
-  }
+  storage.setJsonValue(LS_KEY, list, isSpeechCorrectionArray);
 }
 
 // ---------- pure text helpers (also used by tests) ----------
@@ -361,7 +367,8 @@ export async function clearSpeechCorrections(): Promise<void> {
   }
   try {
     localStorage.removeItem(LS_KEY);
+    storage.clearReadIssue(LS_KEY);
   } catch {
-    /* ignore */
+    /* Preserve the original fallback data if removal is unavailable. */
   }
 }
