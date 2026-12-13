@@ -23,7 +23,7 @@ Object.defineProperty(globalThis, "localStorage", {
 afterEach(() => {
   values.clear();
   blockWrites = false;
-  for (const key of ["test-items", "broken-json", "wrong-shape", "bad-record", "quota"]) {
+  for (const key of ["test-items", "broken-json", "wrong-shape", "bad-record", "quota", "dailynova_tasks", "dailynova_habits"]) {
     storage.clearReadIssue(key);
   }
 });
@@ -69,6 +69,24 @@ describe("local storage resilience", () => {
     expect(storage.get("bad-record")).toEqual([{ id: "valid" }]);
     expect(storage.set("bad-record", [{ id: "valid", title: "changed" }])).toBe(false);
     expect(mockLocalStorage.getItem("bad-record")).toBe(original);
+  });
+
+  it("validates required task fields before exposing saved records", () => {
+    const original = JSON.stringify([{ id: "task-1", title: "Incomplete task", createdAt: new Date().toISOString() }]);
+    mockLocalStorage.setItem("dailynova_tasks", original);
+
+    expect(storage.get("dailynova_tasks")).toEqual([]);
+    expect(storage.set("dailynova_tasks", [])).toBe(false);
+    expect(mockLocalStorage.getItem("dailynova_tasks")).toBe(original);
+  });
+
+  it("validates habit history before exposing saved records", () => {
+    const original = JSON.stringify([{ id: "habit-1", name: "Read", streak: 2, createdAt: new Date().toISOString() }]);
+    mockLocalStorage.setItem("dailynova_habits", original);
+
+    expect(storage.get("dailynova_habits")).toEqual([]);
+    expect(storage.set("dailynova_habits", [])).toBe(false);
+    expect(mockLocalStorage.getItem("dailynova_habits")).toBe(original);
   });
 
   it("reports failed writes without throwing or claiming they succeeded", () => {
