@@ -258,3 +258,59 @@ Consequently, the current learner can compare a short voice segment with unrelat
 3. Define conservative confidence gates; if alignment is ambiguous, learn nothing.
 4. Only then extract reusable formatting/vocabulary/learning logic into `packages/personal-voice-engine`.
 5. Integrate the package into Notes, Diary, Journal and Quick Capture through a thin app adapter; preserve existing microphone controls and no-settings product decision.
+
+
+## 14. Owner decision — multiple engines, free-first online strategy (2026-12-13)
+
+The owner has explicitly chosen:
+- **Engine architecture: multiple.** The reusable voice engine should support multiple recognition adapters in both offline and online categories. This is an architectural capability, not an instruction to run every engine simultaneously.
+- **Online cost priority: free-first.** Prefer usable no-cost allowances and free-to-run options, then the lowest-cost provider that meets the quality, privacy, reliability, language and technical requirements. Avoid unexpected paid usage.
+
+### Proposed routing behaviour
+
+1. Maintain interchangeable adapters for the approved offline and online candidates.
+2. Use one recognition engine for an ordinary transcription session; do not send the same audio to multiple remote providers in parallel.
+3. Where the user has explicitly permitted the relevant external processing route, the orchestrator may attempt a sequential fallback to another approved provider after a technical failure. A fallback must never silently cross from offline to online or to a provider outside the user's disclosed/approved consent.
+4. Preserve the raw transcript, provider/engine identifier, and session metadata so results can be compared and diagnosed.
+5. Offer a user-initiated retry/compare action where useful. Do not replace an existing transcript automatically with a different engine's output.
+6. If an online free allowance is exhausted or the account has no remaining free credit, stop using that provider rather than silently incur charges. Paid usage must remain disabled unless a separately authorised billing arrangement and spending controls are established.
+7. If all eligible engines fail, report that transcription failed and preserve the user's ability to retry. Never silently upload audio elsewhere.
+
+### Candidate classification — research snapshot, 2026-12-13
+
+**Offline/local candidates**
+- **whisper.cpp (including its WebAssembly route):** open-source software; no per-minute transcription API charge. Model files must be downloaded, and local CPU/RAM/storage/battery costs apply. Browser/WASM compatibility and Nigerian-English performance require measurement.
+- **sherpa-onnx:** open-source software; no per-minute transcription API charge. Model selection, platform integration, device performance and Nigerian-English accuracy require measurement.
+- **Browser/device Web Speech on-device mode:** potentially no provider API charge and can work offline after a language pack is installed, but only where the browser explicitly supports on-device recognition and the required language pack. Browser support is limited/uneven. Ordinary browser Web Speech may use remote recognition and must not be labelled offline.
+
+**Online candidates**
+- **Browser Web Speech remote mode:** no direct per-minute API bill to Daily Nova in the normal browser-managed flow, but the browser/vendor controls the recognition service and audio processing. Availability, privacy terms, quality and billing arrangements are outside Daily Nova's control. Treat as a conditional adapter, not a dependable universal free provider.
+- **AssemblyAI:** current public pricing page advertises a free tier with up to 185 hours of pre-recorded transcription and 333 hours of streaming transcription, no credit card required to start. Paid published examples include $0.15/hour for Universal-2 and $0.21/hour for AssemblyAI-STT-3.7. Verify account limits, model availability, retention and current terms before use.
+- **Deepgram:** current public pricing advertises $200 starting credit, no credit card required to start, then usage-based charges. The provider advertises approximately 43,000 minutes of Nova-3 transcription for the credit; exact model, language and usage rates must be checked before integration.
+- **Google Cloud Speech-to-Text:** current pricing lists a 60-minute monthly free allowance for certain V1 standard SKUs, then usage charges (published standard rates vary by data-logging configuration). V2 has separate pricing. Do not assume the V1 allowance applies to V2 or all models.
+- **OpenAI transcription:** paid API usage; current published gpt-transcribe estimate is $0.0045/minute, and gpt-live-transcribe is $0.017/minute. No general free API transcription allowance is assumed.
+
+Prices and free allowances are provider-published snapshots and may change. They are not guarantees of lifetime free service. Additional hosting, secure proxy, storage, tax, currency conversion and operational costs may apply. Do not commit to a provider on pricing alone.
+
+### Free-first provider policy
+
+- Evaluate AssemblyAI and Deepgram first for hosted candidates because their current public entry offers are comparatively generous; keep browser-managed recognition and Google Cloud as conditional alternatives.
+- Do not choose a permanent online primary until real Nigerian-English tests and privacy/terms review are complete.
+- Prefer a provider's no-cost tier/credits while they last. Set explicit usage ceilings and alerts where supported.
+- When a free quota is exhausted, stop or ask for a separately approved paid route; do not automatically start billing.
+- Keep API keys and provider credentials on a controlled server-side component, never in the web client or repository.
+- Any provider account, contract, or payment setup must comply with provider age/eligibility terms and be handled by an eligible adult/organisation where required.
+
+### Privacy and consent requirements
+
+- Microphone activation remains user-initiated.
+- Offline recognition is preferred whenever suitable and available.
+- Before audio is sent off-device, provide clear contextual disclosure naming the external-processing nature of the route and obtain an explicit user choice.
+- Remembering a choice must not conceal a material change of provider or processing purpose.
+- Automatic sequential fallback is permitted only among providers covered by the user's explicit consent; otherwise ask again or stop.
+- No parallel multi-provider cloud uploads in ordinary use.
+- Do not store recordings by default. Keep transcript and engine metadata local unless the user separately chooses an explicitly described action.
+
+### Decision status
+
+The multi-engine architecture and free-first priority are **owner-approved**. The candidate list and routing policy above are the approved direction for evaluation and design. **No individual recognition engine, online provider, free-tier account, paid plan, or integration has been selected or authorised.** Real-device benchmarking and privacy/terms review remain prerequisites.
