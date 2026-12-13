@@ -23,6 +23,7 @@ const Habits = () => {
   const [trash, setTrash] = useState<DeletedHabit[]>(() => habitTrash.get());
   const [showTrash, setShowTrash] = useState(false);
   const [purgeId, setPurgeId] = useState<string | null>(null);
+  const [highlightedHabitId, setHighlightedHabitId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
@@ -47,6 +48,16 @@ const Habits = () => {
     setHabits(normalized);
     storage.saveHabits(normalized);
   }, []);
+
+  useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (!entryId) return;
+    const habit = habits.find((item) => item.id === entryId);
+    if (habit) {
+      setHighlightedHabitId(habit.id);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [habits]);
 
   const addHabit = () => {
     if (!newHabit.trim()) return;
@@ -79,7 +90,7 @@ const Habits = () => {
         return { ...habit, completedDates, lastMarkedDate: completedDates.length > 0 ? completedDates[completedDates.length - 1] : undefined, streak };
       } else {
         const completedDates = [...habit.completedDates, today].sort();
-        const streak = calculateStreak(completedDates);
+        const streak = calculateHabitStreak(completedDates);
         return { ...habit, completedDates, lastMarkedDate: today, streak };
       }
     });
@@ -234,7 +245,8 @@ const Habits = () => {
               return (
                 <Card
                   key={habit.id}
-                  className={`glass p-6 group transition-all duration-300 ${isCompletedToday ? "border-success/30" : ""}`}
+                  data-habit-id={habit.id}
+                  className={`glass p-6 group transition-all duration-300 ${isCompletedToday ? "border-success/30" : ""} ${highlightedHabitId === habit.id ? "border-primary ring-1 ring-primary/50" : ""}`}
                 >
                   <div className="flex items-center gap-4">
                     <Button
