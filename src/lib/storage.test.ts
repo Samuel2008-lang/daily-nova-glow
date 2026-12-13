@@ -1,5 +1,7 @@
 import { afterAll, afterEach, describe, expect, it } from "bun:test";
 import { storage } from "./storage";
+import { ensureTagExists, getTags } from "./tags";
+import { recordCorrection } from "./quick-capture-learning";
 
 const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 const values = new Map<string, string>();
@@ -23,7 +25,7 @@ Object.defineProperty(globalThis, "localStorage", {
 afterEach(() => {
   values.clear();
   blockWrites = false;
-  for (const key of ["test-items", "broken-json", "wrong-shape", "bad-record", "quota", "dailynova_tasks", "dailynova_habits", "dailynova_daily_reset"]) {
+  for (const key of ["test-items", "broken-json", "wrong-shape", "bad-record", "quota", "dailynova_tasks", "dailynova_habits", "dailynova_daily_reset", "dailynova_tags", "dailynova_quickcapture_corrections", "dailynova_quickcapture_keyword_weights", "dailynova_quickcapture_phrase_rules"]) {
     storage.clearReadIssue(key);
   }
 });
@@ -124,6 +126,25 @@ describe("local storage resilience", () => {
     expect(value).toBeNull();
     expect(storage.setJsonValue("dailynova_daily_reset", { date: "today" }, (item): item is { date: string } => typeof item === "object" && item !== null && "date" in item && typeof item.date === "string")).toBe(false);
     expect(mockLocalStorage.getItem("dailynova_daily_reset")).toBe(original);
+  });
+
+  it("does not overwrite damaged tag data when a new tag is added", () => {
+    const original = "{broken-tags";
+    mockLocalStorage.setItem("dailynova_tags", original);
+
+    expect(getTags()).toEqual([]);
+    ensureTagExists("Study");
+
+    expect(mockLocalStorage.getItem("dailynova_tags")).toBe(original);
+  });
+
+  it("does not overwrite damaged Quick Capture learning data", () => {
+    const original = "{broken-learning";
+    mockLocalStorage.setItem("dailynova_quickcapture_corrections", original);
+
+    recordCorrection("Review physics", "note", "task");
+
+    expect(mockLocalStorage.getItem("dailynova_quickcapture_corrections")).toBe(original);
   });
 
   it("allows writes after a validated restore clears the read issue", () => {
