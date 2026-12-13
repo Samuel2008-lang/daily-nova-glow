@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import type { ReminderSound } from "@/lib/storage";
+import { storage, type ReminderSound } from "@/lib/storage";
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -346,9 +346,8 @@ export const notificationService = {
 
   async cancelAllHabitReminders() {
     if (!isNative) return;
-    const habits = JSON.parse(localStorage.getItem("dailynova_habits") || "[]") as { id?: string }[];
-    for (const habit of habits) {
-      if (habit.id) await this.cancelHabitReminder(habit.id);
+    for (const habit of storage.getHabits()) {
+      await this.cancelHabitReminder(habit.id);
     }
   },
 
