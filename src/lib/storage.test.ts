@@ -6,9 +6,13 @@ import { recordCorrection } from "./quick-capture-learning";
 const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 const values = new Map<string, string>();
 let blockWrites = false;
+let blockReads = false;
 
 const mockLocalStorage = {
-  getItem: (key: string) => values.get(key) ?? null,
+  getItem: (key: string) => {
+    if (blockReads) throw new Error("Storage unavailable");
+    return values.get(key) ?? null;
+  },
   setItem: (key: string, value: string) => {
     if (blockWrites) throw new Error("Storage quota exceeded");
     values.set(key, String(value));
@@ -25,6 +29,7 @@ Object.defineProperty(globalThis, "localStorage", {
 afterEach(() => {
   values.clear();
   blockWrites = false;
+  blockReads = false;
   for (const key of ["test-items", "broken-json", "wrong-shape", "bad-record", "quota", "dailynova_tasks", "dailynova_habits", "dailynova_daily_reset", "dailynova_tags", "dailynova_quickcapture_corrections", "dailynova_quickcapture_keyword_weights", "dailynova_quickcapture_phrase_rules"]) {
     storage.clearReadIssue(key);
   }
@@ -95,6 +100,13 @@ describe("local storage resilience", () => {
     blockWrites = true;
     expect(storage.set("quota", [{ id: "one" }])).toBe(false);
     expect(mockLocalStorage.getItem("quota")).toBeNull();
+  });
+
+  it("handles unavailable first-launch storage without crashing", () => {
+    blockReads = true;
+    expect(storage.isFirstLaunch()).toBe(true);
+    blockWrites = true;
+    expect(() => storage.setFirstLaunchComplete()).not.toThrow();
   });
 
   it("preserves malformed JSON in single-value settings", () => {
