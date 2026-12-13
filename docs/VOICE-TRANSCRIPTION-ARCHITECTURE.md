@@ -436,3 +436,38 @@ There is no dependable, unlimited, production-grade public online transcription 
 For the first web proof of concept, evaluate the browser-managed Web Speech adapter only where its external processing is clearly disclosed and browser support is confirmed, alongside the one sherpa-onnx offline model. Separately investigate whether ForgeX Digital already has suitable infrastructure to self-host an open-source online engine at zero incremental cost. Until that exists, do not promise a universally available online transcription service. If no eligible free online route is available, the app must continue to offer offline dictation rather than silently use a paid service.
 
 **Decision status:** One offline model only and a strict no-paid production policy are owner-approved. sherpa-onnx Zipformer int8 is the recommended first offline model candidate, pending Nigerian-English/device benchmark. No online provider or hosting infrastructure has been selected or integrated.
+
+
+## Owner decision update — device recognition is the default; offline model is optional (2026-12-13)
+
+This section supersedes earlier proposals that made the downloaded offline model the default route or offered a second offline-model fallback.
+
+### Recognition choices and default
+
+- **Default route:** use the speech-recognition service already provided by the user's device/operating system where available. The user should be able to press the microphone and use this without first downloading a separate Daily Nova model.
+- On native mobile builds, use the existing Capacitor speech-recognition integration to request the platform's recognition service.
+- On web builds, use the browser's available Web Speech recognition implementation where supported. Explain that browser-managed recognition may process audio remotely; do not describe it as guaranteed offline or assume it is always the same as native phone recognition.
+- **Optional alternative:** offer one separate Daily Nova offline model as an optional download. It must not download automatically at installation or without user approval. When the user chooses Download, show the size and connection/storage implications; after approval the download may proceed automatically, be cached, versioned, integrity-checked, resumable, and removable.
+- If the user declines or skips the offline model, explicitly tell them they can continue using the device/browser speech-recognition service. Do not imply they have lost voice transcription.
+- If the device/browser recognition service is unavailable, explain that clearly and offer the optional offline model if the platform supports it. Never silently send audio to a different online provider.
+- The one offline model remains a candidate pending device and Nigerian-English benchmarking. It is not yet selected for production or integrated.
+
+### Important platform/privacy distinction
+
+"Device speech recognition" does not necessarily mean "offline recognition." Android/iOS operating systems and browsers may use an on-device language pack or a remote vendor service depending on platform, installed language data, settings, and browser implementation. Daily Nova must not promise that the default device route is offline. Before starting recognition, disclose when the selected route may send audio off-device and identify the service as clearly as the platform allows. Microphone activation remains user-initiated.
+
+### Future ForgeX speech-model research — separate from app transcription
+
+The owner is exploring whether ForgeX Digital could eventually develop or adapt its own speech-recognition model. This is a distinct research programme, not a feature that should be implemented as part of the current Stage 5 fixes.
+
+- An open-source pretrained speech model can be a starting point for fine-tuning or adaptation, subject to its licence, training requirements and dataset rights. A model does not improve merely because people use it; improvement requires curated, representative, correctly labelled speech data and repeated evaluation.
+- Do not use Diary, Journal, Notes, Tasks, Habits, or other personal app content as training data. Do not silently collect audio or transcripts.
+- The existing speech-correction feature is a **personal, local correction mechanism**, not a central training dataset. It can inspire a separate opt-in contribution workflow, but personal correction pairs can themselves contain sensitive information.
+- If a future research programme accepts contributions, use a separate, explicit, revocable opt-in. Explain exactly what is contributed, allow text-only correction contributions separately from audio donations, and never include Diary/Journal/Notes content. Review, minimise and de-identify contributions where possible; reject sensitive or identifying samples. Do not make participation a condition of using voice input.
+- Prefer licensed public datasets, synthetic test utterances, and separately recruited volunteer samples for initial model research. Confirm consent, licences, data retention, deletion and contributor eligibility before training.
+- A trained model can be distributed as an optional on-device model or deployed behind an online inference API. If deployed online, it still needs hosting/compute, bandwidth, security and maintenance; training the model does not eliminate those requirements. Hosting/provider and cost decisions remain unapproved.
+- No training pipeline, dataset collection, user contribution system, model fine-tuning, online server or new provider is authorised by this research discussion.
+
+### Stage 5 boundary
+
+Do not delay the approved Stage 5 bug fixes while researching a future ForgeX speech model. The current task is to preserve and test the existing device/browser recognition path, keep the optional offline-model architecture documented, and avoid introducing unapproved audio collection or cloud processing.
