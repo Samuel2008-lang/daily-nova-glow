@@ -15,8 +15,8 @@
 
 - **App development stage:** Stage 5, as reported by the project owner. Do not confuse the app's own stages with ChatGPT's separate development plan.
 - **App Stage 5 context:** The existing repository roadmap refers to Phase 5 reminder work, including reminder dashboard categories, pause/resume controls, and native-device verification. Confirm the exact current completion state during the audit; do not assume every checklist item is complete.
-- **ChatGPT development plan:** Stages 0–4 completed; Stage 5 (Fix Existing Problems) is next.
-- **Current activity:** Stage 4 development/testing foundation is established and verified in GitHub Actions. Known non-blocking warnings and the fact that the owner's local Windows environment has not been independently tested are recorded.
+- **ChatGPT development plan:** Stages 0–4 completed; Stage 5 (Fix Existing Problems) is underway.
+- **Current activity:** Stage 5 has a broad implementation batch on `setup/development-workspaces`. Latest verified CI run `49075705962` passed 81 tests, ESLint with 0 errors (20 warnings), and the production web build. Remaining test gaps, dependency vulnerabilities, speech-provider selection, and manual browser verification are recorded below.
 - **Current scope:** Web app only. Android APK builds, Android/iOS packaging, and mobile releases are deferred until the web app is complete and the owner reopens that scope.
 - **No production changes:** Do not merge to or directly modify `main` without the owner's explicit approval.
 
@@ -50,22 +50,22 @@
 Review the app's screens, features, code structure, interactions, responsive layouts, bugs, incomplete work, privacy, security, performance, storage, and offline/error behaviour. Verify findings where possible; clearly label anything that cannot be tested.
 
 ### Stage 2 — Audit Findings and Recommendations
-**Status: In progress (2026-12-13).**
+**Status: Completed (2026-12-13).**
 
 Review all audit findings comprehensively, not limited by small batches or time. For each finding explain: what was discovered, current behaviour, why it matters, recommended solution, additional improvement ideas, and any decision/clarification needed from the owner. Also proactively identify worthwhile improvements, unnecessary or redundant functionality, obsolete code, and misaligned features. Classify items as Essential, Recommended, Optional, Remove, or Investigate. Keep the discussion beginner-friendly and collaborative. Do not implement code changes until the owner has reviewed and agreed on the direction. Record every meaningful owner decision in this handover file.
 
 ### Stage 3 — Planning and Prioritisation
-**Status: Not started**
+**Status: Completed (2026-12-13).**
 
 Create an agreed, ordered work plan. Do not begin significant implementation before the owner has reviewed the audit and recommendations.
 
 ### Stage 4 — Development and Testing Foundation
-**Status: Not started**
+**Status: Completed (2026-12-13).**
 
 Establish an appropriate repeatable testing approach and automated checks before feature fixes. ChatGPT's use of TDD, BDD, and CDD is an internal working approach; do not impose these as extra process instructions on Lovable.
 
 ### Stage 5 — Fix Existing Problems
-**Status: Not started**
+**Status: In progress (2026-12-13).**
 
 Fix agreed bugs and reliability, data, privacy/security, and performance problems while preserving working features and existing user data.
 
@@ -646,3 +646,91 @@ The CI workflow now runs dependency installation, tests, lint, production build,
 - Do not implement product features until Stage 4 is closed.
 - Keep Developer Self-Diagnostics out of scope until Stage 8, after application updates are complete and full application testing begins.
 - Native/Capacitor APK and biometric verification remain deferred until the owner reopens native scope.
+
+---
+
+# Stage 5 — Fix Existing Problems (work log, 2026-12-13)
+
+**Status: In progress.** This section supersedes any earlier "Stage 5 not started" wording.
+
+## Current branch and verification
+
+- Working branch: `setup/development-workspaces`.
+- Latest verified source commit at this log entry: `a9711d1595326f7a959a5a633966555ff936fa8e`.
+- The branch is 71 commits ahead of the Stage 4 closure commit `a65c7832a2ec8179f71987c1a4d78a33d283c845`.
+- Full CI run: [Daily Nova CI #49075705962](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49075705962) — **success** on the commit above.
+- CI verification: **81 tests passed across 10 files**, ESLint completed with **0 errors and 20 warnings**, production web build passed, and the web build artifact uploaded.
+- CI dependency installation continues to report **43 npm audit vulnerabilities: 15 moderate, 23 high, 5 critical**. Package-level details have not yet been reviewed. Do not run broad automatic upgrades; investigate exact vulnerable packages and compatibility first.
+- Native Android/iOS builds and device verification remain out of scope. The successful CI build is a web production build, not a native APK build.
+- No changes have been merged to `main`.
+
+## Stage 5 implementation now present on this branch
+
+The following approved areas have been implemented in the branch and are included in the successful CI run:
+
+1. **Storage and data safety**
+   - Safer parsing, record-shape validation, write-failure handling, and preservation of malformed originals for the main storage layer.
+   - Added validated single-value JSON read/write helpers.
+   - Applied safe validation/preservation to tag storage, Quick Capture learning records/weights/phrase rules, Daily Reset data, and the localStorage fallback for speech corrections.
+   - First-launch storage failures no longer crash the relevant helper.
+   - Reminder cancellation reads habits through the validated storage layer instead of calling `JSON.parse` directly.
+2. **Clear All Data**
+   - Scoped deletion to Daily Nova-owned local/session keys and the app's owned IndexedDB/widget/notification data, with failure reporting. It does not use `localStorage.clear()` against unrelated same-origin data.
+3. **Full backup and restore**
+   - Versioned full backup, validation, merge-first restore, duplicate detection, conflict preview and explicit conflict choices, plus Settings UI.
+   - Backup and human-readable PDF/TXT exports remain separate.
+4. **PIN**
+   - Temporary failed-attempt throttling and visible cooldown handling.
+5. **Reminders and task consistency**
+   - Task reminder reconciliation and Timeline action synchronization with reminder/habit state.
+   - Browser reminders remain unapproved; reminders remain native-only.
+6. **Search and tags**
+   - Unified local search across Notes, Tasks, Habits, Diary, and Journal.
+   - Tags/category labels are available across all five content sections.
+7. **Other approved fixes**
+   - Time picker supports every minute value.
+   - Dashboard Next Task ordering uses upcoming due dates/times.
+   - Accessibility focus indicators and navigation expanded-state semantics were improved.
+   - Obsolete Feedback and Premium UI/routes/code were removed. A Supabase migration to remove the old hosted feedback table was added; **the migration has not been confirmed as deployed/applied**.
+   - PDF export pagination/Unicode handling and readable TXT/PDF formatting were improved.
+   - Package metadata now identifies `daily-nova` version `1.2.0`; stale Lovable social image/site metadata was removed.
+   - Privacy policy files were updated to remove hosted feedback claims and describe speech/online-service processing.
+   - Supabase remains in the project because the Quotes feature still uses the `fetch-quotes` function; do not remove the dependency without checking that integration.
+
+## Speech recognition research — no provider selected
+
+The current code still uses the platform's native speech-recognition service on native devices and browser Speech Recognition on web. The current implementations request `en-US`; neither gives Daily Nova a dependable explicit offline/online selector. Do not describe the existing path as guaranteed offline.
+
+Research shortlist (public documentation reviewed 2026-12-13):
+
+- **Offline candidate — sherpa-onnx:** Apache-2.0 project supporting local streaming/non-streaming recognition, JavaScript, and WebAssembly. It is promising for offline browser dictation, but Nigerian-English accuracy, model footprint, performance, and browser integration still require testing. https://github.com/k2-fsa/sherpa-onnx
+- **Offline candidate — browser Whisper:** Whisper models can run locally through WebGPU/WASM. Model/WASM assets require initial download and caching before later offline use; performance and memory use vary by model/device. https://www.npmjs.com/package/browser-whisper
+- **Online candidate — Google Cloud Speech-to-Text V1:** Documentation explicitly lists English (Nigeria), `en-NG`. Published standard price without data logging is $0.024/minute after the first 60 free minutes shown in the pricing table. Synchronous/streaming data handling and optional data logging must be distinguished. https://docs.cloud.google.com/speech-to-text/docs/v1/speech-to-text-supported-languages and https://cloud.google.com/speech-to-text/pricing
+- **Online candidate — Deepgram:** Documentation claims global English accent support, but the material reviewed does not establish a dedicated `en-NG` locale. https://developers.deepgram.com/docs/language
+- AssemblyAI was also reviewed; its English page lists US, British, and Australian dialects, without a Nigeria-specific English claim. https://www.assemblyai.com/languages/english
+- Google Cloud's public Speech-to-Text page states that users must be 18 or older. The project owner must not create/manage such an account personally while under 18. Any future provider account/contract must be handled by an eligible adult/organization in accordance with the provider's terms.
+- Any online integration must keep provider credentials server-side, disclose external audio processing, and require an explicit user choice before sending audio. No provider has been selected and no speech-provider integration is approved yet.
+
+## Remaining Stage 5 work and verification gaps
+
+1. **Speech:** compare candidate models with real Nigerian-English test recordings, device CPU/RAM, model download/storage size, latency, and licensing. Obtain explicit owner approval before selecting/integrating a provider.
+2. **Data tests:** add deeper tests for real IndexedDB backup/restore round-trips, Clear All Data IndexedDB deletion, pending/delivered notification cleanup, and partial-failure handling. Existing tests are useful but do not establish every native/IndexedDB path.
+3. **Feature regression:** add/perform focused tests for unified search, tag operations in all five sections, time-picker values, Dashboard sorting, Timeline actions, and accessibility/keyboard flows.
+4. **Corruption review:** continue inspecting remaining direct localStorage/IndexedDB persistence paths, especially any JSON read/write paths not yet using the shared safe-storage helpers.
+5. **Lint:** review the 20 warnings individually. Do not suppress warnings wholesale; distinguish actual stale-closure risks from Fast Refresh-only warnings.
+6. **Dependencies:** inspect the 43 npm audit findings package-by-package, determine direct/transitive exposure and production reachability, then propose compatible targeted updates. No blanket upgrade.
+7. **Manual web QA:** responsive layouts, keyboard/focus, dialogs, offline mode, browser storage failure, export/restore UX, and cross-feature regression have not been manually verified in a real browser during this work.
+8. **Native QA:** Android APK, native alarm behavior, notifications on physical devices, and biometrics remain deferred until the owner reopens native scope.
+9. **Privacy/security investigation:** encryption-at-rest remains research only. Do not implement encryption or cloud sync without a separate approved design.
+
+## Next working sequence
+
+- Continue closing storage/corruption gaps and add focused tests.
+- Review backup/clear-all IndexedDB and native-notification paths with dedicated tests where feasible.
+- Review lint warnings and dependency audit findings without broad suppressions/upgrades.
+- Continue speech research and present a final shortlist for owner approval; do not integrate a provider yet.
+- Perform web regression/accessibility checks where a browser test environment is available.
+- Update this handover after each meaningful verified batch.
+
+**Stage 5 remains in progress. Stage 6 has not started.**
+
