@@ -450,3 +450,139 @@ Proceed to **Stage 3 — Planning and Prioritisation**. Convert approved decisio
 - Tags should be consistently available for supported content types and usable through the approved unified-search/organisation experience.
 - This is a planning decision only; no implementation is authorised yet.
 - Stage 2 decisions are now considered complete. Proceed to Stage 3 — Planning and Prioritisation.
+
+
+# Stage 3 — Planning and Prioritisation (2026-12-13)
+
+## Status
+**Development plan prepared for owner review.** This plan organises the Stage 1 audit findings and all final Stage 2 decisions. It does not authorise implementation. Current scope remains the web application only; no merge to `main` without explicit approval.
+
+## Current owner-approved product scope
+- Local-first personal productivity app; no account or cloud synchronisation.
+- Core content: Notes, Tasks, Habits, Diary, Journal.
+- Tags are supported across all five content sections.
+- Unified search is approved across all five content sections.
+- Structured full backup/restore is separate from human-readable PDF/TXT exports.
+- Restore merges by default, validates versioned backups, avoids duplicates, preserves relationships, previews changes, and asks the user to resolve conflicting same-ID records.
+- Recently Deleted remains feature-specific; do not create one central recovery area. Preserve Habits recovery.
+- Reminders remain native-only; do not build browser reminders in this web scope.
+- Both dependable offline and online speech recognition are required, but engine/provider selection must follow research and comparison. No provider or implementation has been approved.
+- Remove hosted feedback and obsolete Premium functionality after mapping references/dependencies.
+- Improve PIN protection; encryption is separate and not approved for implementation.
+- No AI assistant, generative AI, offline AI model, or AI-powered Quick Capture. Existing Quick Capture remains rules-based.
+- Defer cloud sync/SQLite/CRDT.
+- Preserve native biometrics; APK functionality is owner-reported, not independently verified in this web audit. Native verification is deferred until native scope is reopened.
+- Do not add Diary mood tracking.
+
+## Prioritised implementation plan
+
+### P0 — Reliability and data safety foundations
+1. **Storage resilience and corruption handling**
+   - Guard parsing and validate stored data shapes; handle write/quota errors.
+   - Isolate malformed records so one bad record does not crash an entire section.
+   - Notify users plainly about affected information and recovery possibilities.
+   - Preserve original/corrupt data; never silently reset or overwrite potentially recoverable content.
+2. **Clear All Data**
+   - Clear all Daily Nova-owned local content, settings, learning data, IndexedDB data, widget snapshots and Daily Nova notifications where supported.
+   - Cancel pending notifications and clear delivered ones where platform APIs allow.
+   - Do not clear unrelated origin storage or exported files outside the app.
+   - Confirm before action and report partial failures honestly.
+3. **Full backup and restore**
+   - Inventory every supported data store and preference.
+   - Implement versioned, validated full backup and merge-first restore.
+   - Preserve IDs/relationships, avoid duplicates, preview imports, and require user choice for conflicting same-ID records.
+   - Test malformed, old-version, partial, duplicate and conflicting backups.
+4. **PIN protection**
+   - Review current PIN setup, verification, reset/change flows, lock state and persistence.
+   - Plan rate limiting/failed-attempt delays and safe handling without locking users out permanently.
+   - Keep the distinction clear: PIN/app lock is not encryption.
+5. **Reminder/task state consistency**
+   - Resolve audit findings where Timeline task completion, reminder scheduling/cancellation and widget snapshots can diverge.
+   - Keep reminder delivery native-only; no browser reminder implementation.
+
+### P1 — Approved product capabilities and functional fixes
+6. **Unified search**
+   - Search Notes, Tasks, Habits, Diary and Journal.
+   - Define result grouping, title/body matching, tag matching, empty states, navigation to the source entry, and sensible filters.
+   - Keep indexing local/on-device and avoid sending personal content to external services.
+7. **Tags across all five sections**
+   - Extend current tag model and UI to Diary and Journal.
+   - Ensure consistent create/apply/remove/filter behaviour and avoid orphaned or resurrected tag references.
+8. **Time picker**
+   - Support every minute from 00 through 59, not only five-minute increments.
+9. **Dashboard and Timeline consistency**
+   - Order Next Task by meaningful upcoming due date/time rather than storage order.
+   - Ensure Timeline actions use the same underlying completion/streak rules as the relevant feature pages.
+10. **Accessibility and interaction consistency**
+    - Restore visible keyboard focus indicators; review labels and expanded-state semantics.
+    - Check keyboard navigation, contrast, touch targets, dialogs, and feedback states.
+
+### P1 — Speech recognition research and technical selection (before implementation)
+11. **Offline recognition evaluation**
+    - Compare maintained engines that can genuinely transcribe without network access.
+    - Evaluate accuracy for relevant accents/languages, browser support, device CPU/RAM needs, model size, licensing, startup latency, and maintenance.
+12. **Online recognition evaluation**
+    - Compare reliable providers for transcription quality, language/accent coverage, latency, pricing, privacy/retention terms, browser compatibility and operational reliability.
+13. **Mode selection and privacy design**
+    - Define how the app detects availability and selects offline versus online recognition.
+    - Provide a clear user-visible mode/status and fallback; do not silently transmit audio.
+    - Confirm microphone activation remains user-initiated and explain external processing before online use.
+    - Update privacy disclosures and consent UX to match the selected implementation.
+    - Do not commit to an engine/provider until the comparison is presented and approved.
+
+### P2 — Product cleanup and export quality
+14. **Remove hosted feedback**
+    - Trace and remove feedback UI/routes, Supabase integration/policies/tables if exclusively used, retry queues, local feedback copies/logs, dependencies and stale documentation.
+    - Check that support contact information remains where appropriate; no replacement feedback workflow is approved.
+    - Update privacy policy and tests.
+15. **Remove obsolete Premium functionality**
+    - Trace routes, imports, navigation, dependencies, assets and styles before removal.
+    - Remove only code confirmed to be unused/obsolete; protect unrelated billing/ad functionality if any.
+16. **Improve PDF/TXT exports**
+    - Make exports readable, correctly formatted and robust for longer content and Unicode.
+    - Keep human-readable exports distinct from full backup/restore.
+17. **Branding and documentation cleanup**
+    - Replace stale Lovable Open Graph/Twitter branding and generic scaffold metadata where appropriate.
+    - Reconcile outdated product documentation, duplicated roadmap items and stale feature descriptions.
+
+## P3 — Deferred / not in this implementation plan
+- Local encryption-at-rest: investigate threat model, platform key protection, backup/recovery and user-friendly recovery before proposing implementation. No encryption implementation approved.
+- SQLite/CRDT or cloud/multi-device synchronisation: deferred; no sync backend/account scope.
+- Native biometric verification and APK/device testing: defer until native work is explicitly reopened.
+- Browser reminders: not approved; reminders remain native-only.
+- Diary mood tracking: not wanted.
+- AI assistant, generative AI, offline AI models and AI Quick Capture: not approved.
+- Any new feature not listed in approved scope requires owner review.
+
+## Dependencies and recommended execution order
+1. Establish repeatable web development and verification commands; inspect actual test setup before relying on it.
+2. Storage/data contracts and error handling first.
+3. Build shared data-management foundations, then Clear All Data and backup/restore.
+4. Improve PIN and reminder/task consistency.
+5. Implement unified search and tag coverage after data contracts are stable.
+6. Fix time picker, Dashboard/Timeline, accessibility and export quality.
+7. Research speech engines/providers in parallel with non-dependent work; obtain owner approval of the technical selection before integrating.
+8. Remove hosted feedback and Premium after dependency mapping; update policy/docs alongside removal.
+9. Run full regression and accessibility checks after implementation is complete.
+
+## Verification requirements
+- Establish actual available scripts/tooling first. Existing audit found Bun-based unit-test imports but no package test script and CI did not run those tests; do not assume tests currently execute.
+- For each change, add/update focused unit tests and integration tests where applicable.
+- Run lint, production build, and the configured test suite; record exact commands and outcomes.
+- Test storage migrations, malformed data, quota failures, backup/restore conflict cases, Clear All Data partial failures, PIN failure handling, reminder state consistency, search/tag coverage, and export edge cases.
+- Verify web behaviour in supported browsers and responsive layouts, including keyboard and screen-reader-relevant semantics.
+- Native APK, biometric, and native alarm verification remain out of scope until explicitly reopened.
+- No test/build/lint result is presumed passed by this plan.
+
+## Scope and approval gates
+- Stage 3 is considered prepared, pending owner review/approval of this prioritised plan.
+- Stage 4 may begin only after the owner explicitly approves the plan.
+- No implementation, dependency changes, migrations, or production/main-branch merges are authorised by this planning record.
+- Keep all work on `setup/development-workspaces` until explicit review and merge approval.
+
+## Historical decision reconciliation
+Earlier Stage 2 notes contain interim positions that were later changed. The final decisions above and in the dated final-decision entries take precedence:
+- Tags: final decision is to include Diary and Journal as well as Notes, Tasks and Habits.
+- Speech recognition: final decision is to require both offline and online recognition, subject to research and provider approval.
+- Backup/export separation and feature-specific Recently Deleted are approved.
+Do not treat superseded interim notes as current requirements.
