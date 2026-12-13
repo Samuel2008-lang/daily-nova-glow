@@ -45,6 +45,7 @@ import { format } from "date-fns";
 import { haptics } from "@/lib/haptics";
 import { hasStoredPin, savePin } from "@/lib/pin-security";
 import { clearAllDailyNovaData } from "@/lib/data-management";
+import BackupRestore from "@/components/BackupRestore";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -455,7 +456,8 @@ const Settings = () => {
               <Database className="w-5 h-5 text-primary" />
               <h2 className="text-lg font-semibold">Data Management</h2>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-3">
+              <BackupRestore />
               <Button onClick={exportAllData} variant="outline" className="w-full justify-start gap-2">
                 <Download className="w-4 h-4" /> Export All Data
               </Button>
