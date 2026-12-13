@@ -350,3 +350,45 @@ The owner asked for beginner-friendly explanations and discussion of these roadm
 Do not treat any of these as current implemented features or approved work. Explain trade-offs and how they relate to Daily Nova's current offline-first/no-account/no-cloud-sync direction before asking whether any should be considered for a future roadmap. In particular, SQLite/CRDT synchronisation would imply a multi-device data-sync capability and conflicts with the current no-cloud-sync product scope unless redesigned and explicitly approved.
 
 **No implementation authorised:** These are product-direction decisions and discussion notes for Stage 2/3. No code changes were made.
+
+
+## Stage 2 — Additional owner decisions (2026-12-13)
+
+The owner confirmed the following decisions after clarification of backup/export, Recently Deleted, and future roadmap concepts:
+
+1. **Backup and human-readable exports are separate features — APPROVED.**
+   - Keep structured full backup/restore separate from readable PDF/TXT exports.
+   - Backup/restore is for preserving and restoring app data.
+   - PDF/TXT exports are for reading, printing, or sharing selected information.
+   - Existing full-backup and restore requirements remain in force: versioned format, validation, merge by default, duplicate avoidance, relationship preservation, preview, and user choice when same-ID records differ.
+
+2. **Recently Deleted — Option A: feature-specific recovery areas — APPROVED.**
+   - Do not create one central Recently Deleted area.
+   - Keep recovery sections separated by feature/module.
+   - Notes, Tasks, Diary, and Journal may each have their own Recently Deleted area.
+   - Preserve the existing Habits Recently Deleted and restore functionality.
+   - Exact retention and permanent-deletion UX can be planned later.
+
+3. **Encryption — future investigation only; implementation NOT APPROVED.**
+   - The owner likes the privacy benefit but does not want an encryption system added until there is a proper design and recovery strategy.
+   - Desired product experience: simple and transparent; users should not carry the burden of managing complicated encryption keys or technical recovery steps.
+   - Desired privacy outcome: protected personal information should not be readable outside the app.
+   - Treat “inside the app only” as a product goal requiring technical clarification, not as a proven security guarantee. Investigate an appropriate local-encryption-at-rest design, key protection, backups/restores, recovery, and realistic platform boundaries before proposing implementation.
+   - Do not claim encryption can make data inaccessible to every user or process outside the app without a threat model and technical verification.
+   - No implementation is authorised.
+
+4. **SQLite/CRDT-based synchronisation — DEFERRED.**
+   - Keep Daily Nova's current local-first approach.
+   - Do not introduce multi-device synchronisation, CRDTs, or a sync backend at this stage.
+
+5. **Native biometric authentication — PRESERVE; VERIFY WHEN NATIVE WORK RESUMES.**
+   - Owner reports biometric authentication works in an APK built from the main branch.
+   - Preserve the existing native biometric feature; do not replace it based on the web-only audit.
+   - When Capacitor/native mobile work is explicitly reopened, inspect the implementation and test for faults on supported devices/platforms.
+   - Web does not need to imitate native biometric authentication. Native verification is deferred while current scope remains web-only.
+
+6. **Diary mood tracking — NOT WANTED / DO NOT ADD.**
+   - Owner does not see sufficient value in mood tracking.
+   - Do not add mood selection, mood analytics, or related UI to Diary unless the owner revisits this decision.
+
+No code implementation is authorised by these decisions. Stage 2 remains focused on audit findings and recommendations; detailed prioritisation belongs in Stage 3.
