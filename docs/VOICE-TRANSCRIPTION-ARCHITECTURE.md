@@ -389,3 +389,50 @@ Run a small, controlled proof-of-concept comparing:
 Use the same consented, non-sensitive Nigerian-English samples and measure word error rate, local names/technical vocabulary, latency, device memory/CPU/battery, download size, server cost per hour, concurrent-user capacity, service reliability, privacy/retention and licence. Do not declare a winner from vendor benchmarks alone.
 
 **Decision status:** The owner-approved multi-engine and free-first architecture is retained. This research adds self-hosted open-source online engines and lazy model downloads to the evaluation plan. No engine, model, hosting provider, or third-party API has been selected or integrated.
+## 16. Owner decision — one offline model, zero-paid online policy (2026-12-13)
+
+The owner clarified the storage and cost constraints:
+- Use **one offline recognition model only** in the product; do not require multiple offline models to be installed or stored.
+- Online recognition may have multiple adapters and sequential fallback.
+- Daily Nova is intended to remain completely free. Do not build a paid feature, subscription, automatic billing, or provider route that can incur charges.
+- Free credits/trials are not treated as permanent free infrastructure. When a free allowance ends, that provider route must stop.
+
+### Single offline model recommendation (provisional technical choice)
+
+Recommend **sherpa-onnx with one compact int8 English streaming Zipformer model** as the first and only offline model candidate:
+- sherpa-onnx supports local recognition, streaming/non-streaming, JavaScript/WebAssembly, Android/iOS and desktop platforms: https://github.com/k2-fsa/sherpa-onnx
+- The documented sherpa-onnx-streaming-zipformer-en-2023-06-26 int8 archive includes a 68 MB encoder plus small decoder/joiner/token files (roughly 70 MB of model assets): https://k2-fsa.github.io/sherpa/onnx/pretrained_models/online-transducer/zipformer-transducer-models.html
+- The model documentation states it is English-only and trained on LibriSpeech. That does **not** establish Nigerian-English accuracy. A real Nigerian-English test is required before shipping.
+- This is a capacity-first recommendation, not a claim that accuracy has been proven superior. The app should contain only this one selected offline model. If benchmarking shows unacceptable accuracy or latency, replace it with one better candidate; do not ship both as mandatory/offline alternatives.
+- Model download should remain separate from the base app, versioned, integrity-checked, cached locally, and removable. Show size and obtain the user's choice before downloading. If the model is not installed, offline transcription is unavailable; do not silently upload audio.
+- Runtime/WASM size, peak memory, startup time, battery and actual mobile-browser performance still need measurement.
+
+Whisper.cpp remains a useful benchmark/reference, not a second shipped offline model. Its official memory table lists tiny at 75 MiB disk/~273 MB RAM and base at 142 MiB/~388 MB RAM: https://github.com/ggml-org/whisper.cpp#memory-usage. The product should not download or bundle those models alongside the chosen sherpa model.
+
+### Online candidates under a strict no-paid rule
+
+There is no dependable, unlimited, production-grade public online transcription service that I could verify as permanently free with no infrastructure cost. Classify the candidates carefully:
+
+1. **Browser-managed Web Speech API — conditional zero-direct-bill adapter.** Daily Nova does not pay a per-minute API invoice or operate the recognition server, but browser implementations may send audio to a vendor's remote service. Availability, quality, provider terms, privacy, and behaviour differ by browser. It is not an open-source, provider-independent or guaranteed cross-browser backend. Use only where supported, with explicit disclosure and user choice. MDN explains that ordinary recognition may use a remote service, while the API also has a separate on-device language-pack mode: https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API.
+2. **Self-hosted open-source engine — no model/API licence fee, but not automatically zero-cost.** faster-whisper/WhisperLive, sherpa-onnx server and Vosk server can be operated on infrastructure we control. Compute, bandwidth, electricity, storage, uptime, security and maintenance still have costs. Do not launch a public production endpoint until existing infrastructure can support it at zero incremental cost and security/reliability checks pass.
+3. **AssemblyAI — limited free allowance, not lifetime-free.** The current pricing page advertises up to 185 hours pre-recorded and 333 hours streaming without a card, but its support article describes a $50 limited trial that stops when credits are used and requires upgrading to continue. Because the provider's own public descriptions differ, do not assume the larger quota is guaranteed; verify in the account/contract before any experiment. Do not integrate as a permanent free production dependency. https://www.assemblyai.com/pricing and https://support.assemblyai.com/articles/5370767329-can-i-sign-up-for-free.
+4. **Deepgram — limited promotional credit, not lifetime-free.** The current page advertises $200 credit, no card required and no expiry for the credit; after it is consumed, usage is paid. This does not meet the permanent no-paid requirement. Keep out of production unless the owner later changes the no-paid rule. https://deepgram.com/pricing.
+5. **Google Cloud Speech-to-Text — limited free allowance then paid.** Not suitable for the no-paid product rule.
+6. **OpenAI transcription — paid API.** Excluded from product integration under the owner's instruction.
+7. **PlotWeaver STORM ASR 2.0 — strong Nigerian-language candidate, but paid after a short trial.** Its own December 2026 benchmark reports 4.6% word error rate on its Nigerian-English test group and supports Nigerian English, Pidgin, Yoruba, Hausa, Igbo and code-mixed speech. However, the benchmark is provider-published (not an independent evaluation), the API starts with a 100-minute/7-day trial requiring a card on file, and ongoing usage is paid. It is therefore not eligible for Daily Nova's no-paid production route. It may inform what a good Nigerian-English benchmark should test, but do not sign up or integrate it. https://www.plotweaver.app/research/storm-asr-2-0-benchmark and https://www.plotweaver.app/api-reference.
+
+### Strict no-billing behaviour
+
+- No paid provider credentials or payment method should be configured for the production app.
+- Never add auto-recharge, automatic top-up, paid fallback or subscription logic.
+- If a trial/credit-only adapter is used in a controlled development test, keep it out of the production path and stop it at zero balance.
+- If a free provider allowance ends, disable that adapter and continue with the one installed offline model or another genuinely zero-cost route.
+- No online fallback is allowed unless the user has explicitly consented to that specific off-device processing route.
+- Never run multiple providers in parallel.
+- Do not claim that a free trial or initial credit makes an online provider permanently free.
+
+### Current recommendation
+
+For the first web proof of concept, evaluate the browser-managed Web Speech adapter only where its external processing is clearly disclosed and browser support is confirmed, alongside the one sherpa-onnx offline model. Separately investigate whether ForgeX Digital already has suitable infrastructure to self-host an open-source online engine at zero incremental cost. Until that exists, do not promise a universally available online transcription service. If no eligible free online route is available, the app must continue to offer offline dictation rather than silently use a paid service.
+
+**Decision status:** One offline model only and a strict no-paid production policy are owner-approved. sherpa-onnx Zipformer int8 is the recommended first offline model candidate, pending Nigerian-English/device benchmark. No online provider or hosting infrastructure has been selected or integrated.
