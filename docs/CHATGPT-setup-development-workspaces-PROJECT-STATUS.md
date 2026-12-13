@@ -981,3 +981,51 @@ The Capacitor critical advisory GHSA-rvm3-566m-v7fv describes a remote-content/o
 Cross-spawn's Windows command-injection advisory lists 7.1.0 as a patched version for one critical issue, with further December 2026 advisories requiring 7.1.1 for another affected range: https://github.com/advisories/GHSA-ghv9-86vm-4v8m and https://github.com/advisories/GHSA-w3gc-668g-rf8f. The locked 7.0.6 needs updating through its parent dependency path.
 
 **No package or lockfile update has been made.** The safe next step is to regenerate the lockfile in a controlled Node/npm environment using a reviewed, coordinated set of updates, then rerun tests, lint, build and audit. Do not claim the critical/high findings have been fixed until a fresh audit verifies that.
+## Owner clarification — one offline model and strict no-paid transcription (2026-12-13)
+
+The owner has now decided:
+- Ship **one offline speech-recognition model only** to avoid unnecessary storage and device-memory use.
+- Keep the online architecture capable of multiple adapters with sequential fallback, not simultaneous transcription.
+- Daily Nova must remain completely free: no paid API feature, subscription, automatic billing, auto-recharge, or paid fallback.
+- A free trial or credit is not treated as permanently free. Once the free allowance is exhausted, that route must stop.
+
+### Offline model recommendation
+
+The recommended first candidate is **sherpa-onnx + one compact int8 English streaming Zipformer model** (sherpa-onnx-streaming-zipformer-en-2023-06-26). Its documented int8 model assets total roughly 70 MB, and sherpa-onnx supports JavaScript/WebAssembly and multiple platforms. The specific model is English-only and trained on LibriSpeech, so Nigerian-English accuracy is not established. This is a capacity-first candidate pending benchmark, not a verified final winner. Ship/download only one model; if it fails accuracy/performance testing, replace it rather than requiring a second model. Keep model assets separate from the base app, cached and removable. References: https://github.com/k2-fsa/sherpa-onnx and https://k2-fsa.github.io/sherpa/onnx/pretrained_models/online-transducer/zipformer-transducer-models.html.
+
+Whisper.cpp is a comparison reference only, not a second installed offline model. Official reference model sizes: tiny 75 MiB/~273 MB RAM; base 142 MiB/~388 MB RAM. https://github.com/ggml-org/whisper.cpp#memory-usage.
+
+### Online provider classification — no-paid production rule
+
+- **Browser-managed Web Speech API:** conditional zero-direct-bill route, but it may send audio to a browser/vendor remote service. Browser support, availability, privacy and quality vary. It is not an open-source provider-independent server and is not guaranteed everywhere. Use only with explicit disclosure/choice. MDN: https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API.
+- **Self-hosted open-source engines:** faster-whisper/WhisperLive, sherpa-onnx server and Vosk server have no per-minute model licence/API charge, but operating a reliable online service still requires compute, electricity, bandwidth, storage, security and maintenance. Investigate only if existing ForgeX infrastructure can host it at zero incremental cost.
+- **AssemblyAI:** current pricing page advertises up to 185 pre-recorded and 333 streaming free hours without a card, while its support article describes a $50 limited trial that stops when used and requires upgrade to continue. Conflicting provider descriptions mean do not rely on the higher figure without account confirmation. Not lifetime-free.
+- **Deepgram:** $200 free starting credit, no card and no expiry advertised; after credits are consumed, usage is paid. Not lifetime-free.
+- **Google Cloud:** limited free allowance then paid; excluded from no-paid production route.
+- **OpenAI:** paid API; excluded.
+- **PlotWeaver STORM ASR 2.0:** provider-published Nigerian-language benchmark is interesting (including Nigerian English), but API trial is 100 minutes for 7 days with a card on file and ongoing usage is paid. Excluded from production under the no-paid rule. Benchmark/API: https://www.plotweaver.app/research/storm-asr-2-0-benchmark and https://www.plotweaver.app/api-reference.
+
+**Recommendation:** Do not integrate any provider that can start paid billing. Evaluate browser-managed Web Speech only as a conditional free adapter with clear remote-processing disclosure. In parallel, investigate whether ForgeX Digital already has suitable infrastructure for a self-hosted open-source online engine at zero additional cost. If no genuinely free online route is available, keep offline dictation available and explain the limitation rather than silently charging or uploading audio.
+
+## Stage 5 — targeted React Hooks warning fixes (2026-12-13)
+
+On branch setup/development-workspaces, corrected the seven React Hooks dependency warnings in:
+- src/App.tsx — reminder effects now depend on the reminder object they actually read.
+- src/components/LockScreen.tsx — biometric handler is memoised, the effect includes its dependencies, and asynchronous availability updates are ignored after cleanup.
+- src/components/reminders/ImageStrip.tsx — effect now derives stable IDs from a stable key instead of using an untracked array/complex dependency expression.
+- src/pages/Quotes.tsx — daily quote fetch callback is held in a ref updated each render; effect tracks both online and fetched state.
+- src/pages/Tasks.tsx — thumbnail preload effect now tracks thumbnail cache changes.
+- src/pages/Timeline.tsx — timeline loader/time formatter are memoised and effect tracks the loader.
+
+These changes were committed as separate file updates ending at commit 06e317464acb8498236502b334d5cbd00204711c. Each intermediate CI run was cancelled by the next rapid push; the final commit's CI run 49115919526 was in progress at handover time. **Do not claim the hook warnings are resolved until that final run's lint result is inspected.** The 13 Fast Refresh export warnings are separate development-refresh warnings and were not suppressed or refactored in this batch.
+
+### Stage 5 remains open
+
+The code fixes above do not close the remaining security/browser verification blockers:
+- Production dependency audit previously reported 4 critical and 7 high findings. No dependency lockfile remediation has yet been committed.
+- Real-browser responsive, keyboard, accessibility, storage, backup/restore and cross-feature QA remains outstanding.
+- IndexedDB backup/restore round-trip, notification cleanup and partial-failure tests remain outstanding.
+- Full real-device Nigerian-English recognition benchmark remains outstanding. Native APK/device tests remain deferred under the agreed web-only scope.
+- The final code CI run must pass tests, lint and build before this hook-fix batch is considered verified.
+
+Do not mark Stage 5 complete, begin Stage 6, or merge to main until remaining blockers are resolved or the owner explicitly accepts documented residual risks.
