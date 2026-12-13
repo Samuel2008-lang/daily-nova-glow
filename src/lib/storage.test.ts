@@ -1,0 +1,88 @@
+import { afterAll, afterEach, describe, expect, it } from "bun:test";
+import { storage } from "./storage";
+
+const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+const values = new Map<string, string>();
+let blockWrites = false;
+
+const mockLocalStorage = {
+  getItem: (key: string) => values.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    if (blockWrites) throw new Error("Storage quota exceeded");
+    values.set(key, String(value));
+  },
+  removeItem: (key: string) => values.delete(key),
+  clear: () => values.clear(),
+};
+
+Object.defineProperty(globalThis, "localStorage", {
+  configurable: true,
+  value: mockLocalStorage,
+});
+
+afterEach(() => {
+  values.clear();
+  blockWrites = false;
+  for (const key of ["test-items", "broken-json", "wrong-shape", "bad-record", "quota"]) {
+    storage.clearReadIssue(key);
+  }
+});
+
+afterAll(() => {
+  if (originalLocalStorage) Object.defineProperty(globalThis, "localStorage", originalLocalStorage);
+  else Reflect.deleteProperty(globalThis, "localStorage");
+});
+
+describe("local storage resilience", () => {
+  it("returns an empty list for a missing key", () => {
+    expect(storage.get("test-items")).toEqual([]);
+  });
+
+  it("reads and writes valid records", () => {
+    const records = [{ id: "one", title: "First" }];
+    expect(storage.set("test-items", records)).toBe(true);
+    expect(storage.get("test-items")).toEqual(records);
+  });
+
+  it("preserves malformed JSON and blocks accidental overwrites", () => {
+    const original = "{not valid json";
+    mockLocalStorage.setItem("broken-json", original);
+
+    expect(storage.get("broken-json")).toEqual([]);
+    expect(storage.set("broken-json", [{ id: "new" }])).toBe(false);
+    expect(mockLocalStorage.getItem("broken-json")).toBe(original);
+  });
+
+  it("preserves data with an unexpected top-level shape", () => {
+    const original = JSON.stringify({ id: "not-an-array" });
+    mockLocalStorage.setItem("wrong-shape", original);
+
+    expect(storage.get("wrong-shape")).toEqual([]);
+    expect(storage.set("wrong-shape", [])).toBe(false);
+    expect(mockLocalStorage.getItem("wrong-shape")).toBe(original);
+  });
+
+  it("isolates malformed records without overwriting the original list", () => {
+    const original = JSON.stringify([{ id: "valid" }, null, { title: "missing id" }]);
+    mockLocalStorage.setItem("bad-record", original);
+
+    expect(storage.get("bad-record")).toEqual([{ id: "valid" }]);
+    expect(storage.set("bad-record", [{ id: "valid", title: "changed" }])).toBe(false);
+    expect(mockLocalStorage.getItem("bad-record")).toBe(original);
+  });
+
+  it("reports failed writes without throwing or claiming they succeeded", () => {
+    blockWrites = true;
+    expect(storage.set("quota", [{ id: "one" }])).toBe(false);
+    expect(mockLocalStorage.getItem("quota")).toBeNull();
+  });
+
+  it("allows writes after a validated restore clears the read issue", () => {
+    mockLocalStorage.setItem("broken-json", "{broken");
+    storage.get("broken-json");
+    storage.clearReadIssue("broken-json");
+
+    expect(storage.set("broken-json", [{ id: "restored" }])).toBe(true);
+    expect(storage.get("broken-json")).toEqual([{ id: "restored" }]);
+  });
+});
