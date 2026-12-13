@@ -30,7 +30,16 @@ const Dashboard = () => {
     ).length;
 
     const incompleteTasks = tasks.filter((task) => !task.completed);
-    const nextTask = incompleteTasks.length > 0 ? incompleteTasks[0].title : "No pending tasks";
+    const nextTask = [...incompleteTasks].sort((a, b) => {
+      const dueTimestamp = (task: typeof a) => {
+        if (!task.dueDate) return Number.POSITIVE_INFINITY;
+        const value = new Date(`${task.dueDate}T${task.dueTime || "23:59"}`).getTime();
+        return Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
+      };
+      const difference = dueTimestamp(a) - dueTimestamp(b);
+      if (difference !== 0) return difference;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    })[0]?.title || "No pending tasks";
 
     const habitsCompleted = habits.filter((habit) =>
       habit.completedDates.includes(todayLocal)
