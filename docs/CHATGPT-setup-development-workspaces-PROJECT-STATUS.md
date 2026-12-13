@@ -1119,3 +1119,37 @@ This latest decision supersedes earlier offline-first/default-model download pro
 - Do not let speech research block approved Stage 5 application fixes.
 
 Architecture details were appended to `docs/VOICE-TRANSCRIPTION-ARCHITECTURE.md` in commit `133cef15aeb959b1b830d7a68c2860299dfcdf7a`. This documentation update does not itself change speech-recognition code or prove platform behaviour.
+
+## Owner decision update — permission transparency, removable offline model, and no user-data training (2026-12-13)
+
+The owner confirmed a product-wide consent and privacy principle for Daily Nova.
+
+### Permission and sensitive-capability policy
+
+- Before a feature accesses a sensitive device capability or protected data, Daily Nova must explain why it needs access and request the relevant permission/authorisation through the platform's supported flow.
+- This includes microphone access for voice input, notification permission where required, and biometric/fingerprint authentication or other protected device capabilities where the operating system requires user authorisation.
+- Do not assume every capability uses the same kind of runtime permission prompt. Follow the platform's actual permission/authentication mechanism; for example, biometric verification may be mediated by the operating system's biometric prompt rather than a separate app permission dialog.
+- Explain the purpose in plain language before the system prompt where the platform permits. Do not request access before it is relevant to a user-initiated feature.
+- If permission is denied or unavailable, explain the effect, offer a reasonable alternative where one exists, and keep the rest of the app usable. Do not repeatedly pressure the user.
+- Do not silently activate sensors, record audio, or switch to another processing route.
+
+### Optional offline speech-model removal
+
+Before download, explain the model's approximate download size, storage requirement, network/data implications, and optional nature. Explicitly tell users that:
+- They can remove/uninstall the downloaded model at any time, including after installation, to free device storage.
+- Removing the optional model does not uninstall Daily Nova or delete the user's notes, diary, journal, tasks, habits, settings, or other app content.
+- Daily Nova remains usable after removal. Voice recognition can continue through the device/OS or browser recognition service where available and supported; offline recognition that depends on the removed model will no longer be available until the user downloads it again.
+- The app must not automatically redownload the model after the user removes it.
+
+### No use of app users' data to train speech models
+
+The owner decided that Daily Nova will not use personal app data to train or improve ForgeX's speech-recognition model.
+
+Prohibited training sources include users' Notes, Diary, Journal, Tasks, Habits, voice recordings, transcripts, speech corrections, and other personal content. Do not silently collect, upload, pool, or repurpose this information for model development. The existing personal speech-correction feature remains local and personal; it is not a shared training dataset. No user contribution programme or training opt-in flow is planned under this decision.
+
+### Open-source model research
+
+ForgeX may evaluate open-source pretrained speech-recognition models as a basis for a future online recognition service or model adaptation, provided each candidate's licence permits the intended use, including commercial use if applicable. Review licence terms, attribution/share-alike obligations, model and dataset provenance, and any separate training-data restrictions before adoption. Evaluate accuracy (especially Nigerian English), latency, reliability, privacy, infrastructure/hosting costs, and maintenance. Open-source software/model weights do not make online hosting or operation automatically free.
+
+No model, provider, hosting service, training pipeline, or integration is selected or authorised by this decision. This does not change the current default device/browser recognition route or the optional single offline-model plan.
+
