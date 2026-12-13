@@ -134,10 +134,43 @@ const notifyStorageIssue = (issue: StorageIssue) => {
   }, 0);
 };
 
-const isStoredRecord = (value: unknown): value is { id: string } =>
-  typeof value === "object" && value !== null && !Array.isArray(value) &&
-  "id" in value && typeof (value as { id?: unknown }).id === "string" &&
-  (value as { id: string }).id.length > 0;
+const hasText = (value: Record<string, unknown>, key: string) =>
+  typeof value[key] === "string" && (value[key] as string).trim().length > 0;
+
+const isStoredRecord = (value: unknown, storageKey: string): value is { id: string } => {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value) ||
+    !("id" in value) ||
+    typeof (value as { id?: unknown }).id !== "string" ||
+    !(value as { id: string }).id.trim()
+  ) return false;
+
+  const record = value as Record<string, unknown>;
+  switch (storageKey) {
+    case STORAGE_KEYS.NOTES:
+      return typeof record.topic === "string" && typeof record.content === "string" &&
+        hasText(record, "createdAt") && hasText(record, "updatedAt");
+    case STORAGE_KEYS.TASKS:
+      return typeof record.title === "string" && typeof record.completed === "boolean" &&
+        hasText(record, "createdAt") &&
+        (record.checklist === undefined || Array.isArray(record.checklist)) &&
+        (record.imageIds === undefined || Array.isArray(record.imageIds));
+    case STORAGE_KEYS.HABITS:
+      return hasText(record, "name") && Array.isArray(record.completedDates) &&
+        record.completedDates.every((date) => typeof date === "string") &&
+        typeof record.streak === "number" && hasText(record, "createdAt");
+    case STORAGE_KEYS.JOURNAL:
+      return typeof record.content === "string" && hasText(record, "createdAt") &&
+        hasText(record, "updatedAt");
+    case STORAGE_KEYS.DIARY:
+      return hasText(record, "date") && typeof record.content === "string" &&
+        hasText(record, "createdAt") && hasText(record, "updatedAt");
+    default:
+      return true;
+  }
+};
 
 export const storage = {
   // Generic storage functions. Damaged originals are retained and made read-only
@@ -168,7 +201,7 @@ export const storage = {
       return [];
     }
 
-    const valid = parsed.filter(isStoredRecord);
+    const valid = parsed.filter((record) => isStoredRecord(record, key));
     if (valid.length !== parsed.length) {
       blockedKeys.add(key);
       notifyStorageIssue({ key, kind: "read", reason: "invalid-shape" });
