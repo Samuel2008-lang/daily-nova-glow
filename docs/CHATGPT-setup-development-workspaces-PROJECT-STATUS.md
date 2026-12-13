@@ -779,3 +779,14 @@ Online speech-to-text APIs generally charge by audio duration after any free all
 
 No changes were merged to `main`. Stage 6 has not started.
 
+
+
+## Stage 5 status check — 2026-12-13 (latest handover/CI confirmation)
+
+- The documentation-only follow-up commit `e408425e0d1f8c6245bc5019102422f0cf766fc4` was verified by Daily Nova CI run [#49076584131](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49076584131): dependency install, audit-report step, tests, ESLint, web build, and artifact upload all completed successfully.
+- The most recent application-code verification remains [CI #49076457057](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49076457057): 89 tests passed across 11 files, 0 ESLint errors (20 warnings), production web build and artifact upload passed.
+- No failing test or failed CI job is present in these two latest runs. The outstanding items are unresolved review/QA work, not a failing automated pipeline.
+- The dependency audit details were inspected from the CI log: production dependency graph reports 11 findings (7 high, 4 critical), including Capacitor Android/iOS, cross-spawn, tar, and several transitive packages; `zod` is a direct high-severity finding. Full dependency graph reports 43 findings (15 moderate, 23 high, 5 critical). These findings must be remediated with compatible lockfile updates or explicitly risk-accepted; they are not fixed by a green build.
+- ESLint warning locations were identified: `src/App.tsx`, `src/components/LockScreen.tsx`, `src/components/reminders/ImageStrip.tsx`, `src/pages/Quotes.tsx`, and `src/pages/Tasks.tsx`, plus Fast Refresh-only warnings in shared UI/context modules. Hook warnings require source review; no blanket suppression was applied.
+- Speech research confirms that the Web Speech API has no developer API key or metered API account to pay for, but browser implementations vary and may send audio to a remote speech service. It is therefore a no-direct-API-bill option, not a guaranteed free, provider-independent cloud model. MDN documents the online and optional on-device modes: https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API
+- Stage 5 remains open: dependency remediation/risk decision, real-browser QA, remaining speech candidate evaluation, and individual hook-warning review are not complete. Native APK/device tests remain deferred by scope. No changes were merged to `main`.
