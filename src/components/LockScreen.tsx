@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Lock, Delete, Fingerprint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { biometricService } from "@/lib/biometric";
@@ -23,21 +23,24 @@ const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    if (biometricEnabled) {
-      biometricService.isAvailable().then((result) => {
-        setBiometricAvailable(result.available);
-        if (result.available) {
-          handleBiometric();
-        }
-      });
-    }
-  }, []);
-
-  const handleBiometric = async () => {
+  const handleBiometric = useCallback(async () => {
     const success = await biometricService.authenticate();
     if (success) onUnlock();
-  };
+  }, [onUnlock]);
+
+  useEffect(() => {
+    if (!biometricEnabled) return;
+    let active = true;
+    biometricService.isAvailable().then((result) => {
+      if (!active) return;
+      setBiometricAvailable(result.available);
+      if (result.available) void handleBiometric();
+    }).catch((error) => {
+      console.error("Biometric availability check failed:", error);
+      if (active) setBiometricAvailable(false);
+    });
+    return () => { active = false; };
+  }, [biometricEnabled, handleBiometric]);
 
   const handleDigit = (digit: string) => {
     if (pin.length >= 4 || getPinLockoutRemainingMs() > 0) return;
