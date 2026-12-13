@@ -199,23 +199,23 @@ export const storage = {
 
   // Notes
   getNotes: (): Note[] => storage.get<Note>(STORAGE_KEYS.NOTES),
-  saveNotes: (notes: Note[]): void => storage.set(STORAGE_KEYS.NOTES, notes),
+  saveNotes: (notes: Note[]): void => { storage.set(STORAGE_KEYS.NOTES, notes); },
 
   // Tasks
   getTasks: (): Task[] => storage.get<Task>(STORAGE_KEYS.TASKS),
-  saveTasks: (tasks: Task[]): void => storage.set(STORAGE_KEYS.TASKS, tasks),
+  saveTasks: (tasks: Task[]): void => { storage.set(STORAGE_KEYS.TASKS, tasks); },
 
   // Habits
   getHabits: (): Habit[] => storage.get<Habit>(STORAGE_KEYS.HABITS),
-  saveHabits: (habits: Habit[]): void => storage.set(STORAGE_KEYS.HABITS, habits),
+  saveHabits: (habits: Habit[]): void => { storage.set(STORAGE_KEYS.HABITS, habits); },
 
   // Journal
   getJournalEntries: (): JournalEntry[] => storage.get<JournalEntry>(STORAGE_KEYS.JOURNAL),
-  saveJournalEntries: (entries: JournalEntry[]): void => storage.set(STORAGE_KEYS.JOURNAL, entries),
+  saveJournalEntries: (entries: JournalEntry[]): void => { storage.set(STORAGE_KEYS.JOURNAL, entries); },
 
   // Diary
   getDiaryEntries: (): DiaryEntry[] => storage.get<DiaryEntry>(STORAGE_KEYS.DIARY),
-  saveDiaryEntries: (entries: DiaryEntry[]): void => storage.set(STORAGE_KEYS.DIARY, entries),
+  saveDiaryEntries: (entries: DiaryEntry[]): void => { storage.set(STORAGE_KEYS.DIARY, entries); },
 
   // First launch
   isFirstLaunch: (): boolean => {
