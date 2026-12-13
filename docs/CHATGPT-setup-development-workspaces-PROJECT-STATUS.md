@@ -285,3 +285,36 @@ When starting a new Daily Nova chat, read this file first and continue from its 
 **Next work**
 - Continue Stage 2 review across all remaining audit findings and additional product-quality opportunities, including reminders/scheduling, exports, PIN/privacy, feedback and external-service scope, tags, Timeline, Dashboard, accessibility, obsolete code, branding, performance, and maintainability.
 - No implementation until Stage 2 recommendations are reviewed and Stage 3 planning is agreed.
+
+
+### 2026-12-13 — Stage 2 owner decisions: reminders, privacy, organisation, and improvements
+
+**Confirmed owner decisions**
+- **Web reminders:** Keep reminders native-only. Do not add browser/web reminder scheduling. The earlier audit item about missing web reminders is therefore not a defect to fix for the current product scope; ensure the web UI communicates the limitation clearly if relevant.
+- **Time picker:** Support every minute (00–59), rather than five-minute increments.
+- **Hosted feedback:** Remove hosted feedback submission. The owner selected removal; investigate and remove the hosted feedback implementation, Supabase endpoint/table/policies or related dependencies only after checking whether anything else relies on them. Decide on a simple email contact alternative as part of implementation planning; do not retain local feedback queues if they exist solely for the removed hosted service without explicit purpose.
+- **Online speech recognition:** Investigate first. No approval yet to remove or retain it. Inspect exact providers, data flow, triggers, fallback behaviour, and privacy disclosures; then present options to the owner.
+- **Tags coverage:** Investigate first. No approval yet to extend tags to Diary and Journal or keep current coverage. Inspect the existing tag/category model and implications before recommending.
+- **App lock:** Owner approved improvements to PIN protection and consideration of stronger local encryption as a separate future project. Preserve the distinction between app lock and encryption; do not imply content is encrypted at rest unless implemented and verified.
+- **Premium code:** Owner approved removing obsolete Premium UI and related unused code after checking dependencies/references. This is not an approved product feature.
+- **Unified search:** Owner approved a shared search experience across the main content sections. Exact scope, filters, indexing approach and privacy/offline behaviour remain to be planned.
+- **Web scope remains web app only for current development; native/APK work remains deferred.** The decision to keep reminders native-only is a product behaviour constraint and does not reopen native packaging work.
+
+**Still undecided — Backup and readable exports**
+- Owner has not decided whether to keep full structured backups separate from readable PDF/TXT exports.
+- Existing confirmed requirement remains: full backup/restore should merge with existing data, preview the import, preserve relationships, and let the user resolve same-ID/different-content conflicts.
+- Follow up with the owner on whether readable PDF/TXT exports should remain separate user-facing export tools, and what content each should export. Do not treat this question as approval to combine or separate them yet.
+
+**Still undecided — Recently Deleted**
+- Owner has not decided whether to create one shared Recently Deleted area across modules or retain feature-specific Recently Deleted behaviour.
+- Existing confirmed fact: Habits currently has Recently Deleted/restore. Do not remove or redesign it until the owner decides the desired scope.
+- Follow up with the owner on which content types should support recovery and whether deletion should be soft-delete with a retention period.
+
+**Stage 2 items to investigate before asking for final decisions**
+- Online speech recognition: inspect actual code/provider and data flow, then present privacy and functionality trade-offs.
+- Tags: inspect model, category compatibility, and effects of extending tags to Diary/Journal.
+- Hosted feedback removal: map all routes, UI, Supabase usage, retry queues, policy references, and obsolete Lovable memory instructions before proposing the exact removal scope.
+- Premium removal: inspect all imports, routes, navigation links, package dependencies and related styling/assets before deleting.
+- Unified search: propose a practical scope and design, avoiding unnecessary indexing or duplicated data stores.
+
+**No implementation has been authorised or performed by these decisions alone.** These are product-direction approvals for Stage 3 planning; code changes remain deferred until the agreed plan and implementation stage.
