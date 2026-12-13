@@ -309,9 +309,18 @@ export const storage = {
 
   // First launch
   isFirstLaunch: (): boolean => {
-    return localStorage.getItem(STORAGE_KEYS.FIRST_LAUNCH) !== 'false';
+    try {
+      return localStorage.getItem(STORAGE_KEYS.FIRST_LAUNCH) !== 'false';
+    } catch {
+      notifyStorageIssue({ key: STORAGE_KEYS.FIRST_LAUNCH, kind: "read", reason: "unavailable" });
+      return true;
+    }
   },
   setFirstLaunchComplete: (): void => {
-    localStorage.setItem(STORAGE_KEYS.FIRST_LAUNCH, 'false');
+    try {
+      localStorage.setItem(STORAGE_KEYS.FIRST_LAUNCH, 'false');
+    } catch {
+      notifyStorageIssue({ key: STORAGE_KEYS.FIRST_LAUNCH, kind: "write", reason: "quota" });
+    }
   },
 };
