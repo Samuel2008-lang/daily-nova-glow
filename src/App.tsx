@@ -11,10 +11,8 @@ const Habits = lazy(() => import("./pages/Habits"));
 const Diary = lazy(() => import("./pages/Diary"));
 const Journal = lazy(() => import("./pages/Journal"));
 const Quotes = lazy(() => import("./pages/Quotes"));
-const Premium = lazy(() => import("./pages/Premium"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Timeline = lazy(() => import("./pages/Timeline"));
-const Feedback = lazy(() => import("./pages/Feedback"));
 const Tags = lazy(() => import("./pages/Tags"));
 const Search = lazy(() => import("./pages/Search"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
@@ -302,9 +300,7 @@ const App = () => {
             <Route path="/diary" element={<PinGate storageKey="dailynova_diary_lock" pinKey="dailynova_diary_pin" title="Unlock Diary"><Diary /></PinGate>} />
             <Route path="/journal" element={<PinGate storageKey="dailynova_journal_lock" pinKey="dailynova_journal_pin" title="Unlock Journal"><Journal /></PinGate>} />
             <Route path="/quotes" element={<Quotes />} />
-            <Route path="/premium" element={<Premium />} />
             <Route path="/settings" element={<Settings />} />
-            <Route path="/feedback" element={<Feedback />} />
             <Route path="/tags" element={<Tags />} />
             <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
