@@ -26,7 +26,8 @@ import SplashScreen from "./components/SplashScreen";
 import WelcomeScreen from "./components/WelcomeScreen";
 import LockScreen from "./components/LockScreen";
 import PinGate from "./components/PinGate";
-import { storage } from "./lib/storage";
+import { storage, STORAGE_ISSUE_EVENT, type StorageIssue } from "./lib/storage";
+import { useToast } from "./hooks/use-toast";
 import { notificationService } from "./lib/notifications";
 import { rescheduleAllTaskNotifications } from "./lib/task-reminders";
 import { completeReminder, snoozeReminder } from "./lib/reminder-actions";
@@ -41,6 +42,28 @@ import { SNOOZE_OPTIONS } from "./lib/reminder-status";
 import { hasStoredPin } from "./lib/pin-security";
 
 const queryClient = new QueryClient();
+
+const StorageIssueNotifier = () => {
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const handleIssue = (event: Event) => {
+      const issue = (event as CustomEvent<StorageIssue>).detail;
+      const isWrite = issue.kind === "write";
+      toast({
+        title: isWrite ? "Changes could not be saved" : "Saved data needs attention",
+        description: isWrite
+          ? "Your device could not save this change. Check available storage and try again. Existing saved data has not been deliberately cleared."
+          : "Some saved information could not be read. The original data has been preserved, and this section may be temporarily read-only until the data is restored.",
+        variant: "destructive",
+      });
+    };
+    window.addEventListener(STORAGE_ISSUE_EVENT, handleIssue);
+    return () => window.removeEventListener(STORAGE_ISSUE_EVENT, handleIssue);
+  }, [toast]);
+
+  return null;
+};
 
 const NotificationRouter = () => {
   const navigate = useNavigate();
@@ -259,6 +282,7 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <StorageIssueNotifier />
         <BrowserRouter>
             <FormatPickerHost />
           <Navigation />
