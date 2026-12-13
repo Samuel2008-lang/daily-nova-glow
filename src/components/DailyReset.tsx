@@ -38,8 +38,13 @@ const DailyReset = () => {
 
     if (dismissed === today) return;
     if (existing) {
-      const data: ResetData = JSON.parse(existing);
-      if (data.date === today) return;
+      try {
+        const data: unknown = JSON.parse(existing);
+        if (data && typeof data === "object" && "date" in data && data.date === today) return;
+      } catch {
+        // Keep the original record untouched; an unreadable reset should not crash the app.
+        console.warn("Daily Reset data could not be read. The original saved value was preserved.");
+      }
     }
 
     // Show after a short delay
