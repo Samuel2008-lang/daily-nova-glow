@@ -56,6 +56,10 @@ const Navigation = () => {
             })}
             {/* More button */}
             <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-controls="daily-nova-more-menu"
+              aria-label={moreOpen ? "Close more navigation menu" : "Open more navigation menu"}
               onClick={() => setMoreOpen(!moreOpen)}
               className={`flex flex-col md:flex-row items-center gap-0.5 md:gap-2 px-2 md:px-3 py-1.5 md:py-2 rounded-lg transition-all duration-300 flex-shrink-0 ${
                 moreOpen ? "text-primary" : "text-muted-foreground hover:text-primary"
@@ -73,7 +77,7 @@ const Navigation = () => {
         <>
           <div className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm" onClick={() => setMoreOpen(false)} />
           <div className="fixed bottom-16 md:top-16 md:bottom-auto left-0 right-0 z-50 flex justify-center px-4 animate-fade-in">
-            <div className="glass border border-border/50 rounded-2xl p-3 w-full max-w-sm grid grid-cols-3 gap-2 max-h-[80vh] overflow-y-auto"
+            <div id="daily-nova-more-menu" className="glass border border-border/50 rounded-2xl p-3 w-full max-w-sm grid grid-cols-3 gap-2 max-h-[80vh] overflow-y-auto"
               style={{ boxShadow: "0 0 30px hsl(var(--primary) / 0.1)" }}
             >
               {moreItems.map((item) => {
