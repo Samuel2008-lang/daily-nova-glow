@@ -811,3 +811,39 @@ No engine/provider has been approved or integrated. The architecture is a propos
 ## Stage 5 closeout remains blocked
 
 Latest production dependency audit log lists 11 production-tree findings: 4 critical (direct `@capacitor/android`, direct `@capacitor/ios`, transitive `cross-spawn`, transitive `tar`) and 7 high (including `zod` direct and transitive packages). The full dependency graph lists 43 findings. Several non-production packages also require updates. The report indicates patched versions exist for many packages, but the lockfile must be regenerated and tested; no blind `npm audit fix --force` was run. ESLint has 20 warnings, including 7 hook dependency warnings and 13 Fast Refresh warnings. Automated checks pass; real-browser QA and actual supported-device transcription benchmarks remain outstanding. Stage 5 must not be marked complete until these are resolved or the owner explicitly accepts documented residual risks. Native APK/device verification remains out of scope. No changes were merged to `main`.
+
+
+## Voice engine architecture decision and source inspection — 2026-12-13
+
+**Owner-approved direction:** Build a reusable ForgeX Digital Personal Voice Engine as a separate TypeScript package inside a shared development workspace (Option A). Daily Nova is the first integration. Nova Companion and other apps may reuse the package later. Keep each app's personal vocabulary profile isolated by default.
+
+The owner also approved:
+- No user-facing voice-engine settings, engine selectors, offline/online mode controls, vocabulary-management settings, or routine correction-confirmation prompts.
+- The engine should manage itself invisibly; optional feedback about transcription quality may be requested occasionally, must be dismissible, and must not attach recordings or private transcript content by default.
+- Silent, conservative, confidence-gated vocabulary learning; do not learn punctuation.
+- Spoken punctuation commands are processed only on the original raw transcript before insertion into the editor. Ordinary words such as "comma" must not be converted when command intent is ambiguous.
+- Once inserted, user-entered punctuation and edits must remain untouched. Do not re-run formatter/correction processing on edited text.
+- No silent off-device audio processing. If a recognition route sends audio externally, disclose it and obtain an explicit user choice before doing so.
+
+Updated architecture: `docs/VOICE-TRANSCRIPTION-ARCHITECTURE.md` (commit `a4995c7014ab2e9371e8451e0e675ad536def900`, followed by a layout clarification commit). The document now records the reusable package strategy, product UX, punctuation rules, learning safeguards, app isolation, provider candidates, evaluation requirements, and test criteria. No speech provider is selected.
+
+### Source inspection completed
+
+Inspected on `setup/development-workspaces`:
+- `src/lib/speech-format.ts` — broad regex conversion of spoken punctuation/layout words; it also normalizes spacing, capitalization and ending punctuation. Context-aware command detection and strict edit-boundary protection are not yet implemented.
+- `src/lib/speech-corrections.ts` — IndexedDB/localStorage dictionary, word-token LCS edit extraction and longest-phrase-first application. Further safeguards are needed to exclude punctuation/layout changes and ambiguous rewrites.
+- `src/hooks/use-speech-recognition.ts` — separate Capacitor-native and browser Web Speech implementations; both currently use `en-US`, format raw speech, apply learned corrections and expose `learnCorrections(finalText)`.
+- `package.json`, `vite.config.ts`, `tsconfig.json`, `tsconfig.app.json`, `bun.lock`, and `.github/workflows/ci.yml` — current app is rooted at repository root; package manifest has no workspaces declaration; Vite and TypeScript aliases/includes point to root `src/`; CI runs npm install/test/lint/build from root.
+
+**Important workspace safety finding:** Do not move the existing app into an `apps/daily-nova` directory as the first step. The safer initial layout is to keep the existing app at repository root and add `packages/personal-voice-engine/`. Workspace configuration and lockfile changes must be planned and verified separately.
+
+### Still pending
+
+- Trace all UI components that call `learnCorrections(finalText)`. GitHub code search did not return indexed matches in this pass, so the call-site audit is not yet complete.
+- Inspect all voice input call sites and the full data lifecycle before changing APIs.
+- Design the minimal package boundary and workspace configuration while preserving current Vite/Capacitor/CI assumptions.
+- Implement the confidence-gated learner, context-aware spoken formatting and strict punctuation protection only after the call-site audit.
+- Benchmark offline/online recognition candidates on supported target devices; no engine/provider selection yet.
+- Add package-level and end-to-end regression tests.
+
+No application source code was changed in this work session. No workspace migration, dependency change, recognition-provider integration, or merge to `main` was performed. Stage 5 remains in progress.
