@@ -899,3 +899,56 @@ Prices/free allowances are snapshots and may change; they are not lifetime guara
 The detailed decision is recorded in `docs/VOICE-TRANSCRIPTION-ARCHITECTURE.md` (commit `b0912b20982ffb6fbcafb1918391735ed3d09da8`). The reusable ForgeX Digital Personal Voice Engine and Option A package strategy remain the approved direction.
 
 **Decision recorded; implementation/provider selection not authorised.** Speech evaluation and any integration remain pending. Stage 5 remains in progress and must not be closed until its separate security, regression, browser QA, lint and speech evaluation requirements are completed or explicitly risk-accepted. No changes to `main`.
+
+
+## Open-source online transcription research update — 2026-12-13
+
+The owner asked for a deeper review of online transcription options and confirmed the multi-engine architecture plus free-first online priority. The separate architecture document was expanded in commit `6981ce6c74eda7e2e7b4b72b9a19c09e4235c8df`.
+
+### Important distinction
+
+Open-source recognition software can be run as a self-hosted online service without paying a third-party transcription API per minute. This does not make online hosting free: compute, storage, bandwidth, monitoring, security maintenance and operations still cost money. A self-hosted service also receives audio off-device and therefore requires the same explicit user disclosure/choice as another online provider.
+
+### Additional open-source online candidates
+
+- **faster-whisper / WhisperLive via ScribeCrate Live:** self-hosted real-time WebSocket and REST transcription server; CPU and optional NVIDIA GPU deployment. Initial server candidate for a proof of concept.
+- **sherpa-onnx streaming/WebSocket server:** open-source runtime with streaming and non-streaming recognition, suitable for self-hosted deployment.
+- **Vosk API/server:** Apache-2.0 open-source recognition runtime with server/client options and streaming use cases; candidate where a lighter model is suitable.
+- **whisper.cpp:** open-source local/server runtime; its WASM browser example can run fully locally but has performance/memory constraints.
+
+Research links:
+- https://github.com/hwdsl2/scribecrate-live
+- https://github.com/hwdsl2/scribecrate
+- https://github.com/k2-fsa/sherpa-onnx
+- https://github.com/alphacep/vosk-api
+- https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.wasm
+- https://github.com/ggml-org/whisper.cpp#memory-usage
+
+### Model delivery decision proposal (within approved architecture)
+
+Do not bundle multiple large models into the base app or APK. Keep the app/runtime lightweight and download one compact offline model as a separate, versioned asset when voice is first used and a suitable connection is available. Cache it locally. Keep a second offline engine/model as an optional fallback download, not a mandatory install dependency. Show download size, verify model integrity/licence, handle interrupted downloads/storage limits, and allow optional model removal. No installed offline model means offline recognition is unavailable; do not silently switch online.
+
+For web, test lazy-loaded WASM/model assets, browser storage, WebGPU, CPU/RAM and compatibility. Native model packaging is still deferred until the owner reopens native scope.
+
+### Updated evaluation shortlist
+
+- Offline/local: sherpa-onnx, whisper.cpp, Vosk; browser on-device Web Speech only where explicit on-device mode and language-pack support are confirmed.
+- Online/self-hosted: ScribeCrate Live/faster-whisper, sherpa-onnx streaming server, Vosk server.
+- Online hosted free/credit: AssemblyAI and Deepgram.
+- Conditional: browser-managed Web Speech and Google Cloud limited free allowance.
+- Paid comparison: OpenAI transcription.
+
+No engine/provider/model/host has been selected or integrated. Use the same consented, non-sensitive Nigerian-English samples to compare word error rate, local names/technical terms, latency, download size, RAM/CPU/battery, hosting cost, concurrent-user capacity, privacy, licence and reliability. One engine per session; sequential fallback only within a route explicitly permitted by the user. No parallel cloud uploads. Free quotas exhausted means stop that route rather than silently bill.
+
+## Stage 5 — updated verification and closeout status — 2026-12-13
+
+- Documentation-only commit `e408425e0d1f8c6245bc5019102422f0cf766fc4` CI run `49076584131` was checked after it completed: dependency install, audit diagnostics, tests, ESLint, web build and artifact upload all succeeded.
+- Latest code batch `336c31a269f1e34e65baaa1462f3e2f65f000cf0` CI run `49076457057` succeeded; 89 tests passed across 11 files; ESLint had 0 errors and 20 warnings; production web build and artifact upload passed.
+- The audit diagnostics are informational, not a failing CI gate. They reported 43 total findings (15 moderate, 23 high, 5 critical) and 11 findings in the production dependency tree (7 high, 4 critical). Production-tree packages included direct `@capacitor/android`, `@capacitor/ios`, `zod`, and transitive `@isaacs/brace-expansion`, `@xmldom/xmldom`, `cross-spawn`, `glob`, `lodash`, `minimatch`, `tar`, and `ws`. These are dependency-tree findings; they do not by themselves prove each package is shipped in the web bundle.
+- Official Capacitor advisory GHSA-rvm3-566m-v7fv identifies patched 8.x releases including 8.3.5, 8.4.3 and 8.5.1 depending on affected range. The installed Capacitor version set and plugin compatibility must be checked as a coordinated set before updating. Cross-spawn advisories include patched 7.1.0/7.1.1 ranges depending on advisory; zod's npm audit suggested 4.6.7 as a major-version fix from the current Zod 3 line. Do not use a blanket force-upgrade or blindly jump Zod major versions. Exact transitive dependency paths and compatible updates still need to be resolved with a regenerated lockfile and regression tests.
+- ESLint's 20 warnings were individually enumerated in CI logs: 7 React Hooks exhaustive-deps warnings and 13 Fast Refresh export warnings. The hook warnings are in App.tsx, LockScreen.tsx, reminders/ImageStrip.tsx, Quotes.tsx, Tasks.tsx and Timeline.tsx; the remaining Fast Refresh warnings are in FormatPicker.tsx, UI primitives (badge, button, form, navigation-menu, sidebar, sonner, toggle) and rich-text.tsx. No warnings were suppressed. Hook effects need behavioural review before changing dependencies; Fast Refresh warnings may be addressed by separating non-component exports where appropriate.
+- No real-browser interactive/responsive/accessibility regression run has been completed in this session. CI currently tests unit code and compiles the web app but does not launch a browser.
+- No actual target-device offline model benchmark or online-provider/self-hosted endpoint test has been completed. The owner-approved architecture is documented, but provider/model/hosting selection and integration are not authorised by the research decision alone.
+- Native APK, physical-device notifications/alarms and biometrics remain outside the current web-only scope.
+
+**Stage 5 remains in progress.** It must not be marked complete while critical/high dependency findings remain unresolved, the 7 hook warnings are unreviewed, browser QA is unperformed, and speech candidates have not been benchmarked. The successful CI runs prove the existing tests/lint/build pipeline passes at the recorded commits; they do not prove these remaining areas are safe or complete. Do not merge to `main`.
