@@ -151,7 +151,7 @@ const FullScreenReminderOverlay = () => {
     if (!reminder) return;
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
-  }, [reminder?.taskId, reminder?.visibleId]);
+  }, [reminder]);
 
   useEffect(() => {
     if (!reminder || reminder.alertLevel !== "strong") return;
@@ -161,7 +161,7 @@ const FullScreenReminderOverlay = () => {
       stopAlarm();
       stopVibration();
     };
-  }, [reminder?.taskId, reminder?.visibleId, reminder?.alertLevel, reminder?.notificationSound, reminder?.vibrationEnabled]);
+  }, [reminder]);
 
   if (!reminder) return null;
 
