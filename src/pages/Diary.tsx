@@ -30,6 +30,17 @@ const Diary = () => {
   useEffect(() => setEntries(storage.getDiaryEntries()), []);
 
   useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (!entryId) return;
+    const entry = entries.find((item) => item.id === entryId);
+    if (entry) {
+      setCurrentDate(new Date(entry.date));
+      setViewMode("read");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [entries]);
+
+  useEffect(() => {
     const entry = entries.find((e) => sameDay(new Date(e.date), currentDate));
     setCurrentEntry(entry?.content || "");
     setCurrentTag(entry?.category || "");
