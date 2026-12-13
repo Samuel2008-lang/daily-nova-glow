@@ -30,6 +30,17 @@ const Journal = () => {
   useEffect(() => setEntries(storage.getJournalEntries()), []);
 
   useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (!entryId) return;
+    const entry = entries.find((item) => item.id === entryId);
+    if (entry) {
+      setCurrentDate(new Date(entry.createdAt));
+      setViewMode("read");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [entries]);
+
+  useEffect(() => {
     const entry = entries.find((e) => sameDay(new Date(e.createdAt), currentDate));
     setCurrentEntry(entry?.content || "");
     setCurrentTag(entry?.category || "");
