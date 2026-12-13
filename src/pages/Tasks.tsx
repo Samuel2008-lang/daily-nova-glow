@@ -83,7 +83,7 @@ const Tasks = () => {
         return next;
       });
     });
-  }, [tasks]);
+  }, [tasks, thumbCache]);
 
   const openNewEditor = () => {
     setEditingTask(null);
