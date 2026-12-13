@@ -94,6 +94,7 @@ export interface Habit {
 export interface JournalEntry {
   id: string;
   content: string;
+  category?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -102,6 +103,7 @@ export interface DiaryEntry {
   id: string;
   date: string;
   content: string;
+  category?: string;
   createdAt: string;
   updatedAt: string;
 }
