@@ -318,3 +318,35 @@ When starting a new Daily Nova chat, read this file first and continue from its 
 - Unified search: propose a practical scope and design, avoiding unnecessary indexing or duplicated data stores.
 
 **No implementation has been authorised or performed by these decisions alone.** These are product-direction approvals for Stage 3 planning; code changes remain deferred until the agreed plan and implementation stage.
+
+
+---
+
+### 2026-12-13 — Stage 2 follow-up: owner decisions and AI scope clarification
+
+**Additional confirmed owner decisions**
+- **Offline AI:** Daily Nova will not use offline AI models at this time. Do not propose, add, or build on-device/offline AI as part of the current product scope.
+- **AI generally:** The owner does not want AI-related functionality right now. AI API usage may be discussed as a possible future direction, but only in a later conversation and only after explicit product approval. Do not assume approval for any AI API integration.
+- This applies to Quick Capture direction too: do not turn it into an offline AI feature. Existing local rules/learning can be evaluated as ordinary non-AI logic, and any AI-related roadmap language must be clearly marked as deferred/not approved.
+- **Other recommendations:** The owner said the remaining recommendations are acceptable in principle, subject to discussion and prioritisation in Stage 3. This includes the shared storage/data-management architecture, offline-first verification, performance/storage review, accessibility improvements, centralised reminder handling where applicable, and general UX consistency.
+- **Unified search:** Approved as a product direction across the main content sections; exact scope and design remain for planning.
+- **Premium removal:** Approved. Inspect all references/dependencies before removing obsolete UI and unused related code.
+- **App lock:** Approved to improve PIN protection; stronger local encryption may be considered separately, without implying it is already approved for implementation.
+- **Hosted feedback:** Approved for removal. Map all code, UI, routes, Supabase usage, retry queues, policy text and dependencies before removing; do not assume an email replacement is final until agreed in planning.
+- **Web reminders:** Keep reminders native-only. Do not build browser reminders. Web UI should communicate the limitation if necessary.
+- **Time picker:** Allow minute-level selection (00–59).
+- **Online speech recognition:** Investigate first; no final retain/remove decision.
+- **Tags coverage:** Investigate first; no final decision on extending to Diary and Journal.
+- **Backup/readable exports:** Still undecided whether structured full backups and human-readable PDF/TXT exports should be separate features. Full backup/restore requirements already approved remain unchanged.
+- **Recently Deleted:** Still undecided whether to create a shared area or retain feature-specific recovery. Existing Habits Recently Deleted/restore must not be removed pending decision.
+
+**Additional product concepts requested for explanation (not approved requirements)**
+The owner asked for beginner-friendly explanations and discussion of these roadmap concepts:
+1. End-to-end encrypted vaults.
+2. SQLite/CRDT-based synchronisation.
+3. Native biometric parity.
+4. Diary mood tracking.
+
+Do not treat any of these as current implemented features or approved work. Explain trade-offs and how they relate to Daily Nova's current offline-first/no-account/no-cloud-sync direction before asking whether any should be considered for a future roadmap. In particular, SQLite/CRDT synchronisation would imply a multi-device data-sync capability and conflicts with the current no-cloud-sync product scope unless redesigned and explicitly approved.
+
+**No implementation authorised:** These are product-direction decisions and discussion notes for Stage 2/3. No code changes were made.
