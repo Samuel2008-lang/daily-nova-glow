@@ -3,6 +3,7 @@ import { clearAllDailyNovaData, isDailyNovaStorageKey } from "./data-management"
 
 const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 const originalSessionStorage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+const originalIndexedDB = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
 const localValues = new Map<string, string>();
 const sessionValues = new Map<string, string>();
 
@@ -27,6 +28,8 @@ Object.defineProperty(globalThis, "sessionStorage", {
 afterEach(() => {
   localValues.clear();
   sessionValues.clear();
+  if (originalIndexedDB) Object.defineProperty(globalThis, "indexedDB", originalIndexedDB);
+  else Reflect.deleteProperty(globalThis, "indexedDB");
 });
 afterAll(() => {
   if (originalLocalStorage) Object.defineProperty(globalThis, "localStorage", originalLocalStorage);
@@ -42,6 +45,48 @@ describe("Daily Nova data management", () => {
     expect(isDailyNovaStorageKey("daily-quotes-all")).toBe(true);
     expect(isDailyNovaStorageKey("other_app_notes")).toBe(false);
     expect(isDailyNovaStorageKey("theme")).toBe(false);
+  });
+
+  it("deletes both Daily Nova-owned IndexedDB databases", async () => {
+    const deleted: string[] = [];
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      value: {
+        deleteDatabase: (name: string) => {
+          deleted.push(name);
+          const request: { onsuccess?: () => void; onerror?: () => void; onblocked?: () => void } = {};
+          queueMicrotask(() => request.onsuccess?.());
+          return request;
+        },
+      },
+    });
+
+    const result = await clearAllDailyNovaData();
+
+    expect(deleted).toEqual(["dailynova_reminder_images", "dailynova_speech"]);
+    expect(result.deletedDatabases).toEqual(deleted);
+    expect(result.failures).toHaveLength(0);
+  });
+
+  it("reports an IndexedDB database that is blocked during deletion", async () => {
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      value: {
+        deleteDatabase: (name: string) => {
+          const request: { onsuccess?: () => void; onerror?: () => void; onblocked?: () => void } = {};
+          queueMicrotask(() => {
+            if (name === "dailynova_reminder_images") request.onblocked?.();
+            else request.onsuccess?.();
+          });
+          return request;
+        },
+      },
+    });
+
+    const result = await clearAllDailyNovaData();
+
+    expect(result.deletedDatabases).toEqual(["dailynova_speech"]);
+    expect(result.failures).toContain("IndexedDB: dailynova_reminder_images");
   });
 
   it("clears only Daily Nova local and session storage keys", async () => {
