@@ -1,3 +1,5 @@
+import { storage } from "@/lib/storage";
+
 // Local on-device learning for Quick Capture auto-detection.
 // Stores user corrections (text → chosen type) and uses them to bias future
 // classification. 100% offline, no network calls, fully zero-cost.
@@ -42,43 +44,57 @@ function tokenize(text: string): string[] {
     .filter((w) => w.length > 2 && !STOP_WORDS.has(w));
 }
 
+const ENTRY_TYPES = new Set<EntryType>(["note", "task", "diary", "journal", "habit"]);
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isLearningRecord = (value: unknown): value is LearningRecord =>
+  isObject(value) &&
+  typeof value.text === "string" &&
+  typeof value.predicted === "string" && ENTRY_TYPES.has(value.predicted as EntryType) &&
+  typeof value.chosen === "string" && ENTRY_TYPES.has(value.chosen as EntryType) &&
+  typeof value.at === "string";
+
+const isLearningRecordArray = (value: unknown): value is LearningRecord[] =>
+  Array.isArray(value) && value.every(isLearningRecord);
+
+const isPhraseRule = (value: unknown): value is PhraseRule =>
+  isObject(value) &&
+  typeof value.text === "string" &&
+  typeof value.chosen === "string" && ENTRY_TYPES.has(value.chosen as EntryType) &&
+  typeof value.at === "string";
+
+const isPhraseRuleArray = (value: unknown): value is PhraseRule[] =>
+  Array.isArray(value) && value.every(isPhraseRule);
+
+const isKeywordWeights = (value: unknown): value is KeywordWeights => {
+  if (!isObject(value)) return false;
+  return Object.values(value).every((scores) =>
+    isObject(scores) && Object.entries(scores).every(([type, score]) =>
+      ENTRY_TYPES.has(type as EntryType) && typeof score === "number" && Number.isFinite(score)
+    )
+  );
+};
+
 function loadRecords(): LearningRecord[] {
-  try {
-    const raw = localStorage.getItem(RECORDS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+  return storage.getJsonValue(RECORDS_KEY, isLearningRecordArray, []);
 }
 
 function loadWeights(): KeywordWeights {
-  try {
-    const raw = localStorage.getItem(WEIGHTS_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+  return storage.getJsonValue(WEIGHTS_KEY, isKeywordWeights, {});
 }
 
-function saveWeights(w: KeywordWeights) {
-  try {
-    localStorage.setItem(WEIGHTS_KEY, JSON.stringify(w));
-  } catch {
-    /* ignore */
-  }
+function saveWeights(weights: KeywordWeights) {
+  storage.setJsonValue(WEIGHTS_KEY, weights, isKeywordWeights);
 }
 
 function normalizeText(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  return text.toLowerCase().replace(/[^a-z0-9\\s]/g, " ").replace(/\\s+/g, " ").trim();
 }
 
 function loadPhraseRules(): PhraseRule[] {
-  try {
-    const raw = localStorage.getItem(PHRASE_RULES_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
+  return storage.getJsonValue(PHRASE_RULES_KEY, isPhraseRuleArray, []);
 }
 
 /** Save a correction; reinforce keywords toward `chosen`, weaken toward `predicted`. */
@@ -91,21 +107,13 @@ export function recordCorrection(text: string, predicted: EntryType, chosen: Ent
   const records = loadRecords();
   records.push({ text: text.slice(0, 500), predicted, chosen, at: new Date().toISOString() });
   if (records.length > MAX_RECORDS) records.splice(0, records.length - MAX_RECORDS);
-  try {
-    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
-  } catch {
-    /* ignore */
-  }
+  storage.setJsonValue(RECORDS_KEY, records, isLearningRecordArray);
 
   // Exact/near repeat memory so corrections work immediately on the same kind of prompt.
   const rules = loadPhraseRules().filter((r) => r.text !== normalizedText);
   rules.push({ text: normalizedText, chosen, at: new Date().toISOString() });
   if (rules.length > MAX_RECORDS) rules.splice(0, rules.length - MAX_RECORDS);
-  try {
-    localStorage.setItem(PHRASE_RULES_KEY, JSON.stringify(rules));
-  } catch {
-    /* ignore */
-  }
+  storage.setJsonValue(PHRASE_RULES_KEY, rules, isPhraseRuleArray);
 
   // Update keyword weights
   const weights = loadWeights();
@@ -158,11 +166,12 @@ export function getCorrectionRecords(): LearningRecord[] {
 }
 
 export function clearLearning() {
-  try {
-    localStorage.removeItem(RECORDS_KEY);
-    localStorage.removeItem(WEIGHTS_KEY);
-    localStorage.removeItem(PHRASE_RULES_KEY);
-  } catch {
-    /* ignore */
+  for (const key of [RECORDS_KEY, WEIGHTS_KEY, PHRASE_RULES_KEY]) {
+    try {
+      localStorage.removeItem(key);
+      storage.clearReadIssue(key);
+    } catch {
+      /* Preserve the original value if removal is unavailable. */
+    }
   }
 }
