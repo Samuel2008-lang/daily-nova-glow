@@ -130,7 +130,7 @@ const Settings = () => {
           `• ${item.topic || "Untitled note"}${item.category ? ` [${item.category}]` : ""}`,
           plainText(item.content),
           "",
-        ].join("\\n")) : ["No notes saved."]),
+        ].join("\n")) : ["No notes saved."]),
         "",
         "TASKS",
         ...(tasks.length ? tasks.map((item) => [
@@ -139,7 +139,7 @@ const Settings = () => {
           plainText(item.memo || item.description || ""),
           item.checklist?.length ? `Checklist: ${item.checklist.map((entry) => `${entry.done ? "[x]" : "[ ]"} ${entry.text}`).join("; ")}` : "",
           "",
-        ].filter(Boolean).join("\\n")) : ["No tasks saved."]),
+        ].filter(Boolean).join("\n")) : ["No tasks saved."]),
         "",
         "HABITS",
         ...(habits.length ? habits.map((item) => [
@@ -147,25 +147,25 @@ const Settings = () => {
           item.description ? plainText(item.description) : "",
           `Current streak: ${item.streak}`,
           "",
-        ].filter(Boolean).join("\\n")) : ["No habits saved."]),
+        ].filter(Boolean).join("\n")) : ["No habits saved."]),
         "",
         "DIARY",
         ...(diaryEntries.length ? diaryEntries.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((item) => [
           `— ${format(new Date(item.date), "MMMM d, yyyy")}${item.category ? ` [${item.category}]` : ""} —`,
           plainText(item.content),
           "",
-        ].join("\\n")) : ["No diary entries saved."]),
+        ].join("\n")) : ["No diary entries saved."]),
         "",
         "JOURNAL",
         ...(journalEntries.length ? journalEntries.slice().sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()).map((item) => [
           `— ${format(new Date(item.createdAt), "MMMM d, yyyy")}${item.category ? ` [${item.category}]` : ""} —`,
           plainText(item.content),
           "",
-        ].join("\\n")) : ["No journal entries saved."]),
+        ].join("\n")) : ["No journal entries saved."]),
       ];
       const selectedFormat = await pickFormat(["pdf", "text"], "Export personal data");
       if (!selectedFormat || selectedFormat === "image") return;
-      await exportData(lines.join("\\n"), selectedFormat, `dailynova-export-${new Date().toISOString().split("T")[0]}`);
+      await exportData(lines.join("\n"), selectedFormat, `dailynova-export-${new Date().toISOString().split("T")[0]}`);
       toast({ title: "Export successful", description: "Your readable data export has been created. Use Full Backup for a complete restorable copy." });
     } catch {
       toast({ title: "Export failed", description: "Could not export data.", variant: "destructive" });
