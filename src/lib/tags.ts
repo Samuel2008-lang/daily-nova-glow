@@ -1,22 +1,17 @@
+import { storage } from "@/lib/storage";
+
 const TAGS_KEY = "dailynova_tags";
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((tag) => typeof tag === "string" && tag.trim().length > 0);
 
 export const getTags = (): string[] => {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(TAGS_KEY) || "[]");
-    return Array.isArray(parsed)
-      ? Array.from(new Set(parsed.filter((tag): tag is string => typeof tag === "string" && tag.trim().length > 0)))
-      : [];
-  } catch {
-    return [];
-  }
+  const tags = storage.getJsonValue(TAGS_KEY, isStringArray, []);
+  return Array.from(new Set(tags.map((tag) => tag.trim())));
 };
 
 export const saveTags = (tags: string[]): void => {
-  try {
-    localStorage.setItem(TAGS_KEY, JSON.stringify(Array.from(new Set(tags.map((tag) => tag.trim()).filter(Boolean)))));
-  } catch {
-    // Tag edits remain local; storage warnings are handled by the shared storage layer.
-  }
+  const normalized = Array.from(new Set(tags.map((tag) => tag.trim()).filter(Boolean)));
+  storage.setJsonValue(TAGS_KEY, normalized, isStringArray);
 };
 
 export const ensureTagExists = (tag: string): void => {
