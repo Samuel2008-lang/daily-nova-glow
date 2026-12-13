@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { FileText, CheckSquare, Target, BookOpen, BookMarked, Clock, Sun, Sunset, Moon, Check } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -80,11 +80,11 @@ const Timeline = () => {
   const phaseConfig = PHASE_CONFIG[phase];
   const PhaseIcon = phaseConfig.icon;
 
-  useEffect(() => {
-    loadTimeline();
+  const formatTime = useCallback((iso: string) => {
+    return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }, []);
 
-  const loadTimeline = () => {
+  const loadTimeline = useCallback(() => {
     const now = new Date();
     const todayStr = now.toDateString();
     const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -131,11 +131,11 @@ const Timeline = () => {
     // otherwise createdAt. Result: most recent / next-up entries appear at the top.
     timeline.sort((a, b) => b.timestamp - a.timestamp);
     setItems(timeline);
-  };
+  }, [formatTime]);
 
-  const formatTime = (iso: string) => {
-    return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  };
+  useEffect(() => {
+    loadTimeline();
+  }, [loadTimeline]);
 
   const toggleTask = async (rawId: string) => {
     const tasks = storage.getTasks();
