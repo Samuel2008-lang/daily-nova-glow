@@ -16,6 +16,7 @@ const Settings = lazy(() => import("./pages/Settings"));
 const Timeline = lazy(() => import("./pages/Timeline"));
 const Feedback = lazy(() => import("./pages/Feedback"));
 const Tags = lazy(() => import("./pages/Tags"));
+const Search = lazy(() => import("./pages/Search"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 import NotFound from "./pages/NotFound";
 import Navigation from "./components/Navigation";
@@ -305,6 +306,7 @@ const App = () => {
             <Route path="/settings" element={<Settings />} />
             <Route path="/feedback" element={<Feedback />} />
             <Route path="/tags" element={<Tags />} />
+            <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
