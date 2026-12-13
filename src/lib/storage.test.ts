@@ -95,6 +95,37 @@ describe("local storage resilience", () => {
     expect(mockLocalStorage.getItem("quota")).toBeNull();
   });
 
+  it("preserves malformed JSON in single-value settings", () => {
+    const original = "{broken-reset";
+    mockLocalStorage.setItem("dailynova_daily_reset", original);
+
+    const value = storage.getJsonValue(
+      "dailynova_daily_reset",
+      (item): item is { date: string } => typeof item === "object" && item !== null && "date" in item && typeof item.date === "string",
+      null,
+    );
+
+    expect(value).toBeNull();
+    expect(storage.hasReadIssue("dailynova_daily_reset")).toBe(true);
+    expect(storage.setJsonValue("dailynova_daily_reset", { date: "today" }, (item): item is { date: string } => typeof item === "object" && item !== null && "date" in item && typeof item.date === "string")).toBe(false);
+    expect(mockLocalStorage.getItem("dailynova_daily_reset")).toBe(original);
+  });
+
+  it("rejects invalid single-value shapes without overwriting the original", () => {
+    const original = JSON.stringify({ date: 42 });
+    mockLocalStorage.setItem("dailynova_daily_reset", original);
+
+    const value = storage.getJsonValue(
+      "dailynova_daily_reset",
+      (item): item is { date: string } => typeof item === "object" && item !== null && "date" in item && typeof item.date === "string",
+      null,
+    );
+
+    expect(value).toBeNull();
+    expect(storage.setJsonValue("dailynova_daily_reset", { date: "today" }, (item): item is { date: string } => typeof item === "object" && item !== null && "date" in item && typeof item.date === "string")).toBe(false);
+    expect(mockLocalStorage.getItem("dailynova_daily_reset")).toBe(original);
+  });
+
   it("allows writes after a validated restore clears the read issue", () => {
     mockLocalStorage.setItem("broken-json", "{broken");
     storage.get("broken-json");
