@@ -427,3 +427,18 @@ The owner has now confirmed the following direction for the remaining findings:
    - Revisit only if a clear user need emerges; unified search is a separate approved capability and should not be treated as a reason to add tags to every content type.
 
 These decisions complete the remaining Stage 2 product-direction discussions. No code implementation is authorised by this record.
+
+
+## Stage 2 — Audit Findings and Recommendations: COMPLETE (2026-12-13)
+
+Stage 2 is formally closed. The source/documentation audit findings have been reviewed, the outstanding product-direction questions have been resolved or explicitly deferred, and the owner-approved decisions are recorded above.
+
+### Stage 2 closure conditions
+- Audit findings and verification limitations documented.
+- Product scope conflicts and obsolete functionality identified.
+- Data management, backup/restore, corruption handling, reminders, tags, feedback, PIN, search, speech recognition, and future roadmap concepts discussed.
+- Owner decisions recorded, including items deliberately deferred or not approved.
+- No implementation performed or authorised during Stage 2.
+
+### Next stage
+Proceed to **Stage 3 — Planning and Prioritisation**. Convert approved decisions and audit findings into a prioritised, dependency-aware development plan, separating essential fixes from recommended improvements and optional future work. Preserve the current web-only scope. Native/Capacitor verification remains deferred until the owner reopens that scope. Do not begin implementation until the Stage 3 plan has been reviewed and explicitly approved by the owner.
