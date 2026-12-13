@@ -14,33 +14,9 @@ export type Database = {
   }
   public: {
     Tables: {
-      feedback: {
-        Row: {
-          app_version: string | null
-          created_at: string
-          id: string
-          message: string
-          platform: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          app_version?: string | null
-          created_at?: string
-          id?: string
-          message: string
-          platform?: string | null
-        }
-        Update: {
-          app_version?: string | null
-          created_at?: string
-          id?: string
-          message?: string
-          platform?: string | null
-        }
-        Relationships: []
-      }
+      [_ in never]: never
     }
-    Views: {
+        Views: {
       [_ in never]: never
     }
     Functions: {
