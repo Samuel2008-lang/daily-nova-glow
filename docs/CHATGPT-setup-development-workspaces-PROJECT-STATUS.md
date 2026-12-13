@@ -586,3 +586,31 @@ Earlier Stage 2 notes contain interim positions that were later changed. The fin
 - Speech recognition: final decision is to require both offline and online recognition, subject to research and provider approval.
 - Backup/export separation and feature-specific Recently Deleted are approved.
 Do not treat superseded interim notes as current requirements.
+
+
+# Stage 3 — Planning and Prioritisation: COMPLETE (2026-12-13)
+
+- Owner explicitly approved the prioritised Stage 3 development plan.
+- Stage 3 is closed; Stage 4 — Development and Testing Foundation has begun.
+- The approved plan remains the scope authority. Web-only scope continues; native/Capacitor work remains deferred.
+- No merge to `main` is authorised.
+
+# Stage 4 — Development and Testing Foundation (in progress)
+
+## Initial foundation work completed
+1. Added `npm test` script mapped to `bun test` in `package.json`, matching the existing unit tests' `bun:test` imports.
+2. Updated `.github/workflows/ci.yml` to set up Bun and run `npm test` before ESLint and the production web build.
+3. These changes are committed on `setup/development-workspaces`; they do not change application features or user data.
+
+## Verification status
+- The workflow is configured to run the test suite, lint and production build.
+- A GitHub Actions run has not yet been inspected in this work session. Do not claim tests, lint or build passed until the actual run reports success.
+- Existing CI still uses Node.js 22 and `npm ci --legacy-peer-deps`; Bun is added for the test runner.
+- Next: inspect the CI run/results, address any test-runner or environment issues, and document a reliable local/CI verification procedure before beginning feature fixes.
+
+## Stage 4 guardrails
+- Keep changes on `setup/development-workspaces`.
+- Do not merge to `main` without explicit owner approval.
+- Do not implement product features until the development/testing foundation is reliable.
+- Keep Developer Self-Diagnostics out of scope until Stage 8, after application updates are complete and testing begins.
+- Native/Capacitor APK and biometric verification remain deferred until the owner reopens native scope.
