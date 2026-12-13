@@ -392,3 +392,38 @@ The owner confirmed the following decisions after clarification of backup/export
    - Do not add mood selection, mood analytics, or related UI to Diary unless the owner revisits this decision.
 
 No code implementation is authorised by these decisions. Stage 2 remains focused on audit findings and recommendations; detailed prioritisation belongs in Stage 3.
+
+
+## Stage 2 — Final outstanding product decisions (2026-12-13)
+
+The owner has now confirmed the following direction for the remaining findings:
+
+1. **Speech recognition — BOTH offline and online modes are required.**
+   - Offline speech recognition is a required capability and must work without an internet connection.
+   - Online speech recognition is also required; when the user is online and uses the microphone, Daily Nova should use a dependable, high-quality online recognition option.
+   - Reliability and transcription quality are priorities for both modes.
+   - Do not select or integrate a provider/engine based on assumption. First investigate and compare suitable options for accuracy, supported languages, platform/browser compatibility, device requirements, privacy/data handling, offline availability, model/package size, licensing, cost, and maintenance.
+   - Define clear behaviour for offline/online availability and fallback. Do not silently send audio to an external provider; explain online processing to users and obtain any required permission/consent.
+   - This is an explicit, narrow approval to investigate speech-recognition technology, including offline recognition. It does NOT approve an AI assistant, chatbot, generative AI, or other AI features. Quick Capture remains ordinary rules-based logic; no offline AI assistant/model is approved.
+   - No implementation or provider choice is authorised yet.
+
+2. **Hosted feedback — REMOVE.**
+   - Owner approves removal of hosted feedback and its related implementation.
+   - Before removal, map and review UI, routes, Supabase tables/policies, retry queues, local feedback storage/logging, privacy-policy text, dependencies, and references so removal is complete and does not break unrelated functionality.
+   - No replacement feedback channel is approved at this time.
+
+3. **PIN protection — IMPROVE.**
+   - Owner approves improving PIN protection.
+   - Detailed design and prioritisation belong in Stage 3; do not imply that content encryption has been approved.
+   - Encryption remains a separate future investigation, pending a sound design and recovery strategy.
+
+4. **Unified search — ADD.**
+   - Owner approves a unified search capability.
+   - Search scope, matching behaviour, filters, result grouping, privacy/offline behaviour, and UX details should be defined in Stage 3.
+
+5. **Tags in Diary and Journal — DO NOT EXTEND AT THIS TIME.**
+   - Tags are not considered essential for Diary and Journal at present.
+   - Keep the current tag coverage in Notes, Tasks, and Habits.
+   - Revisit only if a clear user need emerges; unified search is a separate approved capability and should not be treated as a reason to add tags to every content type.
+
+These decisions complete the remaining Stage 2 product-direction discussions. No code implementation is authorised by this record.
