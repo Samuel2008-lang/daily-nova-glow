@@ -1029,3 +1029,77 @@ The code fixes above do not close the remaining security/browser verification bl
 - The final code CI run must pass tests, lint and build before this hook-fix batch is considered verified.
 
 Do not mark Stage 5 complete, begin Stage 6, or merge to main until remaining blockers are resolved or the owner explicitly accepts documented residual risks.
+
+ 
+## Stage 5 verification and security remediation experiment — 2026-12-13
+
+### React Hooks warning remediation verified
+
+The code batch ending at commit 06e317464acb8498236502b334d5cbd00204711c was tested by Daily Nova CI run 49115923284:
+- 89 unit tests passed across 11 files.
+- ESLint: 0 errors and 12 remaining warnings.
+- All 7 prior React Hooks exhaustive-deps warnings are gone.
+- The 12 remaining warnings are Fast Refresh export-boundary warnings in shared UI/context modules; they are development-refresh warnings, not hook dependency warnings. They were not suppressed.
+- Production web build and artifact upload passed.
+
+The subsequent documentation commit 4cac6950618ca2dc7418a63951f4ce40d7b32f95 passed Daily Nova CI run 49116051218. This is a docs-only follow-up and does not replace the code verification run above.
+
+### Isolated non-forced npm audit fix experiment
+
+To investigate the critical/high findings without risking the active working branch, an isolated branch was created:
+- Branch: setup/audit-remediation-experiment
+- Starting point: 4cac6950618ca2dc7418a63951f4ce40d7b32f95
+- Experiment workflow: .github/workflows/audit-remediation-experiment.yml
+- Workflow run: 49116152042 — success
+- Experiment branch lockfile commit: 8cf7cdb13eac73f7a940929b663a146f8f29876a
+- Artifact: dependency-remediation-review (run 49116152042; artifact ID 16677530283)
+- The workflow ran npm audit fix without --force, then ran tests, lint and production build. All passed.
+
+Audit result after non-forced remediation:
+- Full dependency tree: 22 findings (16 moderate, 5 high, 1 critical), down from 43 (15 moderate, 23 high, 5 critical).
+- Production dependency tree: 2 high, 0 critical, down from 11 (7 high, 4 critical).
+- Remaining production findings:
+  - tar: multiple advisories; locked 7.5.24 is still affected by advisories requiring tar 8.0.2 or later. The dependency path is @capacitor/cli 8.1.0, which currently requires tar ^7.5.3.
+  - zod: direct dependency remains at 3.25.76; npm audit suggests 4.6.7, which is a major-version migration and needs source compatibility review.
+- Full-tree remaining direct/high findings include @capacitor/assets (major fix to 4.0.0), vite (major fix to 8.4.2), and zod (major fix to 4.6.7), alongside transitive moderate findings. Do not force these upgrades.
+
+**Important compatibility issue discovered in the experiment lockfile:** npm audit fix moved @capacitor/android and @capacitor/ios to 8.7.1, whose peer requirement is @capacitor/core ^8.7.0, but left root @capacitor/core at 8.1.0 and @capacitor/cli at 8.1.0. The AdMob plugin remains 7.2.0 and carries a nested Capacitor Core 7.5.0 dependency, whereas an upstream AdMob 8.x release line exists for Capacitor 8. Therefore the experiment lockfile must not be copied into the working branch as-is. Capacitor core, CLI, Android, iOS, and AdMob need a coordinated compatibility review and native verification when scope permits. The successful web build does not establish native compatibility.
+
+The experiment branch is isolated and has not been merged into setup/development-workspaces or main. No dependency changes have been applied to the active working branch. The experiment demonstrates that compatible non-forced updates can remove all production critical findings and reduce high findings from 7 to 2, but the remaining tar and zod findings still need safe resolution.
+
+### Updated speech decision
+
+Owner-approved:
+- Exactly one offline model in the product, to limit device storage use.
+- Multiple online adapters may exist, with sequential fallback only.
+- Daily Nova must remain completely free: no paid APIs, subscriptions, automatic billing, auto-recharge, or paid fallback.
+- A free trial/credit is not considered permanently free; stop the route when the allowance ends.
+
+Recommended first offline candidate: sherpa-onnx with the compact int8 English streaming Zipformer model (roughly 70 MB model assets). Its model card says English-only and trained on LibriSpeech; Nigerian-English accuracy is not proven. Treat it as a single capacity-first candidate pending benchmark. If it fails, replace it rather than adding a second installed model.
+
+Online policy:
+- Browser-managed Web Speech may be a conditional no-direct-API-bill adapter, but remote processing, provider terms and browser support vary.
+- Self-hosted open-source engines have no per-minute software fee but still require infrastructure/operations. Consider only if ForgeX already has suitable infrastructure at zero incremental cost.
+- AssemblyAI and Deepgram have limited free allowances/credits, not lifetime-free guarantees. AssemblyAI's current pricing page and its support article describe different free limits; verify before relying on either.
+- Google Cloud, OpenAI and PlotWeaver STORM ASR 2.0 are not eligible for production under the strict no-paid rule. STORM ASR 2.0 has a provider-published Nigerian-language benchmark but ongoing API usage is paid after a short trial.
+- No provider, server host or offline model has been integrated. Actual Nigerian-English and target-device benchmark remains required.
+
+See docs/VOICE-TRANSCRIPTION-ARCHITECTURE.md for the expanded evaluation and privacy requirements.
+
+### Current Stage 5 status — still open
+
+Completed/verified:
+- Main approved reliability, data-management, backup/restore, PIN, reminder consistency, unified search, tag scope, time picker, Dashboard/Timeline, accessibility and export changes are present on the working branch as recorded in earlier Stage 5 entries.
+- 89 unit tests pass; production web build passes.
+- Seven React Hooks dependency warnings fixed and verified gone.
+- A safe isolated npm audit experiment has reduced production critical findings from 4 to 0, with 2 high findings remaining.
+
+Still blocking Stage 5 closure:
+1. Resolve remaining production high findings (tar and zod) with compatible dependency/source changes, and resolve remaining full-tree high/critical findings where applicable. Do not copy the experiment lockfile without aligning Capacitor core/CLI/platform/plugin versions.
+2. Complete real-browser responsive, keyboard, accessibility, storage, backup/restore and cross-feature QA. No live browser test was performed in this session.
+3. Add/perform deeper IndexedDB backup/restore round-trip, notification cleanup and partial-failure tests.
+4. Benchmark the single offline model and any zero-cost online adapter on real target devices with consented Nigerian-English samples.
+5. The 12 Fast Refresh warnings are non-blocking development-refresh warnings but remain to be cleaned up if practical; no blanket suppression.
+6. Native APK, physical-device notifications/alarms and biometrics remain deferred under the web-only scope.
+
+**Stage 5 is not complete.** Automated CI is green, but the outstanding security and real-browser/device QA conditions are not yet satisfied. Do not start Stage 6, mark Stage 5 complete, or merge to main without the required verification and explicit owner approval.
