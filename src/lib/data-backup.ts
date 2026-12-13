@@ -1,4 +1,5 @@
 import { isDailyNovaStorageKey } from "@/lib/data-management";
+import { storage } from "@/lib/storage";
 
 export const DAILY_NOVA_BACKUP_FORMAT = "daily-nova-full-backup";
 export const DAILY_NOVA_BACKUP_VERSION = 1;
@@ -71,7 +72,7 @@ const getRecordKey = (value: unknown): string => {
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const readExistingStore = async (database: string, store: string): Promise<unknown[]> => {
-  if (typeof indexedDB === "undefined") return [];
+  if (typeof indexedDB === "undefined") throw new Error("IndexedDB is unavailable; a complete backup cannot be created or restored.");
   const factory = indexedDB as IDBFactory & { databases?: () => Promise<Array<{ name?: string }>> };
   if (factory.databases) {
     const known = await factory.databases();
@@ -196,12 +197,9 @@ export async function createFullBackup(): Promise<DailyNovaBackup> {
     "Restore merges into existing data. When the same record ID has different content, you choose which version to keep.",
   ];
   for (const definition of IDB_STORES) {
-    try {
-      const records = await readExistingStore(definition.database, definition.store);
-      if (records.length > 0) stores.push({ database: definition.database, store: definition.store, records });
-    } catch {
-      notes.push(`Some ${definition.store} data could not be read for this backup.`);
-    }
+    // Never create a backup that silently omits local database content.
+    const records = await readExistingStore(definition.database, definition.store);
+    if (records.length > 0) stores.push({ database: definition.database, store: definition.store, records });
   }
 
   return {
@@ -227,7 +225,14 @@ export function parseFullBackup(raw: string): DailyNovaBackup {
   if (parsed.version !== DAILY_NOVA_BACKUP_VERSION) {
     throw new Error(`Backup version ${String(parsed.version)} is not supported by this app version.`);
   }
-  if (!isObject(parsed.localStorage) || !Array.isArray(parsed.indexedDB)) {
+  if (
+    !isObject(parsed.localStorage) ||
+    !Array.isArray(parsed.indexedDB) ||
+    typeof parsed.createdAt !== "string" ||
+    !Number.isFinite(Date.parse(parsed.createdAt)) ||
+    !Array.isArray(parsed.notes) ||
+    !parsed.notes.every((note) => typeof note === "string")
+  ) {
     throw new Error("The backup structure is incomplete or damaged.");
   }
   for (const [key, value] of Object.entries(parsed.localStorage)) {
@@ -236,8 +241,18 @@ export function parseFullBackup(raw: string): DailyNovaBackup {
     }
   }
   for (const store of parsed.indexedDB) {
-    if (!isObject(store) || !IDB_STORES.some((definition) => definition.database === store.database && definition.store === store.store) || !Array.isArray(store.records)) {
+    const definition = isObject(store)
+      ? IDB_STORES.find((item) => item.database === store.database && item.store === store.store)
+      : undefined;
+    if (!definition || !Array.isArray(store.records)) {
       throw new Error("The backup contains an unsupported local database section.");
+    }
+    if (store.records.some((record) =>
+      !isObject(record) ||
+      typeof record[definition.keyPath] !== "string" ||
+      !(record[definition.keyPath] as string).trim()
+    )) {
+      throw new Error(`The ${definition.store} backup contains an invalid record.`);
     }
   }
   return parsed as unknown as DailyNovaBackup;
@@ -265,7 +280,16 @@ const calculateMerge = async (backup: DailyNovaBackup, choices: ConflictChoices 
       currentValue = JSON.parse(currentRaw);
       incomingValue = JSON.parse(incomingRaw);
     } catch {
-      preview.settingsKept += 1;
+      const id = `localStorage:${encodeURIComponent(key)}:invalid-json`;
+      preview.conflicts.push({
+        id,
+        location: `localStorage:${key}`,
+        recordKey: "__invalid_json__",
+        current: currentRaw,
+        incoming: incomingRaw,
+      });
+      if (choices[id] === "backup") localWrites[key] = incomingRaw;
+      else if (choices[id] === "current") preview.settingsKept += 1;
       continue;
     }
 
@@ -302,11 +326,16 @@ export async function restoreFullBackup(backup: DailyNovaBackup, choices: Confli
   // Validate again immediately before applying any changes.
   const validated = parseFullBackup(JSON.stringify(backup));
   const { localWrites, databaseWrites, preview } = await calculateMerge(validated, choices);
+  const unresolved = preview.conflicts.filter((conflict) => choices[conflict.id] !== "current" && choices[conflict.id] !== "backup");
+  if (unresolved.length > 0) {
+    throw new Error(`Choose which version to keep for all ${unresolved.length} backup conflict(s) before restoring.`);
+  }
   const result: RestoreResult = { addedKeys: 0, addedRecords: 0, resolvedConflicts: 0, failures: [] };
 
   for (const [key, value] of Object.entries(localWrites)) {
     try {
       localStorage.setItem(key, value);
+      storage.clearReadIssue(key);
       result.addedKeys += 1;
     } catch {
       result.failures.push(`Could not restore local data: ${key}`);
