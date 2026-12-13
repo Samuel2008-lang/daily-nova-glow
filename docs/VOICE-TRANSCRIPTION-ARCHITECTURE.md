@@ -471,3 +471,31 @@ The owner is exploring whether ForgeX Digital could eventually develop or adapt 
 ### Stage 5 boundary
 
 Do not delay the approved Stage 5 bug fixes while researching a future ForgeX speech model. The current task is to preserve and test the existing device/browser recognition path, keep the optional offline-model architecture documented, and avoid introducing unapproved audio collection or cloud processing.
+ 
+## Owner decision update — permission transparency, removable offline model, and no user-data training (2026-12-13)
+
+The owner confirmed the following requirements for speech recognition and, more broadly, every Daily Nova feature that needs access to a protected device capability.
+
+### Permissions and user authorisation
+
+- Explain why access is needed before asking the user to grant it, where the platform permits.
+- Request microphone permission before voice capture. Request notification permission when required for notification functionality. Use the operating system's supported biometric/fingerprint authentication flow and any required authorisation for protected capabilities.
+- Do not invent a separate permission prompt where the operating system uses a system-mediated authentication prompt. Follow the actual Android, iOS, or browser permission model.
+- Ask only when the capability is relevant to a user-initiated feature; do not activate a microphone or other sensor silently.
+- If permission is denied or unavailable, explain what will not work and offer an alternative where practical. Keep unrelated app features usable and do not pressure the user to grant access.
+- Apply this same transparent, purpose-limited approach to all future sensitive permissions, not only the examples listed here.
+
+### Optional offline model: removal must be clear
+
+Before the optional offline model is downloaded, disclose its size, storage needs, network/data use and optional status. Tell users that they may remove it at any time, even after downloading it, to free storage. Removing the model must not uninstall Daily Nova or remove personal app data. Daily Nova remains usable and can continue using device/OS or browser recognition where supported. Only the offline recognition capability that depends on the removed model becomes unavailable until it is downloaded again. Do not automatically redownload a model the user removed.
+
+### No training on users' personal information
+
+Daily Nova and ForgeX must not use users' personal content or voice data to train a shared speech-recognition model. This includes Notes, Diary, Journal, Tasks, Habits, recordings, transcripts, personal speech corrections, and other app content. Do not silently collect or repurpose this data. Personal speech corrections remain local to that user's app and are not a shared training dataset. No contribution programme or training opt-in is planned under this decision.
+
+### Open-source models for a possible online service
+
+ForgeX may research open-source pretrained speech-recognition models for possible online inference or future adaptation. Before use, verify the exact code and model-weight licences, commercial-use permissions, attribution/share-alike requirements, model provenance, and dataset/training restrictions. Benchmark Nigerian-English accuracy and assess latency, reliability, privacy, hosting/infrastructure cost, and ongoing maintenance. An open-source model may avoid a proprietary model/API licence fee, but it does not make servers, bandwidth, operations, or support free.
+
+**Status:** This is a product policy and research direction only. No online model, provider, hosting service, training pipeline, or integration has been selected or approved. The existing default device/browser recognition route and optional single offline-model plan remain unchanged.
+
