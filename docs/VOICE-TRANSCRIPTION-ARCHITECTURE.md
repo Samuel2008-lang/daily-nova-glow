@@ -133,9 +133,9 @@ Do not choose a default engine based only on documentation or marketing claims. 
 Use a shared development workspace with the app and reusable package separated conceptually:
 
 ```text
-daily-nova-workspace/
-├── apps/
-│   └── daily-nova/
+daily-nova-glow/                 # Existing repository; keep the app at its current root initially
+├── src/                         # Existing Daily Nova application
+├── package.json                 # Existing app/tooling manifest
 └── packages/
     └── personal-voice-engine/
         ├── src/
@@ -147,7 +147,7 @@ daily-nova-workspace/
         └── tests/
 ```
 
-This is a proposed target layout, not the current repository layout. Before moving files or changing package management:
+This is the proposed low-risk initial layout, not an existing implementation. Repository inspection found that Daily Nova currently lives at the repository root, its root package manifest is private and has no declared workspaces, Vite aliases resolve directly to ./src, TypeScript includes ./src, and CI runs npm ci from the repository root. Therefore, do not move the existing app into an apps/ directory as part of the first step. Keep the app root intact and add the engine under packages/; only introduce workspace/package-manager configuration after testing the impact on npm/Bun lockfiles, Vite, TypeScript, Capacitor, and CI. Before changing package management:
 - Inspect the existing Vite/Capacitor project root, CI, lockfile, scripts, aliases, tests, and deployment assumptions.
 - Plan a low-risk migration that preserves the current app and branch workflow.
 - Keep the shared engine independent of Daily Nova-specific UI and storage.
