@@ -14,7 +14,7 @@ const QUOTE_KEYS = new Set([
   "daily-quotes-cleanup-date",
 ]);
 
-const isDailyNovaKey = (key: string) =>
+export const isDailyNovaStorageKey = (key: string) =>
   key.startsWith("dailynova_") || key === "dn_widget_reminders" || QUOTE_KEYS.has(key);
 
 const deleteDatabase = (name: string): Promise<void> =>
@@ -44,7 +44,7 @@ export async function clearAllDailyNovaData(): Promise<ClearDailyNovaDataResult>
 
   try {
     const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
-      .filter((key): key is string => !!key && isDailyNovaKey(key));
+      .filter((key): key is string => !!key && isDailyNovaStorageKey(key));
     for (const key of keys) {
       try {
         localStorage.removeItem(key);
