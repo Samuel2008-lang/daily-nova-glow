@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -10,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { DiaryNotificationBell } from "@/components/DiaryNotificationBell";
 import { haptics } from "@/lib/haptics";
+import { ensureTagExists } from "@/lib/tags";
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
@@ -17,6 +19,7 @@ const Diary = () => {
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [currentEntry, setCurrentEntry] = useState("");
+  const [currentTag, setCurrentTag] = useState("");
   const [viewMode, setViewMode] = useState<"closed" | "write" | "read">("closed");
   const { toast } = useToast();
 
@@ -29,6 +32,7 @@ const Diary = () => {
   useEffect(() => {
     const entry = entries.find((e) => sameDay(new Date(e.date), currentDate));
     setCurrentEntry(entry?.content || "");
+    setCurrentTag(entry?.category || "");
   }, [currentDate, entries]);
 
   const saveEntry = () => {
@@ -38,8 +42,9 @@ const Diary = () => {
     const existing = entries.find((e) => sameDay(new Date(e.date), currentDate));
     const now = new Date().toISOString();
     const updated = existing
-      ? entries.map((e) => e.id === existing.id ? { ...e, content: currentEntry, updatedAt: now } : e)
-      : [...entries, { id: Date.now().toString(), date: currentDate.toISOString(), content: currentEntry, createdAt: now, updatedAt: now }];
+      ? entries.map((e) => e.id === existing.id ? { ...e, content: currentEntry, category: currentTag.trim() || undefined, updatedAt: now } : e)
+      : [...entries, { id: Date.now().toString(), date: currentDate.toISOString(), content: currentEntry, category: currentTag.trim() || undefined, createdAt: now, updatedAt: now }];
+    if (currentTag.trim()) ensureTagExists(currentTag);
     setEntries(updated);
     storage.saveDiaryEntries(updated);
     toast({ title: "Entry saved", description: "Your diary entry has been saved." });
@@ -65,6 +70,7 @@ const Diary = () => {
                 <Button onClick={() => setViewMode("closed")} variant="secondary">Close</Button>
               </div>
             </div>
+            {entry?.category && <p className="mb-3 text-xs text-success">Tag: {entry.category}</p>}
             <p className="whitespace-pre-wrap text-foreground">{entry?.content || "No entry for this date."}</p>
           </Card>
         </div>
@@ -88,6 +94,7 @@ const Diary = () => {
           )}
         </div>
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
+          <Input placeholder="Optional tag (e.g. Family, School, Travel)" value={currentTag} onChange={(e) => setCurrentTag(e.target.value)} className="mb-3 bg-background/50" />
           <Textarea placeholder="What's on your mind today?" value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 shrink-0">
             <span>{currentEntry.length} characters</span>
