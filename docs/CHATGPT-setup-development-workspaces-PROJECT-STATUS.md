@@ -1103,3 +1103,19 @@ Still blocking Stage 5 closure:
 6. Native APK, physical-device notifications/alarms and biometrics remain deferred under the web-only scope.
 
 **Stage 5 is not complete.** Automated CI is green, but the outstanding security and real-browser/device QA conditions are not yet satisfied. Do not start Stage 6, mark Stage 5 complete, or merge to main without the required verification and explicit owner approval.
+
+
+## Owner speech-recognition clarification — device service is default; offline model optional (2026-12-13)
+
+This latest decision supersedes earlier offline-first/default-model download proposals:
+- Default voice transcription uses the device/OS speech-recognition service where available. On native mobile, retain the existing Capacitor speech-recognition integration. On web, use the browser's Web Speech implementation where supported.
+- The default route must not require downloading a separate Daily Nova model. If the user declines/skips the optional offline-model download, explain that they can continue using device/browser speech recognition.
+- The offline model is optional and user-initiated. Do not auto-download at install or without approval. Show download size first; after approval, download/cache it and provide removal controls.
+- Do not describe device/browser recognition as guaranteed offline. OS and browser implementations may use on-device language packs or remote vendor processing. Disclose possible off-device processing before use; never silently change routes or upload audio.
+- If device/browser recognition is unavailable, explain this and offer the optional offline model only where supported.
+- The existing speech-correction feature remains a local, personal correction mechanism. It is not a shared model-training dataset.
+- Future ForgeX speech-model development is a separate research programme. Do not use Diary, Journal, Notes or other personal content for training. Any future contributions require separate explicit opt-in, data minimisation, review, deletion/withdrawal rules and licensing/consent checks. Prefer licensed public datasets, synthetic utterances and separately recruited volunteers initially. No collection, training pipeline, hosting or provider integration is approved now.
+- A future trained model could run locally as an optional model or online behind an API; online use still requires hosting/compute, bandwidth, security and maintenance.
+- Do not let speech research block approved Stage 5 application fixes.
+
+Architecture details were appended to `docs/VOICE-TRANSCRIPTION-ARCHITECTURE.md` in commit `133cef15aeb959b1b830d7a68c2860299dfcdf7a`. This documentation update does not itself change speech-recognition code or prove platform behaviour.
