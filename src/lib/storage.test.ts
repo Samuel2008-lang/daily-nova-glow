@@ -23,7 +23,7 @@ Object.defineProperty(globalThis, "localStorage", {
 afterEach(() => {
   values.clear();
   blockWrites = false;
-  for (const key of ["test-items", "broken-json", "wrong-shape", "bad-record", "quota", "dailynova_tasks", "dailynova_habits"]) {
+  for (const key of ["test-items", "broken-json", "wrong-shape", "bad-record", "quota", "dailynova_tasks", "dailynova_habits", "dailynova_daily_reset"]) {
     storage.clearReadIssue(key);
   }
 });
