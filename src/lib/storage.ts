@@ -227,6 +227,61 @@ export const storage = {
     }
   },
 
+  /** Read a single JSON value with validation, preserving damaged originals. */
+  getJsonValue: <T>(key: string, validate: (value: unknown) => value is T, fallback: T): T => {
+    let data: string | null;
+    try {
+      data = localStorage.getItem(key);
+    } catch {
+      blockedKeys.add(key);
+      notifyStorageIssue({ key, kind: "read", reason: "unavailable" });
+      return fallback;
+    }
+    if (data === null) return fallback;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(data);
+    } catch {
+      blockedKeys.add(key);
+      notifyStorageIssue({ key, kind: "read", reason: "invalid-json" });
+      return fallback;
+    }
+
+    if (!validate(parsed)) {
+      blockedKeys.add(key);
+      notifyStorageIssue({ key, kind: "read", reason: "invalid-shape" });
+      return fallback;
+    }
+    return parsed;
+  },
+
+  /** Write validated JSON without overwriting a key whose original data is damaged. */
+  setJsonValue: <T>(key: string, value: T, validate: (value: unknown) => value is T): boolean => {
+    if (blockedKeys.has(key)) {
+      notifyStorageIssue({ key, kind: "write", reason: "invalid-shape" });
+      return false;
+    }
+    if (!validate(value)) {
+      notifyStorageIssue({ key, kind: "write", reason: "invalid-shape" });
+      return false;
+    }
+    try {
+      const serialized = JSON.stringify(value);
+      if (serialized === undefined) {
+        notifyStorageIssue({ key, kind: "write", reason: "invalid-shape" });
+        return false;
+      }
+      localStorage.setItem(key, serialized);
+      return true;
+    } catch {
+      notifyStorageIssue({ key, kind: "write", reason: "quota" });
+      return false;
+    }
+  },
+
+  hasReadIssue: (key: string): boolean => blockedKeys.has(key),
+
   /** Call only after a validated restore has safely replaced this key. */
   clearReadIssue: (key: string): void => {
     blockedKeys.delete(key);
