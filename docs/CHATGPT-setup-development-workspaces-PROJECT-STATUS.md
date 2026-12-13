@@ -734,3 +734,48 @@ Research shortlist (public documentation reviewed 2026-12-13):
 
 **Stage 5 remains in progress. Stage 6 has not started.**
 
+---
+
+## Stage 5 verification update — 2026-12-13 (latest batch)
+
+- Latest source branch commit at this update: `336c31a269f1e34e65baaa1462f3e2f65f000cf0`.
+- CI run [Daily Nova CI #49076457057](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49076457057) completed successfully on that commit.
+- Verification: **89 tests passed across 11 files**, ESLint completed with **0 errors and 20 warnings**, production web build passed, and artifact upload passed.
+- New regression coverage added:
+  - Extracted unified search filtering into `src/lib/search.ts`; added tests for all five sections, case-insensitive title/body/category matches, section filtering, query trimming, sorting, and no-match results.
+  - Added Clear All Data tests for deletion of both Daily Nova IndexedDB databases and reporting a blocked database deletion.
+  - Added tag normalization and case-insensitive duplicate-prevention coverage.
+- CI now prints full dependency-audit and production-only dependency-audit summaries so vulnerabilities can be assessed separately from development tooling.
+
+### Dependency audit — unresolved security blocker
+
+The latest CI npm audit reported:
+- All dependencies: **43 findings** — 15 moderate, 23 high, 5 critical.
+- Production dependency graph (`npm audit --omit=dev`): **11 findings** — 7 high, 4 critical.
+- Production-graph packages flagged include `@capacitor/android`, `@capacitor/ios`, `cross-spawn`, `tar`, `@isaacs/brace-expansion`, `@xmldom/xmldom`, `glob`, `lodash`, `minimatch`, `ws`, and `zod`.
+- Four production-graph critical findings are associated with `@capacitor/android`, `@capacitor/ios`, `cross-spawn`, and `tar`. The audit graph does not by itself prove whether each transitive package is bundled into the web client; it does establish that the dependency tree needs remediation.
+- Full audit also identifies direct/development package concerns including `@capacitor/assets`, `@tailwindcss/typography`, `postcss`, and `vite`. Some suggested fixes are major-version changes (notably `@capacitor/assets`, `@tailwindcss/typography`, and `zod`), so do not blindly apply `npm audit fix --force`.
+- No dependency upgrades have been made in this update. A targeted package-by-package remediation plan and compatibility verification remain necessary. Do not mark security review complete while the production audit still reports critical findings.
+
+### Speech API cost research — 2026-12-13
+
+Online speech-to-text APIs generally charge by audio duration after any free allowance or trial credits; they are not necessarily monthly subscriptions. Published examples at the time of review:
+- Google Cloud Speech-to-Text V1: first 60 minutes/month free on listed standard SKUs; then $0.024/minute for standard recognition without data logging. https://cloud.google.com/speech-to-text/pricing
+- OpenAI transcription: `gpt-4o-mini-transcribe` estimated at $0.003/minute; `gpt-4o-transcribe` at $0.006/minute; live transcription at $0.017/minute. https://platform.openai.com/pricing/
+- Deepgram: $200 free starting credit is advertised; Nova-3 Multilingual pay-as-you-go rate shown at $0.0058/minute (promotional rate on pricing page). https://deepgram.com/pricing
+- AssemblyAI: free tier/credits are advertised, with up to 185 hours of pre-recorded and 333 hours of streaming transcription in its current pricing page; paid examples include $0.15/hour for Universal-2 and $0.21/hour for Universal-3.5 Pro. https://www.assemblyai.com/pricing
+- These are provider-published USD prices and may change. They exclude possible hosting, secure proxy/backend, storage, taxes, and currency-conversion costs.
+- For Daily Nova, offline transcription remains the privacy-first, no-per-minute-bill option if the device can run a suitable model. Online transcription should be optional, explicitly user-initiated, and sent through a secure server-side integration with spend limits; no provider has been selected or integrated.
+- The offline candidates remain sherpa-onnx and browser Whisper. Their Nigerian-English quality, model size, device performance, and browser offline behaviour still require device testing before selection.
+
+### Stage 5 status after this batch
+
+**Stage 5 is not yet closed.** The feature implementation and current automated CI checks are substantially advanced, but the following closure conditions remain:
+1. Resolve or explicitly risk-accept the 4 critical and 7 high production-graph dependency findings after targeted compatibility review.
+2. Complete real-browser responsive, keyboard, accessibility, offline-storage, backup/restore, and cross-feature regression checks. These have not been manually performed in a real browser in this work session.
+3. Complete the remaining speech-engine accuracy/performance evaluation on suitable devices; obtain owner approval before any online provider integration.
+4. Review the 20 ESLint warnings individually.
+5. Native APK, physical-device notification/alarm and biometric tests remain deferred under the current web-only scope; do not imply they passed.
+
+No changes were merged to `main`. Stage 6 has not started.
+
