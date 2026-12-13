@@ -790,3 +790,24 @@ No changes were merged to `main`. Stage 6 has not started.
 - ESLint warning locations were identified: `src/App.tsx`, `src/components/LockScreen.tsx`, `src/components/reminders/ImageStrip.tsx`, `src/pages/Quotes.tsx`, and `src/pages/Tasks.tsx`, plus Fast Refresh-only warnings in shared UI/context modules. Hook warnings require source review; no blanket suppression was applied.
 - Speech research confirms that the Web Speech API has no developer API key or metered API account to pay for, but browser implementations vary and may send audio to a remote speech service. It is therefore a no-direct-API-bill option, not a guaranteed free, provider-independent cloud model. MDN documents the online and optional on-device modes: https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API
 - Stage 5 remains open: dependency remediation/risk decision, real-browser QA, remaining speech candidate evaluation, and individual hook-warning review are not complete. Native APK/device tests remain deferred by scope. No changes were merged to `main`.
+
+
+## Voice transcription architecture proposal — 2026-12-13
+
+A separate proposal was added at `docs/VOICE-TRANSCRIPTION-ARCHITECTURE.md` (commit `2f954a54893d7dd6c18af349b1f57bfd1e1f4aaf`). It records the owner's requested multi-engine direction without selecting or integrating an engine/provider:
+- Compare multiple offline engines: whisper.cpp WASM, sherpa-onnx, and browser/device on-device Web Speech where available.
+- Keep online choices as adapters; browser Web Speech has no direct per-minute API bill but browser availability and remote processing vary. Hosted providers are not assumed free forever.
+- Offline-first selection; never silently switch to online or transmit audio. Ask before external processing. Avoid parallel multi-cloud uploads in normal use.
+- Preserve original transcript and identify engine. Allow user retry/compare another engine.
+- Personal correction learning is local phrase mapping: compare original transcript with user's saved edit, suggest a likely correction (e.g. Forge X → ForgeX), ask whether to remember, store accepted mappings locally, apply at safe phrase boundaries, longest phrase first, and retain undo/original text. Do not rewrite meaning or train/upload a cloud model.
+- Benchmark candidates using consented, non-sensitive Nigerian-English samples and measure WER, names/phrase accuracy, latency, RAM/CPU, download size, offline behaviour, compatibility, privacy, licence and cost.
+
+The current CI log confirms existing speech-correction unit coverage for personal names, multi-word phrases, no-change edits, case-only edits, multiple corrections, whole-word matching, longest-phrase-first application and empty dictionaries. This is a tested foundation, not proof of end-to-end UI learning quality or actual transcription accuracy.
+
+Official research references: MDN Web Speech API (https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API); MDN SpeechRecognition (https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition); whisper.cpp WASM example (https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.wasm); sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx).
+
+No engine/provider has been approved or integrated. The architecture is a proposal awaiting the owner's review and real-device benchmarking.
+
+## Stage 5 closeout remains blocked
+
+Latest production dependency audit log lists 11 production-tree findings: 4 critical (direct `@capacitor/android`, direct `@capacitor/ios`, transitive `cross-spawn`, transitive `tar`) and 7 high (including `zod` direct and transitive packages). The full dependency graph lists 43 findings. Several non-production packages also require updates. The report indicates patched versions exist for many packages, but the lockfile must be regenerated and tested; no blind `npm audit fix --force` was run. ESLint has 20 warnings, including 7 hook dependency warnings and 13 Fast Refresh warnings. Automated checks pass; real-browser QA and actual supported-device transcription benchmarks remain outstanding. Stage 5 must not be marked complete until these are resolved or the owner explicitly accepts documented residual risks. Native APK/device verification remains out of scope. No changes were merged to `main`.
