@@ -1,73 +1,208 @@
-# Daily Nova Voice Transcription Architecture
+# ForgeX Digital Personal Voice Engine — Architecture
 
-Status: proposed architecture for owner review; no transcription engine/provider has been selected or integrated.
+Status: approved product direction and package strategy; implementation and recognition-provider selection remain pending.
 
-## Product principles
+## 1. Product direction
 
-- Daily Nova remains offline-first and zero-cost by default.
-- Microphone capture begins only after the user explicitly taps the microphone control.
-- Never send audio to an online provider without a clear, prior user choice and disclosure.
-- Preserve the speaker's meaning and wording. Transcription cleanup may correct punctuation, spacing, capitalization, and explicitly learned phrase spellings; it must not paraphrase, summarize, rewrite, or silently change meaning.
-- Personal correction data remains on-device and is included in full backup/restore and Clear All Data handling.
+The Personal Voice Engine is reusable technology developed by ForgeX Digital. Daily Nova is its first integration. Other ForgeX applications, including Nova Companion, may integrate the same package later.
 
-## Multiple recognition engines
+The engine should provide accurate, natural voice transcription while preserving the speaker's wording and meaning. It must not paraphrase, summarize, or silently rewrite what the user said.
 
-Treat transcription engines as interchangeable adapters behind one stable interface. Candidate engines should be benchmarked separately before selection.
+The engine is designed as a standalone TypeScript package inside a shared development workspace (Option A), initially alongside Daily Nova. The package is intended to be independently testable and reusable; the workspace/package structure must be introduced carefully after inspecting the current repository build and dependency setup.
+
+Proposed package name: `@forgex/personal-voice-engine`. This is a working name, not a published or existing package.
+
+## 2. Invisible-by-default user experience
+
+The voice engine should manage its internal behaviour automatically. Daily Nova must not expose a dedicated voice-engine settings area or technical configuration controls.
+
+Do not expose:
+- Offline/online/automatic mode selectors.
+- Recognition-engine or provider selectors.
+- Personal vocabulary or correction-learning settings.
+- Learning counters, confidence controls, or technical diagnostics.
+- Advanced transcription configuration menus.
+
+The app should not require users to understand how recognition, formatting, or vocabulary learning works.
+
+The app may occasionally ask for optional feedback about transcription quality and reliability. Feedback must be dismissible, infrequent, and never interrupt active writing. It must not automatically attach microphone recordings, raw transcripts, edited content, or other private entries. Any feedback submission must clearly explain what information is sent.
+
+**Privacy boundary:** removing settings does not authorise silent external audio processing. If a recognition path would send audio off-device, the user must receive a clear contextual disclosure and make an explicit choice before that processing occurs. Do not silently switch from on-device recognition to a remote service. Avoid repeated prompts once a valid choice is remembered where legally and technically appropriate, but never hide a material change in processing.
+
+## 3. Core architecture
+
+Keep recognition providers interchangeable behind a stable adapter interface. Separate recognition from transcript processing so formatting and vocabulary learning can be reused even when the underlying speech provider changes.
+
+Conceptual layers:
+1. **Recognition adapters** — browser/device recognition, offline local models, and optional hosted providers.
+2. **Transcript capture** — preserve the raw recognition output and engine metadata.
+3. **Conservative text processing** — apply only supported vocabulary corrections and spoken formatting commands.
+4. **Personal vocabulary learning** — learn high-confidence word/phrase corrections from the user's edits, locally.
+5. **App integration** — deliver the resulting text to the active editor without owning the app's notes, diary, journal, or other content.
+
+The package should accept injected platform, recognition, and storage adapters where needed. Avoid coupling the shared package to Daily Nova's React components, routes, storage keys, Capacitor plugin setup, or UI.
+
+## 4. Spoken punctuation and layout formatting
+
+Formatting applies to the original raw speech-recognition transcript before it is inserted into the editable field.
+
+Examples of explicit spoken commands may include:
+- "comma" → `,`
+- "full stop" or "period" → `.`
+- "question mark" → `?`
+- "exclamation mark" → `!`
+- "new line" → line break
+- "new paragraph" → paragraph break
+
+The command vocabulary may expand after design and tests. Recognition must be context-aware: ordinary spoken words such as "comma" or "period" must not automatically become punctuation when they are part of the sentence's intended wording. When command intent is ambiguous, preserve the spoken words rather than guessing.
+
+### Strict punctuation protection
+
+- Do not learn punctuation from user edits.
+- Do not use user-entered punctuation as training data or correction mappings.
+- Do not re-run the spoken formatter on text after the user has begun editing it.
+- Do not add, remove, normalize, or rewrite punctuation that the user manually entered.
+- Punctuation-only differences must never create vocabulary corrections.
+- Personal learning is limited to eligible words and phrases, not punctuation, spacing, or layout.
+- Avoid automatic sentence-ending punctuation or capitalization changes after user editing. Any automatic cleanup belongs only to the initial raw-transcript processing stage and must be explicitly tested.
+
+The formatted transcript becomes ordinary editable text. From that point onward, user edits must be preserved as entered.
+
+## 5. Silent, confidence-gated personal vocabulary learning
+
+The engine may learn a user's preferred spelling for names, brands, technical terms, local expressions, and recurring vocabulary from corrections they make after transcription.
+
+Learning should be silent during ordinary use; do not ask the user to confirm every correction and do not expose a vocabulary-management settings page.
+
+Learning safeguards:
+1. Compare the original recognized words with the user's final edited words.
+2. Exclude punctuation, whitespace, layout, and formatting differences from learning.
+3. Ignore ordinary rewrites, sentence restructuring, ambiguous alignments, long unrelated replacements, and low-confidence edits.
+4. Learn only conservative word/phrase substitutions supported by reliable alignment and sufficient confidence/repetition.
+5. Apply learned mappings only at safe word/phrase boundaries; prefer the longest matching phrase and handle casing carefully.
+6. Preserve the user's final edit exactly. Never run correction or formatting passes over the text after editing begins.
+7. Keep learning data local to the app by default. Provide app-level data deletion/backup handling through the host application's existing data controls, not a new voice settings page.
+
+The precise confidence/repetition policy must be defined and unit-tested before implementation. Do not assume every difference between an initial transcript and a saved note is a correction.
+
+## 6. App isolation and reuse
+
+The shared package contains reusable processing logic and provider interfaces. Each integrating app supplies its own local storage adapter/profile.
+
+Default isolation:
+- Daily Nova has its own personal vocabulary profile.
+- Nova Companion has a separate personal vocabulary profile.
+- Other applications have separate profiles.
+- No app automatically reads another app's learned vocabulary or personal content.
+
+Cross-app vocabulary transfer is not part of the initial implementation. It would require a separately approved, user-controlled export/import design.
+
+## 7. Recognition engine candidates — research, not selection
+
+No recognition engine or hosted provider has been selected or integrated.
 
 ### Offline candidates
-
-1. **whisper.cpp WebAssembly** — multilingual Whisper inference in the browser; audio can remain local. The upstream WASM example reports that tiny/base are around 2–3x real-time on a modern CPU and that models up to small are practical in that example. Model downloads and memory/performance costs must be considered.
-2. **sherpa-onnx** — local streaming and non-streaming ASR with WebAssembly, Android, iOS, Windows, macOS and Linux support. Candidate models must be evaluated individually for English/Nigerian-accent performance, model size, latency and licence.
-3. **Browser/device on-device Web Speech recognition** — use only when the browser exposes on-device recognition and the requested dictation-quality language pack is available. Browser support is limited and varies.
+- **whisper.cpp WebAssembly:** candidate for local multilingual recognition; model download size, memory, latency, browser compatibility, and Nigerian-English accuracy require measurement.
+- **sherpa-onnx:** candidate for local streaming/non-streaming recognition across web and native platforms; model-specific accuracy, size, latency, and licence require evaluation.
+- **Browser/device on-device Web Speech:** use only where on-device recognition and the required language pack are explicitly available and verified.
 
 ### Online candidates
+- **Browser Web Speech:** browser-managed; availability and remote-processing behaviour vary. It is not guaranteed to be offline, provider-independent, or unlimited.
+- **Hosted providers:** optional future adapters only. Any provider requires review of privacy, Nigerian-English performance, cost, reliability, terms, account eligibility, and secure credential handling.
 
-1. **Browser Web Speech recognition** — no Daily Nova API key or direct per-minute API account, but it is browser-controlled, availability varies, and some implementations send audio to a remote speech service. It is not a guaranteed provider-independent or permanently unlimited service.
-2. **Hosted speech providers** — keep provider adapters possible, but do not integrate or enable one by default. Free credits/trials are not the same as permanently free service. Any provider requires privacy, Nigerian-English quality, price, terms, reliability and age/account requirements review before selection.
+Never describe browser Web Speech as guaranteed offline. Never send audio to multiple remote providers simultaneously in normal product use.
 
-## Selection and fallback behaviour
+## 8. Evaluation requirements
 
-- Offer clear modes: Offline (private/on-device), Online (external processing; only if the user enables it), and Automatic (try a supported offline engine first, then ask before switching to an online service).
-- Do not silently fall back from offline to online. If offline recognition is unavailable or fails, explain the reason and let the user choose whether to retry, select another offline engine, or use an online option.
-- Do not send the same audio to several cloud providers simultaneously by default. Multiple-provider comparison is a controlled test using non-sensitive sample audio and explicit consent, not routine production behaviour.
-- Retain the original recognition result and identify which engine produced it. If an engine returns alternatives/confidence, use them as signals, not as a guarantee of correctness.
-- A user may retry the same recording with another available engine and compare the transcripts before choosing one.
+Benchmark candidates using consented, non-sensitive test recordings. Include Nigerian English accents, local names, brands, technical vocabulary, natural speaking pace, longer dictation, noisy/quiet environments, and code-switching only where supported.
 
-## Personal correction learning
+Measure:
+- Word error rate and phrase/name accuracy.
+- Latency and recovery after errors.
+- CPU, memory, battery impact, and model download/storage size.
+- Offline operation after required model assets are available.
+- Browser/device compatibility.
+- Language and dialect support.
+- Privacy and audio-processing path.
+- Licence, operating cost, and long-term availability.
 
-The existing speech-correction tests demonstrate a foundation for extracting personal corrections from transcript edits, including names and multi-word phrases, applying whole-phrase matching, and preferring the longest phrase. The intended learning workflow is:
+Do not choose a default engine based only on documentation or marketing claims. Real-device tests are required.
 
-1. Save the raw transcript as the baseline.
-2. Let the user edit the transcript normally.
-3. Compare the baseline with the user's saved edit to identify likely phrase-level corrections (for example, Forge X becomes ForgeX).
-4. Do not treat every edit as a reusable correction. Ignore ordinary sentence rewrites, ambiguous edits, and changes that cannot be confidently aligned.
-5. Present a small confirmation such as: “Remember this correction for future voice input?” The user can accept, reject, or undo it.
-6. Store accepted mappings locally in the speech-correction dictionary.
-7. On future transcription, apply approved mappings only at safe phrase/word boundaries, with case-aware handling and longest-phrase-first matching.
-8. Keep the original raw transcript available so the user can undo the automatic correction.
-9. Allow the user to review and delete learned corrections. Clear All Data removes them; full backup/restore preserves them.
+## 9. Workspace and package strategy — Option A approved
 
-The correction layer runs after recognition and before the existing punctuation/layout formatter. It must not train or upload user audio to a cloud model. It learns the user's preferred spelling/phrase mapping locally, not their voice or a general-purpose speech model.
+Use a shared development workspace with the app and reusable package separated conceptually:
 
-## Evaluation before choosing defaults
+```text
+daily-nova-workspace/
+├── apps/
+│   └── daily-nova/
+└── packages/
+    └── personal-voice-engine/
+        ├── src/
+        │   ├── recognition/
+        │   ├── formatting/
+        │   ├── vocabulary/
+        │   ├── learning/
+        │   └── adapters/
+        └── tests/
+```
 
-Use the same consented, non-sensitive test phrases and recordings for every candidate. Include:
-- Nigerian English accents and natural speaking pace;
-- names, local names, product names and user-defined vocabulary;
-- code-switching and common local expressions where supported;
-- short commands and longer dictation;
-- noisy and quiet environments;
-- punctuation/layout commands separately from ordinary words.
+This is a proposed target layout, not the current repository layout. Before moving files or changing package management:
+- Inspect the existing Vite/Capacitor project root, CI, lockfile, scripts, aliases, tests, and deployment assumptions.
+- Plan a low-risk migration that preserves the current app and branch workflow.
+- Keep the shared engine independent of Daily Nova-specific UI and storage.
+- Add package-level tests and integration tests.
+- Do not merge to `main` without explicit owner approval.
 
-Measure word error rate (WER), phrase/name accuracy, latency, memory/CPU use, model download size, offline operation after first download, browser/device compatibility, failure/recovery behaviour, privacy, licence and total cost. Do not declare a winner without actual tests on supported target devices.
+Start inside the shared workspace. Once stable, the package can be published or moved to a separate repository if that becomes useful. Publishing to npm is not required for the first integration.
 
-## Research references
+## 10. Current implementation inspection
 
-- MDN Web Speech API on-device recognition and language-pack availability: https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API
-- MDN SpeechRecognition browser availability and remote-service caveat: https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition
-- whisper.cpp WASM example and performance/model-size notes: https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.wasm
-- sherpa-onnx supported platforms and ASR modes: https://github.com/k2-fsa/sherpa-onnx
+The current Daily Nova code inspected on `setup/development-workspaces` includes:
+- `src/lib/speech-format.ts`: converts literal punctuation/layout phrases with broad regular expressions, normalizes spacing, capitalizes sentences, and adds final punctuation. This can mistake ordinary words like "comma" for commands and currently changes more than punctuation commands alone.
+- `src/lib/speech-corrections.ts`: stores phrase mappings in the `dailynova_speech` IndexedDB database with a localStorage fallback; extracts edits using word-level LCS alignment; applies longest phrases first.
+- `src/hooks/use-speech-recognition.ts`: contains separate native Capacitor and browser Web Speech paths; both currently request `en-US`, format the raw transcript, apply learned corrections, emit the resulting text, and expose a `learnCorrections(finalText)` callback.
+- The current correction extractor compares token text after removing punctuation for alignment, but its same-word casing logic and edit extraction still need dedicated tests to prove punctuation cannot be learned or altered.
+- Current hook code stores emitted formatted/corrected text for later comparison with the final edited text. The UI call sites that invoke `learnCorrections` must be traced before changing learning behaviour.
 
-## Current decision
+These observations are source inspection, not end-to-end accuracy results. The full integration call-site audit is still pending.
 
-This document records a proposed multi-engine architecture and the user's requested direction. It does not approve a specific engine, hosted provider, audio-routing default, or production integration. Benchmark candidates and obtain owner approval before implementation.
+## 11. Required tests before voice work can be called complete
+
+- Explicit spoken punctuation/layout commands convert correctly.
+- Ordinary literal words such as "comma" and "period" remain words when command intent is unclear.
+- User-entered punctuation remains exactly as entered after transcription is inserted.
+- Formatter never runs again on user-edited text.
+- Punctuation-only, whitespace-only, and layout-only edits never create vocabulary mappings.
+- Vocabulary learning rejects ambiguous rewrites and unrelated sentence edits.
+- Repeated high-confidence word/phrase corrections can be learned silently.
+- Longest phrase matching, word boundaries, casing, and contractions behave correctly.
+- Raw transcript and final user edit are not silently overwritten.
+- Each app's learning profile is isolated.
+- Clear All Data and full backup/restore correctly handle the app's own learning data.
+- Recognition failure does not silently route audio to an online provider.
+- No voice settings page, engine selector, learning controls, or routine confirmation prompts are exposed.
+- Optional feedback is infrequent, dismissible, and contains no recordings or private transcript content by default.
+
+## 12. Current status
+
+Approved:
+- Reusable ForgeX Digital Personal Voice Engine direction.
+- Option A: package inside a shared development workspace alongside Daily Nova.
+- Daily Nova as the first integration.
+- No user-facing voice settings/configuration.
+- Occasional, optional feedback about transcription quality.
+- Silent, conservative vocabulary learning.
+- Strict separation between spoken punctuation formatting and user-entered punctuation.
+- Separate local learning profiles per app by default.
+
+Not yet done:
+- Full UI call-site trace for `learnCorrections`.
+- Package/workspace migration design based on full repository configuration.
+- Confidence-gated learning implementation.
+- Context-aware spoken-command detection.
+- Offline/online engine benchmark on target devices.
+- Provider selection or integration.
+- End-to-end voice regression testing.
+
+No code implementation or provider selection is authorised by this architecture update alone. Continue with source inspection and a migration plan before restructuring the repository.
