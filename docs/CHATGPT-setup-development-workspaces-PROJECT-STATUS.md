@@ -862,3 +862,40 @@ Each appends recognized text to an existing editor value and invokes `learnCorre
 **Critical learning defect confirmed:** the hook stores emitted transcript segments, then compares every segment against the entire final editor content. Existing saved text, manually typed content, and other dictation sessions can therefore contaminate the comparison and produce incorrect learned mappings. This is especially risky when editing an existing entry. Learning is fire-and-forget from save handlers and does not currently define a contained failure path.
 
 The architecture document now records the call-site audit, defect, implications, and proposed safe sequence. Next is to design a session-scoped transcript/insertion contract and tests before changing code. No source code or package/workspace files have been changed. Stage 5 remains in progress.
+
+
+## Owner decision — multiple transcription engines and free-first online strategy (2026-12-13)
+
+The owner has confirmed:
+- **Engine architecture: multiple.** Support multiple interchangeable recognition engines/adapters for both offline and online transcription.
+- **Online priority: free-first.** Use available free allowances/credits first, then prefer the lowest-cost provider that meets quality, privacy, Nigerian-English accuracy, reliability and technical requirements. Avoid unexpected charges.
+
+This does **not** mean all engines should run simultaneously. The agreed design is one engine per ordinary transcription session, with sequential fallback only within routes the user has explicitly consented to. No parallel multi-provider cloud uploads. Preserve the raw transcript and engine/provider metadata; allow a user-initiated retry/compare without silently replacing an existing transcript. Never silently switch from offline to online or to an undisclosed provider.
+
+### Candidate classification (provider pricing pages checked 2026-12-13)
+
+- **Offline:** whisper.cpp (including WASM) and sherpa-onnx are open-source/local candidates with no per-minute API bill; local model download, device storage, CPU/RAM and battery still have costs. Browser Web Speech can be offline only where the browser supports explicit on-device recognition and the required language pack; support is limited and must be verified.
+- **Online free/credit candidates:** AssemblyAI advertises up to 185 hours pre-recorded and 333 hours streaming in its free tier, no credit card to start. Deepgram advertises $200 starting credit, no credit card required to start, then usage-based billing. Both are candidates, not selected providers.
+- **Conditional online options:** Browser-managed Web Speech has no direct per-minute API bill to Daily Nova in its normal browser-managed flow, but it may send audio to a remote service and browser/vendor availability and privacy controls vary. Google Cloud Speech-to-Text lists 60 free minutes/month for certain V1 standard SKUs, with paid use thereafter; V2 has separate pricing.
+- **Paid online option:** OpenAI currently lists gpt-transcribe at $0.0045/minute and gpt-live-transcribe at $0.017/minute. No general free API transcription allowance is assumed.
+
+Official current references:
+- MDN Web Speech/on-device processing: https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API
+- AssemblyAI pricing: https://www.assemblyai.com/pricing
+- Deepgram pricing: https://deepgram.com/pricing
+- Google Cloud Speech-to-Text pricing: https://cloud.google.com/speech-to-text/pricing
+- OpenAI transcription model and pricing: https://developers.openai.com/api/docs/models/gpt-transcribe and https://developers.openai.com/api/docs/pricing
+
+Prices/free allowances are snapshots and may change; they are not lifetime guarantees. Hosting, secure proxy, storage, tax, currency conversion and operational costs may also apply. Free quota exhaustion must stop the provider route rather than silently start paid usage. Credentials must remain server-side. Any provider account/payment must follow provider eligibility terms and be handled by an eligible adult/organisation where required.
+
+### Provider evaluation order and safeguards
+
+- Prioritise AssemblyAI and Deepgram for initial hosted-provider evaluation because of their advertised free entry offers; retain browser-managed Web Speech and Google Cloud as conditional candidates, and OpenAI as a paid comparison candidate.
+- No online provider becomes the default until real Nigerian-English benchmark recordings and privacy/terms reviews are complete.
+- Evaluate offline whisper.cpp and sherpa-onnx on actual supported devices for accuracy, latency, model size, RAM/CPU, battery, browser compatibility and licence.
+- Microphone activation remains user-initiated. External audio processing requires contextual disclosure and explicit user choice. Sequential fallback is allowed only among providers covered by that consent. No recordings stored by default.
+- The existing approved invisible-by-default UX remains: no technical engine/provider settings or selectors; no routine correction prompts; occasional optional, dismissible quality feedback only.
+
+The detailed decision is recorded in `docs/VOICE-TRANSCRIPTION-ARCHITECTURE.md` (commit `b0912b20982ffb6fbcafb1918391735ed3d09da8`). The reusable ForgeX Digital Personal Voice Engine and Option A package strategy remain the approved direction.
+
+**Decision recorded; implementation/provider selection not authorised.** Speech evaluation and any integration remain pending. Stage 5 remains in progress and must not be closed until its separate security, regression, browser QA, lint and speech evaluation requirements are completed or explicitly risk-accepted. No changes to `main`.
