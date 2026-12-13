@@ -37,6 +37,7 @@ const Quotes = () => {
   const [showNavigation, setShowNavigation] = useState(false);
   const [dailyQuotesFetched, setDailyQuotesFetched] = useState(false);
   const rewardInProgress = useRef(false);
+  const checkAndFetchDailyQuotesRef = useRef<(() => Promise<void>) | null>(null);
   const { toast } = useToast();
   const { shareAsImage } = useQuoteShareImage();
 
@@ -57,9 +58,9 @@ const Quotes = () => {
 
   useEffect(() => {
     if (isOnline && !dailyQuotesFetched) {
-      checkAndFetchDailyQuotes();
+      void checkAndFetchDailyQuotesRef.current?.();
     }
-  }, [isOnline]);
+  }, [isOnline, dailyQuotesFetched]);
 
   const loadQuotes = () => {
     try {
@@ -154,6 +155,7 @@ const Quotes = () => {
       }
     }
   };
+  checkAndFetchDailyQuotesRef.current = checkAndFetchDailyQuotes;
 
   const fetchNewQuotes = async (count = DAILY_QUOTE_LIMIT, replaceToday = false, retries = 3): Promise<boolean> => {
     if (!isOnline) {
