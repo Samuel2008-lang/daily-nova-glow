@@ -314,3 +314,78 @@ Prices and free allowances are provider-published snapshots and may change. They
 ### Decision status
 
 The multi-engine architecture and free-first priority are **owner-approved**. The candidate list and routing policy above are the approved direction for evaluation and design. **No individual recognition engine, online provider, free-tier account, paid plan, or integration has been selected or authorised.** Real-device benchmarking and privacy/terms review remain prerequisites.
+
+
+## 15. Additional research — open-source self-hosted online recognition and model delivery (2026-12-13)
+
+The owner asked whether online transcription can be open-source and free to run without a hosted transcription API. The answer is yes: open-source recognition software can be deployed as a service that Daily Nova calls over HTTPS/WebSocket. The software licence may permit use without per-minute vendor fees, but the hosting machine, bandwidth, storage, monitoring, security maintenance and operations are not automatically free.
+
+### Open-source online/server candidates
+
+| Candidate | Recognition engine / server role | Relevant capabilities | Main trade-off |
+|---|---|---|---|
+| **faster-whisper + ScribeCrate Live** | Self-hosted Whisper-compatible server wrapper using faster-whisper/WhisperLive | REST and WebSocket live transcription; CPU and NVIDIA GPU deployment; model selection; server-side processing | Host must have enough RAM/compute; GPU hosting can be expensive; benchmark Nigerian English and latency. |
+| **sherpa-onnx WebSocket server** | Recognition runtime with its own streaming server/client examples | Streaming and non-streaming recognition; CPU/server deployment; broad runtime support | Requires careful model selection and operating the service; model quality and server scaling must be tested. |
+| **Vosk server / Vosk API** | Open-source ASR runtime suitable for local or server deployment | Streaming recognition; server and client APIs; relatively lightweight model options | Model language coverage and accuracy vary; test the exact Nigerian-English use case before choosing. |
+| **whisper.cpp server** | Local/server HTTP inference and a WebAssembly browser example | Open-source Whisper inference; server use and in-browser local inference are possible | Browser WASM performance is limited; small models are more practical than large ones on ordinary devices. |
+
+Research references:
+- sherpa-onnx repository and supported server/platform capabilities: https://github.com/k2-fsa/sherpa-onnx
+- ScribeCrate Live self-hosted real-time Whisper server: https://github.com/hwdsl2/scribecrate-live
+- ScribeCrate file transcription server: https://github.com/hwdsl2/scribecrate
+- Vosk API repository (Apache-2.0): https://github.com/alphacep/vosk-api
+- whisper.cpp WASM browser example and performance notes: https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.wasm
+- whisper.cpp model disk/memory table: https://github.com/ggml-org/whisper.cpp#memory-usage
+
+These are candidates, not selected production services. A self-hosted endpoint is still an online route: audio leaves the user's device and reaches ForgeX Digital's server. It therefore needs the same explicit disclosure and user choice as a third-party cloud provider. The service also needs HTTPS/WSS, authentication, abuse controls, rate limits, request-size limits, deletion/retention rules, monitoring, patching and a documented outage/fallback policy. Do not expose a raw inference server directly to the public internet.
+
+### Updated candidate map
+
+**On-device/offline candidates**
+- sherpa-onnx local runtime.
+- whisper.cpp (native/WASM route).
+- Vosk local runtime as a possible lightweight alternative.
+- Browser on-device Web Speech only where the browser explicitly supports it and a required language pack is installed; never assume ordinary Web Speech is offline.
+
+**Online candidates**
+- Self-hosted: faster-whisper/WhisperLive via ScribeCrate Live; sherpa-onnx streaming server; Vosk server.
+- Hosted free-tier/credit candidates: AssemblyAI and Deepgram, subject to current account quotas and terms.
+- Conditional: browser-managed Web Speech and Google Cloud's limited free allowance.
+- Paid comparison only: OpenAI transcription unless a documented free offer becomes available.
+
+### Model-size and installation policy
+
+Do not bundle several large recognition models inside the base Daily Nova web or native application. That would unnecessarily increase initial download/install size and update size.
+
+Proposed model delivery:
+1. Keep the base app small and ship the recognition runtime/adapter only where technically justified.
+2. Download one default offline model as a separate, versioned model asset after the user first chooses voice input and has a suitable connection. Clearly show its approximate download size before downloading.
+3. Cache the model locally and reuse it across sessions. Do not redownload it each time.
+4. Keep a second offline engine/model as an optional fallback download. Download it only when needed or when the user explicitly chooses the fallback path; do not require both models for first use.
+5. Provide a way to remove optional model assets to reclaim storage, while warning that offline recognition will then require another download.
+6. Verify model checksums, compatibility and licensing; handle interrupted downloads and insufficient storage safely.
+7. If no offline model is installed, explain that offline voice input is unavailable rather than silently switching to an online service.
+
+For browser delivery, investigate lazy-loaded WASM and model assets, browser cache/IndexedDB storage, WebGPU availability, memory limits, and model download size. For native Capacitor builds later, evaluate platform-specific runtime packaging and model download separately; do not add a large model to the APK by default. Native packaging/device testing remains deferred under the current web-only development scope.
+
+### Fallback policy refinement
+
+- Maintain adapters for multiple engines, but run one engine per ordinary session.
+- For a local/offline failure, try a second locally installed model only if it is available and compatible. Otherwise report the issue and offer an optional model download when online.
+- For an online failure, sequentially retry only another endpoint the user has explicitly consented to. This may include a self-hosted ForgeX endpoint or an approved third-party provider.
+- Never silently switch from local to remote processing, or to a provider not covered by the user's consent.
+- Exhausted free credits/quotas must disable that provider route until the allowance resets or a separately authorised paid route is configured. Never silently trigger a bill.
+- Preserve raw transcript, engine/provider ID, model version, timestamps and error metadata locally for safe comparison/diagnostics; do not retain audio by default.
+- Do not run all candidates in parallel.
+
+### Evaluation before selection
+
+Run a small, controlled proof-of-concept comparing:
+- one compact local model from sherpa-onnx or Vosk;
+- one compact whisper.cpp WASM/native model;
+- one self-hosted online endpoint (initial candidate: ScribeCrate Live/faster-whisper);
+- one free-tier hosted service (initial comparison: AssemblyAI or Deepgram).
+
+Use the same consented, non-sensitive Nigerian-English samples and measure word error rate, local names/technical vocabulary, latency, device memory/CPU/battery, download size, server cost per hour, concurrent-user capacity, service reliability, privacy/retention and licence. Do not declare a winner from vendor benchmarks alone.
+
+**Decision status:** The owner-approved multi-engine and free-first architecture is retained. This research adds self-hosted open-source online engines and lazy model downloads to the evaluation plan. No engine, model, hosting provider, or third-party API has been selected or integrated.
