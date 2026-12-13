@@ -68,10 +68,11 @@ export const parseTaskReminder = (text: string): Pick<Task, "dueDate" | "dueTime
 };
 
 export const scheduleTaskNotifications = async (task: Task) => {
-  if (task.enabled === false || !task.dueDate || !task.dueTime || task.completed) {
-    await cancelTaskNotifications(task);
-    return;
-  }
+  // Clear the previous schedule first so edits, completion, disabled reminders,
+  // invalid dates and past one-off tasks cannot leave stale notifications behind.
+  await cancelTaskNotifications(task);
+  if (task.enabled === false || !task.dueDate || !task.dueTime || task.completed) return;
+
   let taskTime = new Date(`${task.dueDate}T${task.dueTime}`);
   if (Number.isNaN(taskTime.getTime())) return;
   taskTime = nextFutureOccurrence(taskTime, task);
@@ -137,8 +138,9 @@ export const cancelTaskNotifications = async (task: Task) => {
 };
 
 export const rescheduleAllTaskNotifications = async () => {
-  const tasks = storage.getTasks().filter((task) => !task.completed && task.enabled !== false && task.dueDate && task.dueTime);
-  for (const task of tasks) {
+  // Reconcile every stored task, not just active ones. The scheduler cancels
+  // stale IDs for completed, paused, unscheduled and invalid tasks.
+  for (const task of storage.getTasks()) {
     await scheduleTaskNotifications(task);
   }
 };
