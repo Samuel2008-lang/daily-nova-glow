@@ -6,16 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { storage } from "@/lib/storage";
 
-type Section = "all" | "notes" | "tasks" | "habits" | "diary" | "journal";
-type SearchResult = {
-  id: string;
-  section: Exclude<Section, "all">;
-  title: string;
-  excerpt: string;
-  category?: string;
-  updatedAt: string;
-  href: string;
-};
+import { filterSearchResults, type SearchResult, type SearchSection as Section } from "@/lib/search";
 
 const SECTION_LABELS: Record<Exclude<Section, "all">, string> = {
   notes: "Notes",
@@ -68,11 +59,7 @@ const Search = () => {
       })),
     ];
 
-    const normalized = query.trim().toLocaleLowerCase();
-    return all
-      .filter((item) => section === "all" || item.section === section)
-      .filter((item) => !normalized || [item.title, item.excerpt, item.category || ""].some((value) => value.toLocaleLowerCase().includes(normalized)))
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    return filterSearchResults(all, query, section);
   }, [query, section]);
 
   const groups = (Object.keys(SECTION_LABELS) as Exclude<Section, "all">[])
