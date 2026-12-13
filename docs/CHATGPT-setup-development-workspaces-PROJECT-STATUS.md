@@ -15,8 +15,8 @@
 
 - **App development stage:** Stage 5, as reported by the project owner. Do not confuse the app's own stages with ChatGPT's separate development plan.
 - **App Stage 5 context:** The existing repository roadmap refers to Phase 5 reminder work, including reminder dashboard categories, pause/resume controls, and native-device verification. Confirm the exact current completion state during the audit; do not assume every checklist item is complete.
-- **ChatGPT development plan:** Stages 0–3 completed; Stage 4 (Development and Testing Foundation) is currently in progress.
-- **Current activity:** Stage 4 CI verification is now successful. The foundation still needs its remaining documentation/repeatability checks and review of non-blocking warnings before it can be closed.
+- **ChatGPT development plan:** Stages 0–4 completed; Stage 5 (Fix Existing Problems) is next.
+- **Current activity:** Stage 4 development/testing foundation is established and verified in GitHub Actions. Known non-blocking warnings and the fact that the owner's local Windows environment has not been independently tested are recorded.
 - **Current scope:** Web app only. Android APK builds, Android/iOS packaging, and mobile releases are deferred until the web app is complete and the owner reopens that scope.
 - **No production changes:** Do not merge to or directly modify `main` without the owner's explicit approval.
 
@@ -595,7 +595,7 @@ Do not treat superseded interim notes as current requirements.
 - The approved plan remains the scope authority. Web-only scope continues; native/Capacitor work remains deferred.
 - No merge to `main` is authorised.
 
-# Stage 4 — Development and Testing Foundation (in progress)
+# Stage 4 — Development and Testing Foundation: COMPLETE (2026-12-13)
 
 ## Foundation changes completed
 1. Added the `npm test` script mapped to `bun test` in `package.json`, matching the existing unit tests' `bun:test` imports.
@@ -633,11 +633,12 @@ Run these from the repository root after installing dependencies:
 
 The CI workflow now runs dependency installation, tests, lint, production build, and uploads the web build artifact. The verified environment is GitHub Actions on Ubuntu with Node.js 22 and Bun 1.4.5. Local commands are documented, but have not yet been independently run on the owner's laptop in this session.
 
-## Stage 4 remaining work
-- Confirm the documented local setup is clear and matches the repository's current scripts/toolchain.
-- Review whether any small CI configuration improvements are needed without expanding into native/Capacitor builds.
-- Decide how to handle the recorded dependency, lint, and build warnings: investigate and prioritise, without risky bulk upgrades or unrelated feature work.
-- Update this handover with final Stage 4 completion evidence before beginning Stage 5.
+## Stage 4 closure and limitations
+- The repository's existing web development scripts and test setup have been inspected and documented.
+- CI successfully installed dependencies, ran all 56 unit tests, completed ESLint with no errors, built the web app, and uploaded the build artifact.
+- The 43 reported dependency vulnerabilities, 20 lint warnings, Vite chunking warnings, postinstall Capacitor message, and GitHub Action runtime warning are recorded for deliberate follow-up. They do not block the verified web test/lint/build pipeline; do not apply broad automatic upgrades.
+- The owner's personal Windows development environment has not been independently tested. The documented commands are available for that later local check, but the repeatable repository CI foundation is in place.
+- Stage 4 is closed. Proceed to Stage 5 using the approved priority order, keeping all work on the dedicated working branch and web-only scope.
 
 ## Stage 4 guardrails
 - Keep changes on `setup/development-workspaces`.
