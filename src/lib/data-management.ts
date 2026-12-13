@@ -10,6 +10,8 @@ const QUOTE_KEYS = new Set([
   "daily-quotes-date",
   "daily-quote-index",
   "daily-quotes-fetched-date",
+  "daily-quotes-seen",
+  "daily-quotes-cleanup-date",
 ]);
 
 const isDailyNovaKey = (key: string) =>
