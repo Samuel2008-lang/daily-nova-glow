@@ -46,6 +46,7 @@ import { storage } from "@/lib/storage";
 import { format } from "date-fns";
 import { haptics } from "@/lib/haptics";
 import { hasStoredPin, savePin } from "@/lib/pin-security";
+import { clearAllDailyNovaData } from "@/lib/data-management";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -181,16 +182,18 @@ const Settings = () => {
     }
   };
 
-  const clearAllData = () => {
-    localStorage.clear();
-    sessionStorage.setItem("dailynova_splash_shown", "true");
-    toast({ title: "Data cleared", description: "All app data has been deleted." });
-    setLockEnabled(false);
-    setDiaryLock(false);
-    setJournalLock(false);
-    setHasDiaryPin(false);
-    setHasJournalPin(false);
-    setBiometricEnabled(false);
+  const clearAllData = async () => {
+    const result = await clearAllDailyNovaData();
+    if (result.failures.length > 0) {
+      toast({
+        title: "Some data could not be cleared",
+        description: `Daily Nova removed what it could, but these areas need attention: ${result.failures.join(", ")}.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "Daily Nova data cleared", description: "The app will restart with fresh settings. Exported files outside the app are untouched." });
+    window.setTimeout(() => window.location.reload(), 900);
   };
 
   if (showPinSetup) {
@@ -476,7 +479,7 @@ const Settings = () => {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Clear All Data?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This will permanently delete all your notes, diary entries, journal entries, habits, and tasks. This action cannot be undone.
+                      This permanently deletes Daily Nova content, settings, learning data, reminder images, saved preferences, and Daily Nova notifications where supported. It does not delete exported files outside the app or unrelated website data. This action cannot be undone.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
