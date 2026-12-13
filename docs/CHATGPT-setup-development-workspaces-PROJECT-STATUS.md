@@ -15,8 +15,8 @@
 
 - **App development stage:** Stage 5, as reported by the project owner. Do not confuse the app's own stages with ChatGPT's separate development plan.
 - **App Stage 5 context:** The existing repository roadmap refers to Phase 5 reminder work, including reminder dashboard categories, pause/resume controls, and native-device verification. Confirm the exact current completion state during the audit; do not assume every checklist item is complete.
-- **ChatGPT development plan:** Not started. Begin with Stage 0 below.
-- **Current activity:** ChatGPT Stage 1 source-level app audit completed; preparing the findings for Stage 2.
+- **ChatGPT development plan:** Stage 0 and Stage 1 completed; Stage 2 (Audit Findings and Recommendations) is currently in progress.
+- **Current activity:** Stage 1 source-level audit completed. Stage 2 is underway; findings are being reviewed collaboratively with the owner, with no code changes until recommendations are agreed.
 - **Current scope:** Web app only. Android APK builds, Android/iOS packaging, and mobile releases are deferred until the web app is complete and the owner reopens that scope.
 - **No production changes:** Do not merge to or directly modify `main` without the owner's explicit approval.
 
@@ -50,9 +50,9 @@
 Review the app's screens, features, code structure, interactions, responsive layouts, bugs, incomplete work, privacy, security, performance, storage, and offline/error behaviour. Verify findings where possible; clearly label anything that cannot be tested.
 
 ### Stage 2 — Audit Findings and Recommendations
-**Status: Not started; next step.**
+**Status: In progress (2026-12-13).**
 
-Present findings in simple language, grouped as working well, needs improvement, problem, or recommendation. Explain importance, impact, priority, and whether each item is necessary or optional.
+Review all audit findings comprehensively, not limited by small batches or time. For each finding explain: what was discovered, current behaviour, why it matters, recommended solution, additional improvement ideas, and any decision/clarification needed from the owner. Also proactively identify worthwhile improvements, unnecessary or redundant functionality, obsolete code, and misaligned features. Classify items as Essential, Recommended, Optional, Remove, or Investigate. Keep the discussion beginner-friendly and collaborative. Do not implement code changes until the owner has reviewed and agreed on the direction. Record every meaningful owner decision in this handover file.
 
 ### Stage 3 — Planning and Prioritisation
 **Status: Not started**
@@ -94,9 +94,9 @@ Report completed work, test results, remaining issues, and limitations. The owne
 
 Compare the two development branches, review conflicts, agree on the final implementation, and merge only after testing and explicit owner approval.
 
-## 4. Required reminder after ChatGPT Stage 1
+## 4. Developer Self-Diagnostics timing
 
-After completing ChatGPT Stage 1 (Complete App Audit), **remind the owner to discuss “Developer Self-Diagnostics”** before proceeding. The owner said they will explain this later. Do not invent requirements or begin this checkpoint until the owner explains what they want.
+The owner explicitly corrected the timing: **do not raise or perform Developer Self-Diagnostics immediately after Stage 1.** Defer it until the app updates are complete and the project reaches ChatGPT Stage 8 (Full Application Testing). The owner will explain the intended requirements at that point. Do not invent requirements, perform an early diagnostic, or interrupt earlier stages with this topic.
 
 ## 5. Established product and technical context
 
@@ -243,3 +243,45 @@ When starting a new Daily Nova chat, read this file first and continue from its 
 - Privacy-policy/code references to hosted feedback and online speech recognition need checking against the owner's intended online-service scope; do not assume they are approved features.
 - Developer Self-Diagnostics is deferred until implementation work is complete and the app reaches the testing stage. It is not a post-Stage-1 checkpoint.
 - No application code changed in this update.
+
+
+---
+
+### 2026-12-13 — Stage 2 collaboration approach and confirmed data-management decisions
+
+**Stage status:** ChatGPT Stage 0 completed; Stage 1 completed at source/documentation review level; Stage 2 in progress. No application code has been changed as part of Stage 2 so far.
+
+**Owner's preferred review approach**
+- Review all remaining Stage 1 findings comprehensively; batching is not required for time reasons. The assistant may still organise the review clearly, but should not withhold the full review merely to split it into small batches.
+- For every finding, explain: (1) what was discovered, (2) current behaviour, (3) why it matters, (4) recommended solution, and (5) any decision or clarification needed.
+- The assistant should also proactively contribute improvement ideas, and identify unnecessary, redundant, obsolete, conflicting, or product-misaligned functionality that may be worth removing or simplifying.
+- Classify proposals as Essential, Recommended, Optional, Remove, or Investigate. Explain trade-offs and ask the owner before making uncertain product decisions.
+- Keep explanations beginner-friendly. Do not implement code changes until the owner has reviewed and agreed on the direction.
+- Continue recording meaningful decisions and scope changes in this GitHub handover file so a new chat/AI can resume accurately.
+
+**Confirmed decisions — Clear All Data**
+- Clear All Data should remove all Daily Nova user data from the current installation while keeping the app installed and usable as a fresh installation.
+- Scope includes Daily Nova-owned local content and settings, learned speech corrections, Quick Capture learning, tags, preferences, reminder data/images, widget data, and Daily Nova notifications (cancel pending and clear delivered notifications where supported).
+- It must not delete exported backup files that the user has saved outside the app.
+- Provide a clear confirmation step to prevent accidental deletion.
+- Clear only Daily Nova-owned storage; do not indiscriminately clear unrelated data belonging to other apps sharing the same origin.
+- Handle partial failures safely and do not claim all data was deleted if some cleanup operation failed.
+
+**Confirmed decisions — Full Backup and Restore**
+- The owner approved a full backup and restore capability covering all supported personal content and relevant settings, not only the current limited set of exported records.
+- Restore should **merge** backup data with existing on-device data rather than replacing everything by default.
+- The merge must avoid unnecessary duplicate records, preserve relationships between records (for example tags and associated content), and provide a preview/summary of what will be imported.
+- Where an existing record and a backup record have the same ID but different content, **let the user decide** which version to keep. Present the conflicting versions clearly; do not silently overwrite or discard either one.
+- Backup format should be versioned and imported data validated before it is committed. Define merge and conflict rules before implementation.
+- A smaller selective export may remain as a separate feature if it has a clear purpose; this is not yet decided.
+
+**Confirmed direction — Corrupted/unreadable stored data**
+- The owner agreed that Daily Nova should notify the user when saved data is detected as corrupted or unreadable.
+- Notifications should use plain language and, where possible, identify which information may be affected and whether recovery was possible.
+- Avoid crashing or breaking the whole app because one record cannot be read.
+- Preserve the original data wherever possible and do not silently delete, reset, or overwrite potentially recoverable information.
+- Safe recovery can be attempted where appropriate, but user-facing notification is the agreed minimum behaviour. Detailed recovery UX remains open for later planning.
+
+**Next work**
+- Continue Stage 2 review across all remaining audit findings and additional product-quality opportunities, including reminders/scheduling, exports, PIN/privacy, feedback and external-service scope, tags, Timeline, Dashboard, accessibility, obsolete code, branding, performance, and maintainability.
+- No implementation until Stage 2 recommendations are reviewed and Stage 3 planning is agreed.
