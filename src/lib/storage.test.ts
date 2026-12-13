@@ -140,6 +140,12 @@ describe("local storage resilience", () => {
     expect(mockLocalStorage.getItem("dailynova_daily_reset")).toBe(original);
   });
 
+  it("normalizes tags and avoids case-insensitive duplicates", () => {
+    ensureTagExists("  Study  ");
+    ensureTagExists("study");
+    expect(getTags()).toEqual(["Study"]);
+  });
+
   it("does not overwrite damaged tag data when a new tag is added", () => {
     const original = "{broken-tags";
     mockLocalStorage.setItem("dailynova_tags", original);
