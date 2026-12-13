@@ -96,7 +96,7 @@ export const savePin = async (key: string, pin: string): Promise<void> => {
   if (!new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin)) throw new Error("PIN must contain four digits.");
   const salt = getCrypto().getRandomValues(new Uint8Array(16));
   const digest = await derivePinDigest(pin, salt);
-  localStorage.setItem(key, `${PIN_FORMAT}${PIN_ITERATIONS}${bytesToHex(salt)}${digest}`);
+  localStorage.setItem(key, [PIN_FORMAT, String(PIN_ITERATIONS), bytesToHex(salt), digest].join("$"));
   clearPinLockout();
 };
 
