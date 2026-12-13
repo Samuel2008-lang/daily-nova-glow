@@ -165,6 +165,16 @@ const Notes = () => {
     setViewMode('write');
   };
 
+  useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (!entryId) return;
+    const note = notes.find((item) => item.id === entryId);
+    if (note) {
+      viewNote(note);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [notes]);
+
   const deleteNote = (noteId: string) => {
     const updatedNotes = notes.filter(n => n.id !== noteId);
     setNotes(updatedNotes);
