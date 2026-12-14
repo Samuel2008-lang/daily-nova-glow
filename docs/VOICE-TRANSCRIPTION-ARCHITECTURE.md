@@ -515,3 +515,11 @@ ForgeX may research open-source pretrained speech-recognition models for possibl
 ## Correction-learning safeguard update (2026-12-14)
 
 A conservative learning gate now limits automatic correction learning to a single speech segment in an editor that was empty before recognition, with the saved text retaining the same word count as the transcript. This avoids using pre-existing editor content, repeated dictation sessions, or obvious appended text as evidence for a correction. It is a risk reduction, not a complete editor-range solution: equal-word-count manual edits may still be ambiguous. Exact inserted-range tracking remains an open improvement. Regression tests cover the gate.
+
+
+## Correction-learning and punctuation update — verified (2026-12-14)
+
+- The learning gate now requires an initially empty editor, exactly one dictated segment, unchanged total word count, at least one stable word anchor between transcript and saved text, and at least one local correction run. A same-length full rewrite with no shared words is rejected.
+- This remains intentionally conservative. The hook still does not receive exact editor selection/insertion-range metadata, so exact inserted-range attribution remains open; do not describe the safeguard as perfect.
+- The speech formatter now treats “period” contextually: it converts clear sentence-boundary commands but preserves common noun/time-period uses. Regression tests cover both cases and transition words.
+- Latest full CI on the Stage 5 working branch passed 127 tests across 16 files, FSIE build, ESLint (0 errors, 12 Fast Refresh warnings), and production web build. No recognition provider or offline model was changed or added.
