@@ -15,11 +15,13 @@ import { BannerAd } from "@/components/BannerAd";
 import { haptics } from "@/lib/haptics";
 import { saveNoteFile, shareNoteFile, type NoteExportFormat } from "@/lib/note-export";
 import { pickFormat } from "@/components/FormatPicker";
+import { ensureTagExists } from "@/lib/tags";
 
 const Notes = () => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [noteTopic, setNoteTopic] = useState("");
   const [noteContent, setNoteContent] = useState("");
+  const [noteTag, setNoteTag] = useState("");
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [viewMode, setViewMode] = useState<'closed' | 'write' | 'read'>('closed');
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
@@ -61,7 +63,7 @@ const Notes = () => {
       // Update existing note
       const updatedNotes = notes.map((note) =>
         note.id === selectedNote.id 
-          ? { ...note, topic, content: noteContent, updatedAt: new Date().toISOString() } 
+          ? { ...note, topic, content: noteContent, category: noteTag.trim() || undefined, updatedAt: new Date().toISOString() } 
           : note
       );
       setNotes(updatedNotes);
@@ -79,6 +81,7 @@ const Notes = () => {
         id: Date.now().toString(),
         topic,
         content: noteContent,
+        category: noteTag.trim() || undefined,
         createdAt,
         updatedAt: new Date().toISOString(),
       };
@@ -87,6 +90,8 @@ const Notes = () => {
       storage.saveNotes(updatedNotes);
     }
 
+    if (noteTag.trim()) ensureTagExists(noteTag);
+
     toast({
       title: "Note saved",
       description: `"${topic}" has been saved.`,
@@ -94,6 +99,7 @@ const Notes = () => {
     setViewMode('closed');
     setNoteTopic("");
     setNoteContent("");
+    setNoteTag("");
     setSelectedNote(null);
   };
 
@@ -120,6 +126,7 @@ const Notes = () => {
       if (isToday(date)) {
         setNoteTopic("");
         setNoteContent("");
+        setNoteTag("");
         setSelectedNote(null);
         setViewMode('write');
       } else {
@@ -150,6 +157,7 @@ const Notes = () => {
     setSelectedDate(today);
     setNoteTopic("");
     setNoteContent("");
+    setNoteTag("");
     setSelectedNote(null);
     setViewMode('write');
   };
@@ -159,6 +167,7 @@ const Notes = () => {
     setSelectedDate(new Date(note.createdAt));
     setNoteTopic(note.topic);
     setNoteContent(note.content);
+    setNoteTag(note.category || "");
     setViewMode('read');
   };
 
@@ -302,6 +311,13 @@ const Notes = () => {
             onChange={(e) => setNoteTopic(e.target.value)}
             className="mb-3 bg-transparent border-0 border-b border-border/30 rounded-none px-0 text-xl font-semibold focus-visible:ring-0 focus-visible:border-primary"
           />
+          <Input
+            aria-label="Optional note tag"
+            placeholder="Optional tag (e.g. School, Ideas, Personal)"
+            value={noteTag}
+            onChange={(e) => setNoteTag(e.target.value)}
+            className="mb-3 bg-background/50"
+          />
           <Textarea
             placeholder="Start writing..."
             value={noteContent}
@@ -323,7 +339,7 @@ const Notes = () => {
         >
           <Button
             variant="outline"
-            onClick={() => { setViewMode('closed'); setSelectedNote(null); setNoteTopic(""); setNoteContent(""); }}
+            onClick={() => { setViewMode('closed'); setSelectedNote(null); setNoteTopic(""); setNoteContent(""); setNoteTag(""); }}
             className="flex-1"
           >
             Cancel
