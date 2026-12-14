@@ -1203,3 +1203,12 @@ An earlier FSIE test run failed because one new test expected a period before a 
 6. Continue safe dependency remediation only after checking Capacitor core/CLI/platform/plugin compatibility; do not copy the isolated dependency experiment lockfile.
 7. Test the Cloudflare web preview in a real browser and record user-observed results. Native-only behaviours remain separate.
 
+
+
+### Cloudflare preview deployment — 2026-12-14
+- The FSIE-integrated web build was deployed successfully to Cloudflare Pages.
+- Deployment run: `49191718497` — https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49191718497
+- Exact deployment URL reported by Wrangler: https://ad8befff.daily-nova-glow.pages.dev
+- The preview is deployed; actual microphone/voice behaviour has not yet been manually verified by the owner in a browser.
+- This preview is web-only and does not verify native notifications, alarms, biometric authentication, or APK behaviour.
+
