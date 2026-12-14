@@ -16,7 +16,7 @@
 - **App development stage:** Stage 5, as reported by the project owner. Do not confuse the app's own stages with ChatGPT's separate development plan.
 - **App Stage 5 context:** The existing repository roadmap refers to Phase 5 reminder work, including reminder dashboard categories, pause/resume controls, and native-device verification. Confirm the exact current completion state during the audit; do not assume every checklist item is complete.
 - **ChatGPT development plan:** Stages 0–4 completed; Stage 5 (Fix Existing Problems) is underway.
-- **Current activity:** Stage 5 implementation is underway on `setup/development-workspaces`. The first standalone FSIE text-processing package has been added and integrated into the shared native/browser recognition hook. Latest verified CI run `49191718467` passed 96 tests across 12 files, built the standalone FSIE package, passed ESLint (0 errors, 12 warnings), built the web app, and uploaded the build artifact. Core data reliability fixes, session-safe correction learning, dependency remediation, and browser QA remain open.
+- **Current activity:** Stage 5 implementation remains in progress on `setup/development-workspaces`. Latest verified commit `d9690cd6238bab82b03129faee73f29c7d3ab77c` passed CI run `49194903108`: 119 tests across 15 files (0 failures), standalone FSIE build, ESLint (0 errors, 12 React Fast Refresh warnings), and production web build. Cloudflare preview run `49194903095` also completed successfully. Latest production-only npm audit still reports 11 findings (4 critical, 7 high), including affected Capacitor Android/iOS packages and transitive dependencies; full dependency remediation is not complete. Browser acceptance and native-device verification remain deferred.
 - **Current scope:** Web app only. Android APK builds, Android/iOS packaging, and mobile releases are deferred until the web app is complete and the owner reopens that scope.
 - **No production changes:** Do not merge to or directly modify `main` without the owner's explicit approval.
 
@@ -65,7 +65,7 @@ Create an agreed, ordered work plan. Do not begin significant implementation bef
 Establish an appropriate repeatable testing approach and automated checks before feature fixes. ChatGPT's use of TDD, BDD, and CDD is an internal working approach; do not impose these as extra process instructions on Lovable.
 
 ### Stage 5 — Fix Existing Problems
-**Status: In progress (2026-12-13).**
+**Status: In progress (2026-12-13; latest verification 2026-12-14).**
 
 Fix agreed bugs and reliability, data, privacy/security, and performance problems while preserving working features and existing user data.
 
