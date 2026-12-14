@@ -36,6 +36,12 @@ const makeBackup = (localStorage: Record<string, string>): DailyNovaBackup => ({
 
 type FakeStoreState = { keyPath: string; records: Map<string, unknown> };
 type FakeDatabaseState = { version: number; stores: Map<string, FakeStoreState> };
+type FakeEventTarget = Record<string, unknown>;
+
+const trigger = (target: FakeEventTarget, event: string, ...args: unknown[]) => {
+  const handler = target[event];
+  if (typeof handler === "function") handler(...args);
+};
 
 class FakeIndexedDB {
   private databasesByName = new Map<string, FakeDatabaseState>();
@@ -67,7 +73,7 @@ class FakeIndexedDB {
   databases = async () => [...this.databasesByName.keys()].map((name) => ({ name }));
 
   open = (name: string, requestedVersion?: number) => {
-    const request: Record<string, any> = {};
+    const request: FakeEventTarget = {};
     queueMicrotask(() => {
       let state = this.databasesByName.get(name);
       const oldVersion = state?.version ?? 0;
@@ -77,7 +83,7 @@ class FakeIndexedDB {
       }
       const version = requestedVersion ?? Math.max(1, state.version);
       const dbState = state;
-      const db: Record<string, any> = {
+      const db: FakeEventTarget = {
         name,
         get version() { return dbState.version; },
         objectStoreNames: {
@@ -90,24 +96,24 @@ class FakeIndexedDB {
         transaction: (storeName: string) => {
           const store = dbState.stores.get(storeName);
           if (!store) throw new Error(`Missing store: ${storeName}`);
-          const tx: Record<string, any> = { error: null };
+          const tx: FakeEventTarget = { error: null };
           let completionScheduled = false;
           const scheduleComplete = () => {
             if (completionScheduled) return;
             completionScheduled = true;
-            queueMicrotask(() => tx.oncomplete?.());
+            queueMicrotask(() => trigger(tx, "oncomplete"));
           };
           tx.objectStore = () => ({
             getAll: () => {
-              const getAll: Record<string, any> = {};
+              const getAll: FakeEventTarget = {};
               queueMicrotask(() => {
                 getAll.result = [...store.records.values()];
-                getAll.onsuccess?.();
+                trigger(getAll, "onsuccess");
                 if (this.failNextReadTransaction) {
                   this.failNextReadTransaction = false;
                   queueMicrotask(() => {
                     tx.error = new Error("Simulated IndexedDB read transaction abort");
-                    tx.onabort?.();
+                    trigger(tx, "onabort");
                   });
                 } else {
                   scheduleComplete();
@@ -128,15 +134,15 @@ class FakeIndexedDB {
       request.result = db;
       if (version > oldVersion) {
         dbState.version = version;
-        request.onupgradeneeded?.({ oldVersion });
+        trigger(request, "onupgradeneeded", { oldVersion });
       }
-      request.onsuccess?.();
+      trigger(request, "onsuccess");
     });
     return request;
   };
 
   deleteDatabase = (name: string) => {
-    const request: Record<string, any> = {};
+    const request: FakeEventTarget = {};
     queueMicrotask(() => {
       this.databasesByName.delete(name);
       request.onsuccess?.();
