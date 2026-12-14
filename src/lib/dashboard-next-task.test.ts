@@ -18,7 +18,7 @@ describe("Dashboard next upcoming task", () => {
     expect(getNextUpcomingTask([later, earlier], now)?.id).toBe("earlier");
   });
 
-  it("ignores completed, paused, overdue and unscheduled tasks", () => {
+  it("ignores completed, paused, overdue and unscheduled one-off tasks", () => {
     const result = getNextUpcomingTask([
       task("completed", { completed: true, dueDate: "2026-12-14", dueTime: "10:30" }),
       task("paused", { enabled: false, dueDate: "2026-12-14", dueTime: "10:20" }),
@@ -37,6 +37,37 @@ describe("Dashboard next upcoming task", () => {
     });
     const normal = task("normal", { dueDate: "2026-12-14", dueTime: "11:00" });
     expect(getNextUpcomingTask([snoozed, normal], now)?.id).toBe("normal");
+  });
+
+  it("rolls a past daily reminder forward to its next occurrence", () => {
+    const repeating = task("daily", {
+      dueDate: "2026-12-13",
+      dueTime: "09:00",
+      repeat: { unit: "day", every: 1 },
+    });
+    expect(getNextUpcomingTask([repeating], now)?.id).toBe("daily");
+  });
+
+  it("respects a finite repeat count when finding the next occurrence", () => {
+    const repeating = task("limited", {
+      dueDate: "2026-12-12",
+      dueTime: "09:00",
+      repeat: { unit: "day", every: 1 },
+      duration: { type: "count", count: 3 },
+    });
+    expect(getNextUpcomingTask([repeating], now)?.id).toBe("limited");
+    expect(getNextUpcomingTask([repeating], new Date("2026-12-15T10:00:00"))).toBeUndefined();
+  });
+
+  it("respects the inclusive repeat-until date", () => {
+    const repeating = task("until", {
+      dueDate: "2026-12-13",
+      dueTime: "09:00",
+      repeat: { unit: "day", every: 1 },
+      duration: { type: "until", until: "2026-12-14" },
+    });
+    expect(getNextUpcomingTask([repeating], now)?.id).toBe("until");
+    expect(getNextUpcomingTask([repeating], new Date("2026-12-15T00:00:00"))).toBeUndefined();
   });
 
   it("returns undefined when no actionable future task exists", () => {
