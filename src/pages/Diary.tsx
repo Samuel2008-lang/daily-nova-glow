@@ -25,6 +25,7 @@ const Diary = () => {
 
   const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (transcript) => setCurrentEntry((prev) => (prev ? `${prev} ${transcript}` : transcript)),
+    getCurrentText: () => currentEntry,
   });
 
   useEffect(() => setEntries(storage.getDiaryEntries()), []);
