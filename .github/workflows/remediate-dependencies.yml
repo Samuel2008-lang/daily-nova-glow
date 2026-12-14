@@ -1,0 +1,45 @@
+name: Remediate compatible dependency advisories
+
+on:
+  push:
+    branches: ["setup/development-workspaces"]
+    paths:
+      - ".github/workflows/remediate-dependencies.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-nova-dependency-remediation
+  cancel-in-progress: true
+
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out working branch
+        uses: actions/checkout@v4
+        with:
+          ref: setup/development-workspaces
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Apply non-breaking npm security fixes
+        run: npm audit fix --package-lock-only --legacy-peer-deps --ignore-scripts
+      - name: Refresh Bun lockfile
+        run: bun install --lockfile-only
+      - name: Commit lockfile changes
+        run: |
+          if git diff --quiet -- package-lock.json bun.lock; then
+            echo "No additional compatible lockfile fixes were available."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json bun.lock
+          git commit -m "security: apply compatible dependency fixes"
+          git push origin setup/development-workspaces
