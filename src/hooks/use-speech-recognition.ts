@@ -3,9 +3,20 @@ import { useToast } from "@/hooks/use-toast";
 import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
 import { formatVoiceText } from "@/lib/speech-format";
-import { applySpeechCorrections, extractCorrections, recordSpeechCorrection } from "@/lib/speech-corrections";
+import { extractCorrections, getSpeechCorrections, recordSpeechCorrection } from "@/lib/speech-corrections";
+import { processSpeechText } from "../../packages/fsie/src/index";
 
 export { formatVoiceText } from "@/lib/speech-format";
+
+async function processWithFSIE(rawText: string): Promise<string> {
+  const corrections = await getSpeechCorrections();
+  return processSpeechText(rawText, {
+    corrections: corrections.map((item) => ({
+      heard: item.heard_phrase,
+      replacement: item.corrected_phrase,
+    })),
+  }).text;
+}
 
 interface UseSpeechRecognitionProps {
   onResult: (transcript: string) => void;
@@ -220,7 +231,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
       return;
     }
     setIsProcessing(false);
-    const finalText = await applySpeechCorrections(formatVoiceText(text));
+    const finalText = await processWithFSIE(text);
     emittedRef.current.push(finalText);
     onResult(finalText);
   }, [onResult]);
