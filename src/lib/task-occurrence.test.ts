@@ -38,14 +38,14 @@ describe("repeat occurrence calculation", () => {
   it("does not schedule beyond a finite occurrence count", () => {
     const start = new Date("2026-12-12T09:00:00");
     const repeat = { unit: "day" as const, every: 1 };
-    expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "count", count: 3 }, now)?.index).toBe(2);
-    expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "count", count: 3 }, new Date("2026-12-15T10:00:00"))).toBeUndefined();
+    expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "count", count: 4 }, now)?.index).toBe(3);
+    expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "count", count: 4 }, new Date("2026-12-15T10:00:00"))).toBeUndefined();
   });
 
   it("treats the until date as inclusive through the end of that day", () => {
     const start = new Date("2026-12-13T09:00:00");
     const repeat = { unit: "day" as const, every: 1 };
-    expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "until", until: "2026-12-14" }, now)?.date.getDate()).toBe(15);
+    expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "until", until: "2026-12-14" }, new Date("2026-12-14T08:00:00"))?.date.getDate()).toBe(14);
     expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "until", until: "2026-12-14" }, new Date("2026-12-15T00:00:00"))).toBeUndefined();
   });
 });
