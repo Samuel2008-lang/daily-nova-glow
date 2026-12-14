@@ -1307,3 +1307,16 @@ The CI dependency audit still reports **43 total findings** (15 moderate, 23 hig
 - Owner browser acceptance remains deliberately deferred until the complete Stage 5 candidate is ready. Do not ask the owner to test an interim preview.
 
 **Stage 5 remains in progress.** No merge to `main`; no native-device acceptance is implied by this web CI/deployment.
+
+
+### Stage 5 work continued — IndexedDB safety and dependency remediation (2026-12-14)
+
+- Fixed the speech-correction IndexedDB reader so it resolves only after the complete read transaction commits. A successful `getAll()` request followed by a transaction error/abort now rejects rather than returning possibly incomplete correction data.
+- Added explicit IndexedDB write-abort handling for speech-correction persistence.
+- Updated the Capacitor 8 stack to a coordinated 8.x set: core, Android, iOS and CLI 8.7.1; AdMob 8.5.1; Speech Recognition 8.0.0. Also updated Capacitor Assets to 4.0.0, Vite to 6.4.6, Zod to 4.6.7, and the React Hook Form resolver to 5.2.2.
+- Regenerated both `package-lock.json` and `bun.lock` on a GitHub Actions runner. Confirmed the npm lock resolves the intended versions. The temporary lock-refresh workflow was removed after the one-time regeneration.
+- The dependency changes are not yet considered verified: the first CI attempts ran against the intentionally intermediate package/lockfile mismatch and failed; the bot-authored lockfile commit's PR checks require approval and have not been treated as passing. A fresh CI run on the final lockfile state is required.
+- The previous verified baseline remains 119 passing tests, FSIE build passing, ESLint 0 errors/12 warnings, and web build passing on commit `79f9a508e485d7f673d94c7aab5f192e05c9c710`, before these dependency upgrades.
+- The previous audit baseline was 43 total findings (15 moderate, 23 high, 5 critical) and 11 production-tree findings (7 high, 4 critical). A new audit must be inspected after the final dependency lockfile is validated; do not assume the upgrades resolved every finding.
+
+**Stage 5 remains in progress.** No merge to `main` has been made.
