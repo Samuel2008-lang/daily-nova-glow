@@ -32,6 +32,7 @@ const Notes = () => {
     onResult: (transcript) => {
       setNoteContent((prev) => (prev ? prev + " " + transcript : transcript));
     },
+    getCurrentText: () => noteContent,
   });
 
   useEffect(() => {
