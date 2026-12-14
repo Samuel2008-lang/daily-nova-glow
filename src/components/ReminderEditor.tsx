@@ -23,6 +23,7 @@ import VisualMemoEditor from "@/components/reminders/VisualMemoEditor";
 import { plainText } from "@/lib/rich-text";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useToast } from "@/hooks/use-toast";
+import { ensureTagExists } from "@/lib/tags";
 
 const REPEAT_UNITS: { value: RepeatUnit; label: string }[] = [
   { value: "none", label: "Don't repeat" },
@@ -181,6 +182,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
       return;
     }
     haptics.success();
+    if (category.trim()) ensureTagExists(category);
     const payload: ReminderEditorPayload = {
       title: title.slice(0, 200),
       memo: memo.trim(),
@@ -361,6 +363,13 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 </button>
               ))}
             </div>
+            <Input
+              aria-label="Task tag"
+              placeholder="Or enter a custom tag…"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              className="mt-3 bg-background/50"
+            />
           </section>
 
           {/* Time */}
