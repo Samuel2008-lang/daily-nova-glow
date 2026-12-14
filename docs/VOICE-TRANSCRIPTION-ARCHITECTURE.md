@@ -510,3 +510,8 @@ ForgeX may research open-source pretrained speech-recognition models for possibl
 - Tests cover first-use disclosure, remembered acceptance, declined consent, storage failure, and locale selection.
 - This disclosure uses a platform confirmation prompt as an interim shared implementation. A dedicated in-app accessible disclosure UI may be considered during Stage 7 design review; do not remove the disclosure.
 - No offline recognition model was selected or integrated. Whisper Tiny Multilingual remains an evaluation candidate only. FSIE remains separate from all recognition providers.
+
+
+## Correction-learning safeguard update (2026-12-14)
+
+A conservative learning gate now limits automatic correction learning to a single speech segment in an editor that was empty before recognition, with the saved text retaining the same word count as the transcript. This avoids using pre-existing editor content, repeated dictation sessions, or obvious appended text as evidence for a correction. It is a risk reduction, not a complete editor-range solution: equal-word-count manual edits may still be ambiguous. Exact inserted-range tracking remains an open improvement. Regression tests cover the gate.
