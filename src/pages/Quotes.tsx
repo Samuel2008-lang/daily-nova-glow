@@ -6,7 +6,6 @@ import { useToast } from "@/hooks/use-toast";
 import { RewardedAdButton } from "@/components/RewardedAdButton";
 import { BannerAd } from "@/components/BannerAd";
 import { useQuoteShareImage } from "@/components/QuoteShareImage";
-import { supabase } from "@/integrations/supabase/client";
 import {
   ALL_QUOTES_KEY,
   QUOTES_DATE_KEY,
@@ -165,17 +164,19 @@ const Quotes = () => {
 
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("fetch-quotes");
-
-      if (error) {
-        if (retries > 0) {
-          console.log(`Retrying fetch-quotes... (${retries} left)`);
-          await new Promise(r => setTimeout(r, 2000));
-          setIsLoading(false);
-          return fetchNewQuotes(count, replaceToday, retries - 1);
-        }
-        throw error;
-      }
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\\/+$/, "");
+      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      if (!supabaseUrl || !supabaseKey) throw new Error("The quote service is not configured.");
+      const response = await fetch(`${supabaseUrl}/functions/v1/fetch-quotes`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+      });
+      if (!response.ok) throw new Error(`Quote service request failed (${response.status}).`);
+      const data: { quotes?: unknown } = await response.json();
 
       if (data?.quotes && Array.isArray(data.quotes) && data.quotes.length > 0) {
         const seen = getSeenQuotes();
