@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   extractCorrections,
+  isSafeSpeechCorrectionCandidate,
   applyCorrectionsToText,
   isTrivialCaseFix,
   normToken,
@@ -81,5 +82,21 @@ describe("applyCorrectionsToText", () => {
 
   it("is a no-op with an empty dictionary", () => {
     expect(applyCorrectionsToText("hello there", [])).toBe("hello there");
+  });
+});
+
+
+describe("safe speech correction learning", () => {
+  it("allows a single transcript to be corrected in an initially empty editor", () => {
+    expect(isSafeSpeechCorrectionCandidate("hello forgex today", "Hello ForgeX today.", "")).toBe(true);
+  });
+
+  it("does not compare a transcript against pre-existing editor content", () => {
+    expect(isSafeSpeechCorrectionCandidate("hello forgex", "My old note. Hello ForgeX", "My old note.")).toBe(false);
+  });
+
+  it("rejects appended manual text and empty transcripts", () => {
+    expect(isSafeSpeechCorrectionCandidate("hello world", "Hello world and another thought.", "")).toBe(false);
+    expect(isSafeSpeechCorrectionCandidate("", "", "")).toBe(false);
   });
 });
