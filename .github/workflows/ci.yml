@@ -75,7 +75,7 @@ jobs:
         run: npm install --no-save --legacy-peer-deps @playwright/test@1.56.1
 
       - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Run browser smoke tests
         run: npm run test:e2e
