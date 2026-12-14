@@ -70,6 +70,8 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const accumulatedRef = useRef<string>("");
   const emittedRef = useRef<string[]>([]);
   const initialContentRef = useRef("");
+  const getCurrentTextRef = useRef(getCurrentText);
+  getCurrentTextRef.current = getCurrentText;
   const listenerCleanupRef = useRef<(() => void) | null>(null);
   const stopFallbackRef = useRef<number | null>(null);
   const stoppedRef = useRef(false);
@@ -107,7 +109,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
     if (!confirmSpeechProcessingDisclosure()) return;
-    initialContentRef.current = getCurrentText?.() ?? "";
+    initialContentRef.current = getCurrentTextRef.current?.() ?? "";
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
 
