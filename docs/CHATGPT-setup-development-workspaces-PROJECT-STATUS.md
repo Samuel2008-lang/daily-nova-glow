@@ -1353,3 +1353,23 @@ The CI dependency audit still reports **43 total findings** (15 moderate, 23 hig
 - Final Cloudflare preview on the same branch head [#49201034740](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49201034740): **success**. Preview URL: https://edf0ee9e.daily-nova-glow.pages.dev. Branch alias: https://setup-development-workspaces.daily-nova-glow.pages.dev.
 - Final audit on that CI run: 10 moderate development-tree findings; production-only audit 0 findings.
 - This remains a web-only candidate. Do not claim native APK/device acceptance, real assistive-technology acceptance, or exact speech insertion-range attribution.
+
+## Stage 5 closure decision — engineering scope complete (2026-12-14)
+
+The owner has asked to wrap up Stage 5 without another full manual acceptance cycle. Close the **Stage 5 engineering implementation** on this branch based on the verified automated candidate, while keeping release/real-device acceptance explicitly separate.
+
+### Closed engineering scope
+- The implementation set listed in the preceding Stage 5 verification checkpoint is considered complete for the web scope.
+- Latest documented automated verification: 127 tests across 16 files; FSIE package build passed; ESLint 0 errors / 12 warnings; production web build passed; production-only dependency audit 0 findings.
+- The remaining 10 moderate findings are in development tooling (glob/minimatch chain). Track them as maintenance/tooling debt; they are not production dependency findings.
+- No further Stage 5 feature expansion is authorised by this closure note.
+
+### Explicitly deferred — not claimed as tested or solved
+- Exact speech editor insertion-range attribution remains a known limitation. The conservative correction-learning safeguards stay in place; exact range tracking is deferred to a future speech-engine improvement.
+- Real interactive browser, keyboard, responsive and assistive-technology acceptance has not been performed by this session. Treat it as a release smoke-test gate, not as completed automated coverage.
+- Native APK, physical alarms/notifications, biometrics and device-specific speech benchmarking remain outside this web-only Stage 5 scope.
+
+### Release and branch boundaries
+- Stage 5 engineering is closed on `setup/development-workspaces`; this does **not** certify release readiness or claim owner acceptance testing.
+- Keep `main` and `lovable/nova-development` unchanged. No merge or production release is authorised by this note.
+- If the owner later chooses to run the short release smoke test, fix any confirmed regressions before release. Otherwise, the known limitations above remain visible and deferred rather than silently represented as complete.
