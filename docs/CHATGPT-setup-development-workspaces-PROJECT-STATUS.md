@@ -1287,3 +1287,23 @@ The CI dependency audit still reports **43 total findings** (15 moderate, 23 hig
 - No changes have been merged to `main` or Lovable's branch.
 
 **Stage 5 remains in progress and is not being marked complete.** Close it only after the remaining security and acceptance gates are resolved or explicitly risk-accepted by the owner, with all limitations documented. Stage 6 has not started.
+
+
+## Stage 5 verification update — recurring reminder alignment (2026-12-14, latest)
+
+**Latest application commit:** `14baeb1562c66c2ef365be41c52b7cc4283b0993` on `setup/development-workspaces`.
+
+- Dashboard Next Task now shares the recurrence calculation with the reminder scheduler through `src/lib/task-occurrence.ts`. The helper returns the next occurrence date and original zero-based occurrence index; finite repeat counts and inclusive local-calendar-day until dates are accounted for.
+- The scheduler reduces the remaining repeat count by elapsed occurrences when rescheduling a stale recurring reminder, preventing time away from granting extra repeats. Future snooze time continues to take precedence in Dashboard selection.
+- Regression tests cover repeat intervals, finite counts, until dates, snooze precedence and scheduler alignment.
+- Latest CI run [#49194483635](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49194483635): **success**. Bun test log contains **119 passing tests and 0 failing tests**; standalone FSIE build passed; ESLint reports **0 errors and 12 Fast Refresh warnings**; production web build and artifact upload passed.
+- Latest Cloudflare Pages preview run [#49194483601](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49194483601): **success**. Unique deployment: https://097a1cb8.daily-nova-glow.pages.dev. Branch alias: https://setup-development-workspaces.daily-nova-glow.pages.dev.
+- The latest audit still reports **43 total findings** (15 moderate, 23 high, 5 critical), including **11 production dependency findings** (7 high, 4 critical). CI success does not mean these security findings are resolved. Do not mark the security gate complete.
+
+### Updated open items
+- Recurring reminder occurrence selection and stale rescheduling alignment are implemented and covered by the latest passing CI; remove the earlier note that this specific recurrence review is still outstanding.
+- Security remediation remains a blocker and must be done with a compatible, reproducible dependency lockfile; the previous experimental lockfile is not safe to reuse.
+- Remaining Stage 5 work still includes backup/restore and data-management regression coverage, accessibility and cross-feature interaction review, speech punctuation and exact insertion-range improvements, plus dependency tracing/removal for obsolete feedback/Premium paths.
+- Owner browser acceptance remains deliberately deferred until the complete Stage 5 candidate is ready. Do not ask the owner to test an interim preview.
+
+**Stage 5 remains in progress.** No merge to `main`; no native-device acceptance is implied by this web CI/deployment.
