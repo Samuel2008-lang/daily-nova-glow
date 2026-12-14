@@ -77,9 +77,6 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const getInsertionRangeRef = useRef(getInsertionRange);
   getInsertionRangeRef.current = getInsertionRange;
   const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
-  const getInsertionRangeRef = useRef(getInsertionRange);
-  getInsertionRangeRef.current = getInsertionRange;
-  const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
   const listenerCleanupRef = useRef<(() => void) | null>(null);
   const stopFallbackRef = useRef<number | null>(null);
   const stoppedRef = useRef(false);
