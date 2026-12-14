@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import {useEffect, useState, useRef} from "react";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,6 +12,7 @@ import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { DiaryNotificationBell } from "@/components/DiaryNotificationBell";
 import { haptics } from "@/lib/haptics";
 import { ensureTagExists } from "@/lib/tags";
+import { insertSpeechAtRange } from "@/lib/speech-insertion";
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
@@ -23,9 +24,16 @@ const Diary = () => {
   const [viewMode, setViewMode] = useState<"closed" | "write" | "read">("closed");
   const { toast } = useToast();
 
+  const diaryEditorRef = useRef<HTMLTextAreaElement>(null);
   const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
-    onResult: (transcript) => setCurrentEntry((prev) => (prev ? `${prev} ${transcript}` : transcript)),
+    onResult: (transcript) => setCurrentEntry((prev) => (prev ? prev + " " + transcript : transcript)),
     getCurrentText: () => currentEntry,
+    getInsertionRange: () => {
+      const editor = diaryEditorRef.current;
+      const length = currentEntry.length;
+      return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
+    },
+    onResultAtRange: (transcript, range) => setCurrentEntry((prev) => insertSpeechAtRange(prev, transcript, range)),
   });
 
   useEffect(() => setEntries(storage.getDiaryEntries()), []);
@@ -107,7 +115,7 @@ const Diary = () => {
         </div>
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
           <Input placeholder="Optional tag (e.g. Family, School, Travel)" value={currentTag} onChange={(e) => setCurrentTag(e.target.value)} className="mb-3 bg-background/50" />
-          <Textarea placeholder="What's on your mind today?" value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
+          <Textarea ref={diaryEditorRef} placeholder="What's on your mind today?" value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 shrink-0">
             <span>{currentEntry.length} characters</span>
             {isListening && <span className="text-success font-medium">Recording… tap mic to stop</span>}
