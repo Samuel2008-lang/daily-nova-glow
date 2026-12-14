@@ -74,6 +74,9 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Build standalone FSIE package
+        run: npm run build:fsie
+
       - name: Run ESLint
         run: npm run lint
 
