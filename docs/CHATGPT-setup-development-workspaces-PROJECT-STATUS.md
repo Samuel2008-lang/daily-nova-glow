@@ -1212,3 +1212,34 @@ An earlier FSIE test run failed because one new test expected a period before a 
 - The preview is deployed; actual microphone/voice behaviour has not yet been manually verified by the owner in a browser.
 - This preview is web-only and does not verify native notifications, alarms, biometric authentication, or APK behaviour.
 
+
+
+### Stage 5 follow-up — data safety, Dashboard selection, and speech privacy (2026-12-14)
+
+#### Implemented and verified
+- Fixed IndexedDB backup reads so a backup is not reported successful until the entire read transaction completes. Transaction error/abort rejects the backup instead of returning partial records. Regression test covers a request that succeeds before its transaction aborts.
+- Removed unsafe explicit `any` types from the IndexedDB test fake without suppressing lint rules.
+- Added a Dashboard next-task selector that chooses the earliest actionable future reminder; excludes completed, paused, unscheduled, invalid and overdue tasks, and respects a future snooze time. Added tests for storage order, task state and snoozing.
+- Added a first-use speech-processing disclosure before microphone permission/recognition begins. Acceptance is remembered locally; declining stops before permission is requested. If local storage is unavailable, the disclosure is asked again rather than assuming consent.
+- Device/browser speech recognition now uses the device/browser locale (for example `en-NG`, `fr-CA`, or `yo-NG`) instead of hard-coded `en-US`; invalid/missing locale safely falls back to `en-US`.
+- FSIE remains deterministic, local text-in/text-out and separate from speech recognition. No recognition model or hosted service was added.
+
+#### Verified CI and preview
+- Latest verified commit: `c139b2dae31865d862b0ccf5d8a2c4fab193ed2a`.
+- CI run: `49192570943` — https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49192570943
+- Result: success; 107 tests passed across 14 files, 0 failed; FSIE package build passed; ESLint 0 errors and 12 existing Fast Refresh warnings; production web build passed and artifact uploaded.
+- Cloudflare preview deployment run: `49192570895` — https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49192570895
+- Wrangler confirmed deployment URL: https://341024ee.daily-nova-glow.pages.dev
+- The preview deployment succeeded. This tool cannot complete interactive, authenticated or device-specific user acceptance testing; owner must open the preview in a browser and exercise the flows.
+
+#### Still open — Stage 5 is not complete
+1. Owner-side real-browser QA on the Cloudflare preview, including responsive layouts, keyboard/focus, data backup/restore, Clear All Data and speech disclosure/microphone behaviour.
+2. Verify the Dashboard selector against actual user scenarios, including recurring reminders; current selector uses future due/snooze timestamps and does not calculate the next occurrence for a recurring reminder whose stored due date is already in the past.
+3. Fix the known speech-correction learning boundary: do not compare a recognition segment against unrelated pre-existing/manual editor content; track the exact inserted session range and test conservatively.
+4. Improve context-aware spoken punctuation so ambiguous ordinary words are not automatically converted to punctuation commands.
+5. Evaluate (do not silently install) the optional offline recognition model and document size, language/accent results, device requirements, licence and maintenance before any owner selection.
+6. Safely resolve production dependency findings after a full Capacitor core/CLI/platform/AdMob compatibility review; do not copy the isolated dependency experiment lockfile or force major upgrades.
+7. Finish accessibility and cross-feature reminder/task consistency audit; verify hosted feedback/Premium removal by dependency tracing, not just UI absence.
+8. Native APK, notification/alarm and biometric device tests remain outside current web-only scope and require the owner to reopen native scope.
+
+No merge to `main` has been made. Stage 5 remains in progress.
