@@ -45,14 +45,29 @@ function idbGetAll(): Promise<SpeechCorrection[]> {
         const tx = db.transaction(STORE, "readonly");
         const store = tx.objectStore(STORE);
         const getAll = store.getAll();
+        let records: SpeechCorrection[] = [];
+        let settled = false;
+        const fail = (error: unknown) => {
+          if (settled) return;
+          settled = true;
+          db.close();
+          reject(error instanceof Error ? error : new Error("Could not read speech corrections"));
+        };
+
+        // A request may succeed before its transaction aborts. Resolve only
+        // after the complete readonly transaction has committed.
         getAll.onsuccess = () => {
-          db.close();
-          resolve((getAll.result || []) as SpeechCorrection[]);
+          records = Array.isArray(getAll.result) ? getAll.result as SpeechCorrection[] : [];
         };
-        getAll.onerror = () => {
+        getAll.onerror = () => fail(getAll.error || new Error("Could not read speech corrections"));
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
           db.close();
-          reject(getAll.error);
+          resolve(records);
         };
+        tx.onerror = () => fail(tx.error || new Error("Could not read speech corrections"));
+        tx.onabort = () => fail(tx.error || new Error("Speech correction read was cancelled"));
       } catch (e) {
         db.close();
         reject(e);
@@ -83,7 +98,11 @@ function idbPut(entry: SpeechCorrection): Promise<void> {
         };
         tx.onerror = () => {
           db.close();
-          reject(tx.error);
+          reject(tx.error || new Error("Could not save speech correction"));
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(tx.error || new Error("Speech correction write was cancelled"));
         };
       } catch (e) {
         db.close();
