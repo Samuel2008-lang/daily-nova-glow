@@ -29,6 +29,17 @@ describe("formatVoiceText", () => {
     expect(formatVoiceText("i think i've got it i'm sure")).toBe("I think I've got it I'm sure.");
   });
 
+  it("keeps ordinary uses of the word period", () => {
+    expect(formatVoiceText("the period drama was excellent")).toBe("The period drama was excellent.");
+    expect(formatVoiceText("that was a long period")).toBe("That was a long period.");
+    expect(formatVoiceText("during this period we learned a lot")).toBe("During this period we learned a lot.");
+  });
+
+  it("still recognises period as a clear spoken sentence command", () => {
+    expect(formatVoiceText("hello period how are you")).toBe("Hello. How are you.");
+    expect(formatVoiceText("hello period")).toBe("Hello.");
+  });
+
   it("doesn't duplicate ending punctuation", () => {
     expect(formatVoiceText("done period")).toBe("Done.");
     expect(formatVoiceText("really question mark")).toBe("Really?");
