@@ -83,10 +83,9 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
     accumulatedRef.current = "";
     recordingState.set(false);
     if (raw) {
-      const formatted = formatVoiceText(raw);
-      const corrected = await applySpeechCorrections(formatted);
-      emittedRef.current.push(corrected);
-      onResult(corrected);
+      const processed = await processWithFSIE(raw);
+      emittedRef.current.push(processed);
+      onResult(processed);
     }
     setIsListening(false);
     setIsProcessing(false);
