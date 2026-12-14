@@ -13,7 +13,8 @@
     "cap:sync": "npx cap sync && node scripts/patch-native.mjs",
     "postinstall": "(npx cap sync && node scripts/patch-native.mjs) 2>/dev/null || true",
     "test": "bun test",
-    "build:fsie": "tsc -p packages/fsie/tsconfig.json"
+    "build:fsie": "tsc -p packages/fsie/tsconfig.json",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",
