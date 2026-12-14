@@ -30,6 +30,7 @@ const Habits = () => {
     onResult: (transcript) => {
       setNewHabit((prev) => (prev ? (prev + " " + transcript).trim() : transcript));
     },
+    getCurrentText: () => newHabit,
   });
 
   useEffect(() => {
