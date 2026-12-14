@@ -2,7 +2,6 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
-import { formatVoiceText } from "@/lib/speech-format";
 import { extractCorrections, getSpeechCorrections, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
 
