@@ -40,6 +40,16 @@ describe("formatVoiceText", () => {
     expect(formatVoiceText("hello period")).toBe("Hello.");
   });
 
+  it("preserves period in more ordinary time and topic phrases", () => {
+    expect(formatVoiceText("we discussed this period of history")).toBe("We discussed this period of history.");
+    expect(formatVoiceText("during a period of uncertainty we adapted")).toBe("During a period of uncertainty we adapted.");
+    expect(formatVoiceText("the period was difficult")).toBe("The period was difficult.");
+  });
+
+  it("recognises period before a clear transition word", () => {
+    expect(formatVoiceText("that is all period however we should continue")).toBe("That is all. However we should continue.");
+  });
+
   it("doesn't duplicate ending punctuation", () => {
     expect(formatVoiceText("done period")).toBe("Done.");
     expect(formatVoiceText("really question mark")).toBe("Really?");
