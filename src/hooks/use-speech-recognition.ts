@@ -234,11 +234,6 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
       stopFallbackRef.current = null;
     }
     const text = (fullTranscriptRef.current.trim() || latestInterimRef.current.trim());
-    if (!requestSpeechProcessingDisclosure(
-      typeof window !== "undefined" ? window.localStorage : null,
-      () => window.confirm(SPEECH_DISCLOSURE_MESSAGE),
-    )) return;
-
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
     capturedIndicesRef.current.clear();
@@ -259,6 +254,8 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
       toast({ title: "Not supported", description: "Speech recognition is not supported in your browser.", variant: "destructive" });
       return;
     }
+
+    if (!confirmSpeechProcessingDisclosure()) return;
 
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
