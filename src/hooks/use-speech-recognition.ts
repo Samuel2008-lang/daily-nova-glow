@@ -231,6 +231,9 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   const initialContentRef = useRef("");
   const getCurrentTextRef = useRef(getCurrentText);
   getCurrentTextRef.current = getCurrentText;
+  const getInsertionRangeRef = useRef(getInsertionRange);
+  getInsertionRangeRef.current = getInsertionRange;
+  const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
 
   // Compare what the mic produced with what the user finally saved, so the
   // personal corrections dictionary learns their own names, slang and spelling.
