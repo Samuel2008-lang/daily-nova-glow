@@ -1414,3 +1414,25 @@ The owner clarified that native APK testing should happen **when the web applica
 - This does not waive the separate web-preview checks: browser interaction, responsive layout, keyboard accessibility, speech permission/disclosure behaviour, and backup/restore still need web acceptance before claiming web release readiness.
 - Exact speech insertion-range attribution remains an identified implementation limitation unless it is implemented and regression-tested; do not silently mark it complete.
 
+
+
+## Stage 5 final engineering completion — speech insertion and regression verification (2026-12-14)
+
+- Implemented captured editor-range insertion for voice transcription. The caret or selected-text range is captured when voice input is activated and used when the transcript is returned.
+- Wired the behaviour into Notes, Diary, Journal, and the Habit name field. Existing callers without a range callback retain their prior result callback behaviour.
+- Added the shared `insertSpeechAtRange` helper with regression coverage for caret insertion, selection replacement, word spacing, punctuation, stale-range clamping, and empty transcripts.
+- Implementation commit: `5c5f0caa21ae58bc7d2fce40cde1fb5b6eb623bc`.
+- Daily Nova CI [run #470](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49204842939): **success**. Test output: **133 passed, 0 failed**; FSIE package build passed; ESLint **0 errors / 12 existing Fast Refresh warnings**; production web build and artifact upload passed.
+- Daily Nova Web CI [run #?](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49204842950): **success**.
+- Production dependency audit remains at **0 findings**. The full dependency tree retains **10 moderate development-tooling findings**; these are maintenance debt, not production dependency findings.
+
+### Stage 5 decision and remaining release boundaries
+
+**Stage 5 web engineering implementation is complete on `setup/development-workspaces`.** The previously open exact speech insertion-range implementation has now been delivered and covered by regression tests.
+
+This completion does not claim:
+- A live interactive browser/assistive-technology session or manual release smoke test. The available session did not perform those real-user acceptance checks.
+- Native APK/device acceptance. As requested, native installation, physical alarms/notifications, biometrics, and device-specific speech checks happen only when an APK candidate is prepared.
+- Offline Nigerian-English speech benchmarking or a selected/integrated speech provider.
+
+The 10 moderate development-tooling audit findings and 12 non-blocking Fast Refresh lint warnings remain documented maintenance items. Production dependency audit is clear. No changes have been merged to `main` or `lovable/nova-development`; no production release has been performed. **Stage 6 has not started.**
