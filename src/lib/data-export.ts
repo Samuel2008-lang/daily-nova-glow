@@ -43,7 +43,7 @@ const encodePdfLiteral = (value: string): Uint8Array => {
   return Uint8Array.from(bytes);
 };
 
-const makePdf = (text: string): Blob => {
+export const createPdfBlob = (text: string): Blob => {
   const wrappedLines = text.replace(/\r\n?/g, "\n").split("\n").flatMap((line) => {
     const characters = Array.from(line);
     if (characters.length === 0) return [""];
@@ -133,7 +133,7 @@ export const exportData = async (data: unknown, format: DataExportFormat, baseNa
   const json = JSON.stringify(data, null, 2);
   const text = typeof data === "string" ? data : json;
   const blob = format === "pdf"
-    ? makePdf(text)
+    ? createPdfBlob(text)
     : new Blob([format === "json" ? json : text], { type: format === "json" ? "application/json" : "text/plain;charset=utf-8" });
   const extension = format === "pdf" ? "pdf" : format === "json" ? "json" : "txt";
   await writeOrDownload(blob, `${safeName(baseName)}.${extension}`);
