@@ -65,3 +65,56 @@ test("More navigation opens accessibly and navigates to Notes", async ({ page })
   await expect(page).toHaveURL(/\\/notes$/);
   await expect(page.locator("#root")).not.toBeEmpty();
 });
+
+test("voice disclosure is shown before speech recognition starts, and declining stops the flow", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as Window & { __speechStarted?: boolean }).__speechStarted = false;
+    class FakeSpeechRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = "en-NG";
+      onstart: (() => void) | null = null;
+      onresult: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      start() { (window as Window & { __speechStarted?: boolean }).__speechStarted = true; }
+      stop() {}
+      abort() {}
+    }
+    (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = FakeSpeechRecognition;
+  });
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New Note" }).click();
+  const dialogPromise = page.waitForEvent("dialog");
+  await page.getByRole("button", { name: "Voice input" }).click();
+  const disclosure = await dialogPromise;
+  expect(disclosure.message()).toContain("may process audio outside this device");
+  await disclosure.dismiss();
+  await expect.poll(() => page.evaluate(() => (window as Window & { __speechStarted?: boolean }).__speechStarted)).toBe(false);
+});
+
+test("accepting the voice disclosure proceeds to speech recognition", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as Window & { __speechStarted?: boolean }).__speechStarted = false;
+    class FakeSpeechRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = "en-NG";
+      onstart: (() => void) | null = null;
+      onresult: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      start() { (window as Window & { __speechStarted?: boolean }).__speechStarted = true; }
+      stop() {}
+      abort() {}
+    }
+    (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = FakeSpeechRecognition;
+  });
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New Note" }).click();
+  const dialogPromise = page.waitForEvent("dialog");
+  await page.getByRole("button", { name: "Voice input" }).click();
+  const disclosure = await dialogPromise;
+  await disclosure.accept();
+  await expect.poll(() => page.evaluate(() => (window as Window & { __speechStarted?: boolean }).__speechStarted)).toBe(true);
+});
