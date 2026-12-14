@@ -4,6 +4,7 @@ import { FileText, CheckSquare, Target, BookOpen, Sparkles, BookMarked } from "l
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { storage } from "@/lib/storage";
+import { getNextUpcomingTask } from "@/lib/dashboard-next-task";
 import { getDailyFallbackQuote, QUOTE_STATE_EVENT, readActiveQuote, type Quote } from "@/lib/quote-state";
 
 const FALLBACK_QUOTE = getDailyFallbackQuote();
@@ -29,17 +30,7 @@ const Dashboard = () => {
       (note) => new Date(note.createdAt).toDateString() === todayStr
     ).length;
 
-    const incompleteTasks = tasks.filter((task) => !task.completed);
-    const nextTask = [...incompleteTasks].sort((a, b) => {
-      const dueTimestamp = (task: typeof a) => {
-        if (!task.dueDate) return Number.POSITIVE_INFINITY;
-        const value = new Date(`${task.dueDate}T${task.dueTime || "23:59"}`).getTime();
-        return Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
-      };
-      const difference = dueTimestamp(a) - dueTimestamp(b);
-      if (difference !== 0) return difference;
-      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-    })[0]?.title || "No pending tasks";
+    const nextTask = getNextUpcomingTask(tasks, now)?.title || "No upcoming tasks";
 
     const habitsCompleted = habits.filter((habit) =>
       habit.completedDates.includes(todayLocal)
