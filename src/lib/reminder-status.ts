@@ -24,11 +24,29 @@ export const getReminderBucket = (task: Task, now: Date = new Date()): ReminderB
   return "upcoming";
 };
 
+/** Parse a real local calendar date and 24-hour time without JS date rollover. */
+export const parseReminderDateTime = (dueDate: string, dueTime: string): Date | null => {
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dueDate);
+  const timeParts = /^(\d{2}):([0-5]\d)$/.exec(dueTime);
+  if (!dateParts || !timeParts) return null;
+
+  const year = Number(dateParts[1]);
+  const month = Number(dateParts[2]);
+  const day = Number(dateParts[3]);
+  const hour = Number(timeParts[1]);
+  const minute = Number(timeParts[2]);
+  if (year < 1000 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23) return null;
+
+  const due = new Date(year, month - 1, day, hour, minute, 0, 0);
+  if (due.getFullYear() !== year || due.getMonth() !== month - 1 || due.getDate() !== day) return null;
+  return due;
+};
+
 /** New reminders require a title and an actual future date and time. */
 export const isValidFutureReminder = (title: string, dueDate: string, dueTime: string, now: Date = new Date()) => {
-  if (!title.trim() || !dueDate || !dueTime) return false;
-  const due = new Date(`${dueDate}T${dueTime}:00`);
-  return Number.isFinite(due.getTime()) && due.getTime() > now.getTime();
+  if (!title.trim()) return false;
+  const due = parseReminderDateTime(dueDate, dueTime);
+  return !!due && due.getTime() > now.getTime();
 };
 
 /** Early reminders must never ring as a Strong alarm — they are always a light heads-up. */

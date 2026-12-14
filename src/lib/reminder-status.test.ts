@@ -12,6 +12,9 @@ describe("reminder buckets", () => {
   it("later today is today", () => {
     expect(getReminderBucket({ ...base, dueDate: "2026-11-07", dueTime: "18:00" }, now)).toBe("today");
   });
+  it("keeps a repeating reminder due earlier today in today's list", () => {
+    expect(getReminderBucket({ ...base, dueDate: "2026-11-07", dueTime: "09:00", repeat: { unit: "day", every: 1 } }, now)).toBe("today");
+  });
   it("future date is upcoming", () => {
     expect(getReminderBucket({ ...base, dueDate: "2026-11-09", dueTime: "08:00" }, now)).toBe("upcoming");
   });
@@ -29,6 +32,8 @@ describe("reminder buckets", () => {
     expect(isValidFutureReminder(" ", "2026-11-07", "12:01", now)).toBe(false);
     expect(isValidFutureReminder("Read", "", "12:01", now)).toBe(false);
     expect(isValidFutureReminder("Read", "2026-11-07", "11:59", now)).toBe(false);
+    expect(isValidFutureReminder("Read", "2026-02-31", "12:01", now)).toBe(false);
+    expect(isValidFutureReminder("Read", "2026-11-07", "24:00", now)).toBe(false);
   });
   it("uses the snoozed time for the dashboard bucket", () => {
     expect(getReminderBucket({ ...base, dueDate: "2026-11-06", dueTime: "09:00", snoozedUntil: "2026-11-07T13:00:00" }, now)).toBe("today");

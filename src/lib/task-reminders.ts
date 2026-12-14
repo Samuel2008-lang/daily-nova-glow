@@ -1,6 +1,6 @@
 import { storage, Task } from "@/lib/storage";
 import { notificationService } from "@/lib/notifications";
-import { earlyReminderLevel } from "@/lib/reminder-status";
+import { earlyReminderLevel, parseReminderDateTime } from "@/lib/reminder-status";
 
 const minutes = (value: number) => value * 60 * 1000;
 
@@ -72,8 +72,12 @@ export const scheduleTaskNotifications = async (task: Task) => {
     await cancelTaskNotifications(task);
     return;
   }
-  let taskTime = new Date(`${task.dueDate}T${task.dueTime}`);
-  if (Number.isNaN(taskTime.getTime())) return;
+  const parsedTaskTime = parseReminderDateTime(task.dueDate, task.dueTime);
+  if (!parsedTaskTime) {
+    await cancelTaskNotifications(task);
+    return;
+  }
+  let taskTime = parsedTaskTime;
   taskTime = nextFutureOccurrence(taskTime, task);
   if (taskTime <= new Date()) return;
 

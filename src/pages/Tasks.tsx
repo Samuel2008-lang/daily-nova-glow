@@ -52,7 +52,25 @@ const Tasks = () => {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("today");
   const [thumbCache, setThumbCache] = useState<Record<string, string>>({});
+  const [now, setNow] = useState(() => new Date());
   const { toast } = useToast();
+
+  // Keep the dashboard buckets current while the page stays open, and sync
+  // changes made by notification actions or another browser tab.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    const reloadTasks = () => setTasks(storage.getTasks());
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === "dailynova_tasks") reloadTasks();
+    };
+    window.addEventListener("dailynova:tasks-updated", reloadTasks);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("dailynova:tasks-updated", reloadTasks);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
 
   // Keep the home-screen widget and offline geofences in sync with reminders.
   useEffect(() => {
@@ -186,7 +204,7 @@ const Tasks = () => {
   }, [tasks, search]);
 
   const groups = useMemo(() => {
-    const byBucket = (bucket: ReturnType<typeof getReminderBucket>) => filtered.filter((task) => getReminderBucket(task) === bucket);
+    const byBucket = (bucket: ReturnType<typeof getReminderBucket>) => filtered.filter((task) => getReminderBucket(task, now) === bucket);
     return {
       today: sortByDue(byBucket("today")),
       upcoming: sortByDue(byBucket("upcoming")),
@@ -195,7 +213,7 @@ const Tasks = () => {
       unscheduled: sortNewest(byBucket("nodate")),
       completed: sortNewest(byBucket("completed")),
     };
-  }, [filtered]);
+  }, [filtered, now]);
 
   const renderCard = (task: Task) => {
     const thumbId = task.imageIds?.[0];
