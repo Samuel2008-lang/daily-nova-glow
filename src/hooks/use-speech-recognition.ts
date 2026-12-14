@@ -4,6 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
 import { extractCorrections, getSpeechCorrections, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
+import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 
 export { formatVoiceText } from "@/lib/speech-format";
 
@@ -91,6 +92,10 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
   }, [onResult]);
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
+    if (!requestSpeechProcessingDisclosure(
+      typeof window !== "undefined" ? window.localStorage : null,
+      () => window.confirm(SPEECH_DISCLOSURE_MESSAGE),
+    )) return;
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
 
@@ -132,7 +137,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
           partialListener.remove();
           stateListener.remove();
         };
-        await SpeechRecognition.start({ language: "en-US", maxResults: 1, partialResults: true, popup: false });
+        await SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false });
       } catch (err) {
         if (!stoppedRef.current) console.error("Native speech error:", err);
       }
@@ -219,6 +224,11 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
       stopFallbackRef.current = null;
     }
     const text = (fullTranscriptRef.current.trim() || latestInterimRef.current.trim());
+    if (!requestSpeechProcessingDisclosure(
+      typeof window !== "undefined" ? window.localStorage : null,
+      () => window.confirm(SPEECH_DISCLOSURE_MESSAGE),
+    )) return;
+
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
     capturedIndicesRef.current.clear();
@@ -253,7 +263,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
     const recognition = new SR();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = "en-US";
+    recognition.lang = getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined);
 
     recognition.onstart = () => {
       setIsListening(true);
