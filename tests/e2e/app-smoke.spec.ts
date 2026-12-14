@@ -61,7 +61,7 @@ test("More navigation opens accessibly and navigates to Notes", async ({ page })
   await moreButton.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Close more navigation menu" })).toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("link", { name: "Notes" }).click();
+  await page.locator("#daily-nova-more-menu").getByRole("link", { name: "Notes" }).click();
   await expect(page).toHaveURL(/\\/notes$/);
   await expect(page.locator("#root")).not.toBeEmpty();
 });
