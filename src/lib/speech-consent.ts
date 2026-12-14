@@ -16,7 +16,11 @@ export function requestSpeechProcessingDisclosure(
     // If storage is unavailable, ask again next time rather than assuming consent.
   }
 
-  if (!confirmDisclosure()) return false;
+  try {
+    if (!confirmDisclosure()) return false;
+  } catch {
+    return false;
+  }
 
   try {
     storage?.setItem(SPEECH_DISCLOSURE_KEY, "accepted");
