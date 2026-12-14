@@ -1274,11 +1274,11 @@ No merge to `main` has been made. Stage 5 remains in progress.
 The CI dependency audit still reports **43 total findings** (15 moderate, 23 high, 5 critical) and **11 production dependency-tree findings** (7 high, 4 critical). The audit log identifies vulnerable direct/transitive dependencies including Capacitor Android/iOS, `cross-spawn`, `tar`, and `zod`. A green CI run does not remove these findings. Do not use `npm audit fix --force` or copy the experimental dependency lockfile; a coordinated Capacitor compatibility review and tested lockfile remediation are still required.
 
 ### Stage 5 closure blockers
-1. **Dependency security:** targeted remediation and fresh audit are outstanding; critical/high production dependency findings remain.
+1. **Dependency security:** latest dependency remediation reduced the production dependency audit to zero findings. The full dependency tree still reports 10 moderate findings, all currently in development tooling (glob/minimatch chain); review and resolve or explicitly document these before production release.
 2. **Manual browser acceptance:** the owner still needs to open the preview and exercise core flows. No real interactive browser acceptance test has been completed in this session.
 3. **Speech engine evaluation:** no offline/online provider has been selected or integrated. Actual Nigerian-English accuracy, device performance, offline behaviour and storage impact require suitable device tests and owner approval before any provider integration.
 4. **Product regression/accessibility:** automated coverage has improved, but complete keyboard, responsive, screen-reader-relevant, dialog, backup/restore and cross-feature acceptance remains outstanding.
-5. **Known limitations:** speech correction learning now has a conservative safeguard, not exact insertion-range tracking; context-aware spoken punctuation remains unfinished. Dashboard Next Task still needs recurring-reminder occurrence handling reviewed against the scheduler.
+5. **Known limitations:** speech correction learning has a conservative safeguard, but exact insertion-range tracking remains open. Context-aware handling of the spoken word “period” is now implemented and has regression tests. Recurring-reminder occurrence handling has been aligned with the scheduler and covered by regression tests.
 
 ### Current boundaries
 - Web app scope only. Native APK, physical notification/alarm and biometric checks remain deferred until the owner explicitly reopens native scope.
@@ -1302,7 +1302,7 @@ The CI dependency audit still reports **43 total findings** (15 moderate, 23 hig
 
 ### Updated open items
 - Recurring reminder occurrence selection and stale rescheduling alignment are implemented and covered by the latest passing CI; remove the earlier note that this specific recurrence review is still outstanding.
-- Security remediation remains a blocker and must be done with a compatible, reproducible dependency lockfile; the previous experimental lockfile is not safe to reuse.
+- The earlier production dependency security blocker has been addressed in the latest lockfile: the production dependency audit is now at zero findings. Ten moderate development-tree findings remain, mainly glob/minimatch via tooling; do not confuse these with production dependency findings.
 - Remaining Stage 5 work still includes backup/restore and data-management regression coverage, accessibility and cross-feature interaction review, speech punctuation and exact insertion-range improvements, plus dependency tracing/removal for obsolete feedback/Premium paths.
 - Owner browser acceptance remains deliberately deferred until the complete Stage 5 candidate is ready. Do not ask the owner to test an interim preview.
 
@@ -1320,3 +1320,15 @@ The CI dependency audit still reports **43 total findings** (15 moderate, 23 hig
 - The previous audit baseline was 43 total findings (15 moderate, 23 high, 5 critical) and 11 production-tree findings (7 high, 4 critical). A new audit must be inspected after the final dependency lockfile is validated; do not assume the upgrades resolved every finding.
 
 **Stage 5 remains in progress.** No merge to `main` has been made.
+### Stage 5 work continued — search, tags, speech formatting and security update (2026-12-14)
+
+- Confirmed unified local search is implemented across Notes, Tasks, Habits, Diary and Journal. It searches title/body/category, groups by section, filters by section, sorts newest first and navigates to the selected record. The search filter logic has regression tests.
+- Confirmed tag support exists across all five content areas. Added a tag field to Notes and Habits, added free-text custom tags to reminders/tasks, and ensured the Tags screen opens the exact selected record through its entry query.
+- Context-aware spoken “period” handling is implemented in the speech formatter, with regression tests for ordinary noun phrases and clear sentence-boundary commands. This avoids treating every occurrence of “period” as punctuation.
+- Existing full backup/restore and Clear All Data regression suites cover malformed backups, conflict selection, IndexedDB round trips, transaction aborts, blocked database deletion and isolation of unrelated site storage.
+- Dependency remediation completed on a GitHub Actions runner. Both npm and Bun lockfiles were regenerated. The resulting npm audit reported 10 moderate findings in the development dependency tree (glob/minimatch through tooling); the production-only dependency audit is now zero findings. No high or critical production findings remain in that report.
+- The first CI attempts before lockfile regeneration failed because npm package metadata and the lockfile were temporarily out of sync. The regenerated lockfile fixes the mismatch. Bot-authored follow-up checks were marked action_required and did not execute, so the latest final application source has not yet received a fresh complete CI pass.
+- The latest application code changes include Notes/Habits custom tags, task custom tags, selected-tag deep-link navigation and context-aware punctuation. These changes still need a completed CI run before they are treated as verified.
+- The temporary lock-refresh and dependency-remediation workflows have been removed. No temporary automation is intended to remain in the branch.
+
+**Stage 5 remains in progress.** Remaining work includes completing a fresh CI run on the final lockfile/source state, reviewing the remaining 10 moderate development-tooling advisories, finishing exact insertion-range handling for learned speech corrections, and the final accessibility/cross-feature acceptance pass. Owner browser acceptance remains deferred until that candidate is complete. No changes have been merged to main.
