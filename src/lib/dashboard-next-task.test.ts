@@ -53,10 +53,10 @@ describe("Dashboard next upcoming task", () => {
       dueDate: "2026-12-12",
       dueTime: "09:00",
       repeat: { unit: "day", every: 1 },
-      duration: { type: "count", count: 3 },
+      duration: { type: "count", count: 4 },
     });
     expect(getNextUpcomingTask([repeating], now)?.id).toBe("limited");
-    expect(getNextUpcomingTask([repeating], new Date("2026-12-15T10:00:00"))).toBeUndefined();
+    expect(getNextUpcomingTask([repeating], new Date("2026-12-16T10:00:00"))).toBeUndefined();
   });
 
   it("respects the inclusive repeat-until date", () => {
@@ -66,7 +66,7 @@ describe("Dashboard next upcoming task", () => {
       repeat: { unit: "day", every: 1 },
       duration: { type: "until", until: "2026-12-14" },
     });
-    expect(getNextUpcomingTask([repeating], now)?.id).toBe("until");
+    expect(getNextUpcomingTask([repeating], new Date("2026-12-14T08:00:00"))?.id).toBe("until");
     expect(getNextUpcomingTask([repeating], new Date("2026-12-15T00:00:00"))).toBeUndefined();
   });
 
