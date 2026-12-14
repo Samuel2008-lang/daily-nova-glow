@@ -65,7 +65,7 @@ Create an agreed, ordered work plan. Do not begin significant implementation bef
 Establish an appropriate repeatable testing approach and automated checks before feature fixes. ChatGPT's use of TDD, BDD, and CDD is an internal working approach; do not impose these as extra process instructions on Lovable.
 
 ### Stage 5 — Fix Existing Problems
-**Status: In progress (2026-12-13; latest verification 2026-12-14).**
+**Status: Engineering scope closed (2026-12-14); release/browser acceptance remains separate and incomplete.**
 
 Fix agreed bugs and reliability, data, privacy/security, and performance problems while preserving working features and existing user data.
 
@@ -1373,3 +1373,36 @@ The owner has asked to wrap up Stage 5 without another full manual acceptance cy
 - Stage 5 engineering is closed on `setup/development-workspaces`; this does **not** certify release readiness or claim owner acceptance testing.
 - Keep `main` and `lovable/nova-development` unchanged. No merge or production release is authorised by this note.
 - If the owner later chooses to run the short release smoke test, fix any confirmed regressions before release. Otherwise, the known limitations above remain visible and deferred rather than silently represented as complete.
+
+## Stage 5 closeout — owner confirmation and final verification (2026-12-14)
+
+The owner has now explicitly asked to complete and wrap up Stage 5. This confirms the previously recorded decision to close the **web-scope engineering implementation** on `setup/development-workspaces`, without pretending that manual browser acceptance, native-device testing, or the known speech insertion-range limitation have been completed.
+
+### Final verified closeout commit
+- Commit: `52281313ad54f31466f79250a3453045af6e8b07` — [closeout commit](https://github.com/Samuel2008-lang/daily-nova-glow/commit/52281313ad54f31466f79250a3453045af6e8b07).
+- Daily Nova CI run [#49201712052](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49201712052): **success**.
+- Tests: **127 passed, 0 failed**, across 16 files.
+- Standalone FSIE TypeScript build: passed.
+- ESLint: **0 errors, 12 warnings**; remaining warnings are React Fast Refresh export-boundary warnings, not hook-dependency warnings.
+- Production web build and artifact upload: passed.
+- Dependency audit: **0 production dependency findings**; **10 moderate findings** remain in the development dependency tree (including tooling-related glob/minimatch and TypeScript ESLint dependencies). These remain maintenance debt and must be reviewed before future dependency upgrades.
+- Cloudflare Pages preview deployment run [#49201712072](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49201712072): **success**.
+- Preview URL: https://4c4c1e7f.daily-nova-glow.pages.dev
+- Branch preview alias: https://setup-development-workspaces.daily-nova-glow.pages.dev
+
+### Stage 5 engineering scope closed
+The approved web-scope implementation and automated regression work recorded in the preceding Stage 5 entries are closed on this branch. This includes the approved data-safety, backup/restore, PIN, reminder/task consistency, unified search, tags, minute-level time selection, Dashboard/Timeline, accessibility code changes, feedback/Premium cleanup, export, privacy, speech-formatting and dependency-remediation work.
+
+### Explicitly not claimed complete
+- Exact speech editor insertion-range attribution is not implemented. Conservative correction-learning safeguards remain; do not claim perfect attribution.
+- No interactive browser session or assistive-technology acceptance was performed by this GitHub workflow. Responsive layout, keyboard interaction, microphone permission/disclosure behaviour and end-to-end backup/restore still require a real-browser smoke test before release.
+- No Nigerian-English offline-model benchmark or online-provider integration was completed. No model/provider was selected; no paid speech API or automatic billing was introduced.
+- Native APK, physical alarms/notifications, biometric behaviour and device-specific tests remain outside the approved web-only scope.
+- Ten moderate development-tooling audit findings and 12 non-blocking Fast Refresh lint warnings remain recorded above.
+
+### Final boundary
+- **Stage 5 engineering: closed for the web scope on this branch.**
+- **Release readiness / owner acceptance: not certified.**
+- Stage 6 has not started.
+- No merge to `main`, no change to `lovable/nova-development`, and no production release was performed or authorised.
+
