@@ -1423,7 +1423,7 @@ The owner clarified that native APK testing should happen **when the web applica
 - Added the shared `insertSpeechAtRange` helper with regression coverage for caret insertion, selection replacement, word spacing, punctuation, stale-range clamping, and empty transcripts.
 - Implementation commit: `5c5f0caa21ae58bc7d2fce40cde1fb5b6eb623bc`.
 - Daily Nova CI [run #470](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49204842939): **success**. Test output: **133 passed, 0 failed**; FSIE package build passed; ESLint **0 errors / 12 existing Fast Refresh warnings**; production web build and artifact upload passed.
-- Daily Nova Web CI [run #?](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49204842950): **success**.
+- Daily Nova Web CI [passed](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49204842950).
 - Production dependency audit remains at **0 findings**. The full dependency tree retains **10 moderate development-tooling findings**; these are maintenance debt, not production dependency findings.
 
 ### Stage 5 decision and remaining release boundaries
