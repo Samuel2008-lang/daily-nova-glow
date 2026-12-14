@@ -1346,3 +1346,10 @@ The CI dependency audit still reports **43 total findings** (15 moderate, 23 hig
 - No changes have been merged to `main` or Lovable's branch. Native APK/device acceptance remains deferred by the owner-approved scope.
 
 **Stage 5 code candidate is ready for the owner's single end-to-end web acceptance pass.** Stage 5 is not marked closed until that acceptance is completed and any defects found are fixed. Remaining limitations are exact speech insertion-range attribution and the 10 moderate development-tooling advisories; neither is represented as resolved. Accessibility and cross-feature checks have automated/static coverage but still need real browser interaction and assistive-technology acceptance.
+### Final checkpoint — current branch head (2026-12-14)
+
+- Current branch head at this documentation update: `68a756c025bc894464539eacb98a92d9b2fd19ef`.
+- Final CI on that exact branch head [#49201034744](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49201034744): **success**; 127 tests across 16 files, FSIE build, lint (0 errors / 12 warnings), web production build and artifact upload all passed.
+- Final Cloudflare preview on the same branch head [#49201034740](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49201034740): **success**. Preview URL: https://edf0ee9e.daily-nova-glow.pages.dev. Branch alias: https://setup-development-workspaces.daily-nova-glow.pages.dev.
+- Final audit on that CI run: 10 moderate development-tree findings; production-only audit 0 findings.
+- This remains a web-only candidate. Do not claim native APK/device acceptance, real assistive-technology acceptance, or exact speech insertion-range attribution.
