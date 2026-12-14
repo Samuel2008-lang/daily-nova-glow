@@ -166,6 +166,18 @@ export function applyCorrectionsToText(text: string, corrections: SpeechCorrecti
 }
 
 /**
+ * Conservative gate for learning from an editor: only learn when the field
+ * was empty before dictation and the saved text has the same word count as
+ * the single dictated segment. This avoids treating pre-existing/manual text
+ * as if it were a correction to the transcript.
+ */
+export function isSafeSpeechCorrectionCandidate(heardText: string, savedText: string, initialContent: string): boolean {
+  if (initialContent.trim()) return false;
+  const heardCount = tokenizeWords(heardText).length;
+  return heardCount > 0 && heardCount === tokenizeWords(savedText).length;
+}
+
+/**
  * Diff what the mic produced against what the user actually saved and extract
  * learned phrase mappings. Word-level LCS alignment; conservative — only short
  * replaced runs (1–4 words each side) are recorded.
