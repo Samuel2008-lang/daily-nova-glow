@@ -1189,7 +1189,7 @@ An earlier FSIE test run failed because one new test expected a period before a 
 
 ### Important FSIE limitations
 - The initial formatter preserves the existing broad spoken-command behaviour. It is not yet context-aware; ordinary words such as "comma" or "period" can still be interpreted as commands in ambiguous contexts. This remains an open improvement with explicit test requirements.
-- The previously documented correction-learning boundary defect remains open: the current hook may compare an emitted speech segment against the entire editor content, including pre-existing or manually typed text. Do not describe silent learning as fully safe until session/insertion-range tracking and conservative tests are implemented.
+- Correction-learning risk is now mitigated with a conservative gate: learning is allowed only for a single dictated segment in a field that was empty before recognition, and only when the saved text has the same word count as the transcript. Existing content, repeated dictation sessions and obvious appended text are excluded. This is safer but not a complete insertion-range solution; equal-word-count manual edits can still be ambiguous, so exact editor-range tracking remains open.
 - No offline speech model was integrated or selected. No new online provider or hosted inference service was added.
 - CI success is not proof of real-browser microphone behaviour. Cloudflare preview and user-side browser testing remain outstanding.
 - Native APK, alarms, notifications and biometric physical-device tests remain deferred under the current web-only scope.
@@ -1243,3 +1243,13 @@ An earlier FSIE test run failed because one new test expected a period before a 
 8. Native APK, notification/alarm and biometric device tests remain outside current web-only scope and require the owner to reopen native scope.
 
 No merge to `main` has been made. Stage 5 remains in progress.
+
+
+### Stage 5 follow-up — speech correction safeguards and final verified preview (2026-12-14)
+
+- Added a conservative speech-correction learning gate. It records a new correction only when the editor was empty before the recognition session, exactly one speech segment was produced, and the saved text has the same word count as that segment. Existing editor content, repeated dictation sessions and obvious appended text are not used as correction evidence.
+- This reduces the earlier risk of learning from unrelated pre-existing content, but does not fully solve exact insertion-range tracking. Equal-word-count manual edits can still be ambiguous; keep that as an open item rather than claiming learning is completely safe.
+- Added regression tests for the conservative gate. Latest verified CI commit: `fb27980e795a27e0233b63f570cfa92ea839d314`.
+- CI run `49193064710`: success; 110 tests passed across 14 files, 0 failed; FSIE package build passed; ESLint 0 errors and 13 warnings (12 Fast Refresh export-boundary warnings plus one warning category to recheck in the latest log); production web build and artifact upload passed.
+- Cloudflare Pages preview run `49193064722`: success. Exact branch alias: https://setup-development-workspaces.daily-nova-glow.pages.dev. Unique deployment URL: https://b404b5c4.daily-nova-glow.pages.dev.
+- No merge to `main`; Stage 5 remains in progress until remaining audits and owner-side browser acceptance are complete.
