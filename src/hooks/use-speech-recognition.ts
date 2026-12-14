@@ -218,6 +218,8 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   const capturedIndicesRef = useRef<Set<number>>(new Set());
   const emittedRef = useRef<string[]>([]);
   const initialContentRef = useRef("");
+  const getCurrentTextRef = useRef(getCurrentText);
+  getCurrentTextRef.current = getCurrentText;
 
   // Compare what the mic produced with what the user finally saved, so the
   // personal corrections dictionary learns their own names, slang and spelling.
@@ -260,7 +262,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     }
 
     if (!confirmSpeechProcessingDisclosure()) return;
-    initialContentRef.current = getCurrentText?.() ?? "";
+    initialContentRef.current = getCurrentTextRef.current?.() ?? "";
 
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
