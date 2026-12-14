@@ -1,6 +1,6 @@
 # ForgeX Digital Personal Voice Engine — Architecture
 
-Status: approved product direction and package strategy; implementation and recognition-provider selection remain pending.
+Status: approved architecture; deterministic FSIE text-processing package is implemented and integrated with shared speech-recognition call sites. Recognition-provider selection and device-level accuracy evaluation remain pending.
 
 ## 1. Product direction
 
@@ -83,11 +83,11 @@ Learning safeguards:
 6. Preserve the user's final edit exactly. Never run correction or formatting passes over the text after editing begins.
 7. Keep learning data local to the app by default. Provide app-level data deletion/backup handling through the host application's existing data controls, not a new voice settings page.
 
-The precise confidence/repetition policy must be defined and unit-tested before implementation. Do not assume every difference between an initial transcript and a saved note is a correction.
+A conservative learning gate is implemented: learning is limited to a previously empty editor, one dictated segment, and matching word counts. This is a mitigation, not proof of exact insertion-range alignment; equal-word-count manual edits can still be ambiguous. Exact editor insertion-range tracking and a fully specified confidence/repetition policy remain open. Do not assume every difference between an initial transcript and a saved note is a correction.
 
 ## 6. App isolation and reuse
 
-The shared package contains reusable processing logic and provider interfaces. Each integrating app supplies its own local storage adapter/profile.
+The shared package contains reusable processing logic and provider interfaces. The current implementation includes the standalone deterministic TypeScript package `packages/fsie`, built separately in CI. FSIE performs text-in/text-out formatting and explicit learned corrections; it is not a speech-recognition model or hosted AI service. Each integrating app supplies its own local storage adapter/profile.
 
 Default isolation:
 - Daily Nova has its own personal vocabulary profile.
