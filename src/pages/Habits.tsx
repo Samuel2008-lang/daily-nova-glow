@@ -16,10 +16,12 @@ import DeleteConfirmation from "@/components/DeleteConfirmation";
 import { RotateCcw } from "lucide-react";
 import { HabitStreakCalendar } from "@/components/HabitStreakCalendar";
 import { calculateHabitStreak, getLocalDateString } from "@/lib/habit-streak";
+import { ensureTagExists } from "@/lib/tags";
 
 const Habits = () => {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [newHabit, setNewHabit] = useState("");
+  const [newHabitTag, setNewHabitTag] = useState("");
   const [trash, setTrash] = useState<DeletedHabit[]>(() => habitTrash.get());
   const [showTrash, setShowTrash] = useState(false);
   const [purgeId, setPurgeId] = useState<string | null>(null);
@@ -67,6 +69,7 @@ const Habits = () => {
     const habit: Habit = {
       id: Date.now().toString(),
       name: newHabit,
+      category: newHabitTag.trim() || undefined,
       completedDates: [],
       lastMarkedDate: undefined,
       streak: 0,
@@ -76,7 +79,9 @@ const Habits = () => {
     const updatedHabits = [habit, ...habits];
     setHabits(updatedHabits);
     storage.saveHabits(updatedHabits);
+    if (newHabitTag.trim()) ensureTagExists(newHabitTag);
     setNewHabit("");
+    setNewHabitTag("");
     toast({ title: "Habit added", description: "Start building your streak!" });
   };
 
@@ -224,6 +229,13 @@ const Habits = () => {
               <Plus className="w-4 h-4" />
             </Button>
           </div>
+          <Input
+            aria-label="Optional habit tag"
+            placeholder="Optional tag (e.g. Health, Learning, Faith)"
+            value={newHabitTag}
+            onChange={(event) => setNewHabitTag(event.target.value)}
+            className="mt-3 bg-background/50 border-border/50"
+          />
           {isListening && (
             <div className="flex items-center gap-2 mt-3 px-4 py-2 bg-accent/20 rounded-lg animate-pulse-glow">
               <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
