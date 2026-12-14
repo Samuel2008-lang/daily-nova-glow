@@ -1406,3 +1406,11 @@ The approved web-scope implementation and automated regression work recorded in 
 - Stage 6 has not started.
 - No merge to `main`, no change to `lovable/nova-development`, and no production release was performed or authorised.
 
+## Owner clarification — native APK testing is a later milestone (2026-12-14)
+
+The owner clarified that native APK testing should happen **when the web application is converted into an APK**. Therefore:
+- APK installation, native notification/alarm behaviour, biometric flows, and physical-device speech checks are **not Stage 5 blockers**.
+- When APK packaging begins, explicitly identify the APK build as the point at which the owner should be invited to test the native app. Do not ask for APK/device testing before an APK candidate exists.
+- This does not waive the separate web-preview checks: browser interaction, responsive layout, keyboard accessibility, speech permission/disclosure behaviour, and backup/restore still need web acceptance before claiming web release readiness.
+- Exact speech insertion-range attribution remains an identified implementation limitation unless it is implemented and regression-tested; do not silently mark it complete.
+
