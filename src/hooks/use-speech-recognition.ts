@@ -6,6 +6,19 @@ import { extractCorrections, getSpeechCorrections, recordSpeechCorrection } from
 import { processSpeechText } from "../../packages/fsie/src/index";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 
+function confirmSpeechProcessingDisclosure(): boolean {
+  let consentStorage: Pick<Storage, "getItem" | "setItem"> | null = null;
+  try {
+    if (typeof window !== "undefined") consentStorage = window.localStorage;
+  } catch {
+    // Ask without persistence if browser storage is blocked.
+  }
+  return requestSpeechProcessingDisclosure(
+    consentStorage,
+    () => typeof window !== "undefined" && window.confirm(SPEECH_DISCLOSURE_MESSAGE),
+  );
+}
+
 export { formatVoiceText } from "@/lib/speech-format";
 
 async function processWithFSIE(rawText: string): Promise<string> {
@@ -92,10 +105,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
   }, [onResult]);
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
-    if (!requestSpeechProcessingDisclosure(
-      typeof window !== "undefined" ? window.localStorage : null,
-      () => window.confirm(SPEECH_DISCLOSURE_MESSAGE),
-    )) return;
+    if (!confirmSpeechProcessingDisclosure()) return;
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
 
