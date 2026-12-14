@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
-import { extractCorrections, getSpeechCorrections, recordSpeechCorrection } from "@/lib/speech-corrections";
+import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 
@@ -36,6 +36,7 @@ interface UseSpeechRecognitionProps {
   continuous?: boolean;
   autoEnhance?: boolean;
   context?: string;
+  getCurrentText?: () => string;
 }
 
 type BrowserSpeechResult = { isFinal: boolean; 0: { transcript: string } };
@@ -62,12 +63,13 @@ type SpeechRecognitionWindow = Window & {
 /**
  * Native speech recognition using @capacitor-community/speech-recognition
  */
-const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
+const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const { toast } = useToast();
   const accumulatedRef = useRef<string>("");
   const emittedRef = useRef<string[]>([]);
+  const initialContentRef = useRef("");
   const listenerCleanupRef = useRef<(() => void) | null>(null);
   const stopFallbackRef = useRef<number | null>(null);
   const stoppedRef = useRef(false);
@@ -78,10 +80,9 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
   const learnCorrections = useCallback(async (finalText: string) => {
     const segments = emittedRef.current;
     emittedRef.current = [];
-    for (const segment of segments) {
-      for (const fix of extractCorrections(segment, finalText)) {
-        await recordSpeechCorrection(fix.heard, fix.corrected);
-      }
+    if (segments.length !== 1 || !isSafeSpeechCorrectionCandidate(segments[0], finalText, initialContentRef.current)) return;
+    for (const fix of extractCorrections(segments[0], finalText)) {
+      await recordSpeechCorrection(fix.heard, fix.corrected);
     }
   }, []);
 
@@ -106,6 +107,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
     if (!confirmSpeechProcessingDisclosure()) return;
+    initialContentRef.current = getCurrentText?.() ?? "";
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
 
@@ -196,7 +198,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void) => {
   return { isListening, isProcessing, isSupported: true, startListening, stopListening, learnCorrections };
 };
 
-const useWebSpeechRecognition = (onResult: (text: string) => void) => {
+const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSupported] = useState(() => {
@@ -219,10 +221,9 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
   const learnCorrections = useCallback(async (finalText: string) => {
     const segments = emittedRef.current;
     emittedRef.current = [];
-    for (const segment of segments) {
-      for (const fix of extractCorrections(segment, finalText)) {
-        await recordSpeechCorrection(fix.heard, fix.corrected);
-      }
+    if (segments.length !== 1 || !isSafeSpeechCorrectionCandidate(segments[0], finalText, initialContentRef.current)) return;
+    for (const fix of extractCorrections(segments[0], finalText)) {
+      await recordSpeechCorrection(fix.heard, fix.corrected);
     }
   }, []);
 
@@ -256,6 +257,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
     }
 
     if (!confirmSpeechProcessingDisclosure()) return;
+    initialContentRef.current = getCurrentText?.() ?? "";
 
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
@@ -360,11 +362,11 @@ const useWebSpeechRecognition = (onResult: (text: string) => void) => {
   return { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections };
 };
 
-export const useSpeechRecognition = ({ onResult }: UseSpeechRecognitionProps) => {
+export const useSpeechRecognition = ({ onResult, getCurrentText }: UseSpeechRecognitionProps) => {
   // Both implementations must be called on every render to preserve React's
   // hook order. Only the implementation matching the current platform is used.
-  const nativeRecognition = useNativeSpeechRecognition(onResult);
-  const webRecognition = useWebSpeechRecognition(onResult);
+  const nativeRecognition = useNativeSpeechRecognition(onResult, getCurrentText);
+  const webRecognition = useWebSpeechRecognition(onResult, getCurrentText);
 
   return Capacitor.isNativePlatform() ? nativeRecognition : webRecognition;
 };
