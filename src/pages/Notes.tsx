@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Plus, Mic, Calendar, ArrowLeft, ArrowRight, BookOpen, X, Edit2, Share2, Download, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import { haptics } from "@/lib/haptics";
 import { saveNoteFile, shareNoteFile, type NoteExportFormat } from "@/lib/note-export";
 import { pickFormat } from "@/components/FormatPicker";
 import { ensureTagExists } from "@/lib/tags";
+import { insertSpeechAtRange } from "@/lib/speech-insertion";
 
 const Notes = () => {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -30,11 +31,16 @@ const Notes = () => {
   const [emptyDatePromptOpen, setEmptyDatePromptOpen] = useState(false);
   const { toast } = useToast();
 
+  const noteEditorRef = useRef<HTMLTextAreaElement>(null);
   const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
-    onResult: (transcript) => {
-      setNoteContent((prev) => (prev ? prev + " " + transcript : transcript));
-    },
+    onResult: (transcript) => setNoteContent((prev) => (prev ? prev + " " + transcript : transcript)),
     getCurrentText: () => noteContent,
+    getInsertionRange: () => {
+      const editor = noteEditorRef.current;
+      const length = noteContent.length;
+      return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
+    },
+    onResultAtRange: (transcript, range) => setNoteContent((prev) => insertSpeechAtRange(prev, transcript, range)),
   });
 
   useEffect(() => {
@@ -318,7 +324,7 @@ const Notes = () => {
             onChange={(e) => setNoteTag(e.target.value)}
             className="mb-3 bg-background/50"
           />
-          <Textarea
+          <Textarea ref={noteEditorRef}
             placeholder="Start writing..."
             value={noteContent}
             onChange={(e) => setNoteContent(e.target.value)}
