@@ -2,6 +2,12 @@ import type { TaskDuration, TaskRepeat } from "@/lib/storage";
 
 type RepeatUnit = Exclude<TaskRepeat["unit"], "none">;
 
+export interface NextRepeatOccurrence {
+  date: Date;
+  /** Zero-based position in the original series; the initial date is 0. */
+  index: number;
+}
+
 const addOccurrence = (date: Date, unit: RepeatUnit, every: number): Date => {
   const next = new Date(date);
   switch (unit) {
@@ -27,16 +33,16 @@ const approximateIntervalMs = (unit: RepeatUnit, every: number): number => {
 };
 
 /**
- * Returns the first scheduled occurrence strictly after the supplied time.
- * Count includes the original occurrence. An until date includes that whole
- * local calendar day.
+ * Returns the first scheduled occurrence strictly after now, plus its index
+ * in the original series. Count includes the original occurrence. An until
+ * date includes that whole local calendar day.
  */
-export function getNextRepeatOccurrence(
+export function getNextRepeatOccurrenceInfo(
   start: Date,
   repeat: TaskRepeat | undefined,
   duration: TaskDuration | undefined,
   now: Date = new Date(),
-): Date | undefined {
+): NextRepeatOccurrence | undefined {
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(now.getTime())) return undefined;
 
   const count = duration?.type === "count" && Number.isFinite(duration.count) && (duration.count ?? 0) > 0
@@ -49,13 +55,15 @@ export function getNextRepeatOccurrence(
 
   const isRepeating = !!repeat && repeat.unit !== "none";
   if (!isRepeating) {
-    return start > now && (!until || start <= until) ? new Date(start) : undefined;
+    return start > now && (!until || start <= until)
+      ? { date: new Date(start), index: 0 }
+      : undefined;
   }
 
   const unit = repeat!.unit as RepeatUnit;
   const every = Number.isFinite(repeat!.every) ? Math.max(1, Math.floor(repeat!.every)) : 1;
   if (until && start > until) return undefined;
-  if (start > now) return new Date(start);
+  if (start > now) return { date: new Date(start), index: 0 };
 
   if (unit === "minute" || unit === "hour" || unit === "day" || unit === "week") {
     const estimate = Math.max(0, Math.floor((now.getTime() - start.getTime()) / approximateIntervalMs(unit, every)));
@@ -74,7 +82,7 @@ export function getNextRepeatOccurrence(
     }
     if (count !== undefined && index >= count) return undefined;
     if (until && candidate > until) return undefined;
-    return candidate;
+    return { date: candidate, index };
   }
 
   // Month/year stepping matches the native scheduler's calendar arithmetic.
@@ -87,5 +95,14 @@ export function getNextRepeatOccurrence(
     if (index > 100_000) return undefined;
   }
   if (until && candidate > until) return undefined;
-  return candidate;
+  return { date: candidate, index };
+}
+
+export function getNextRepeatOccurrence(
+  start: Date,
+  repeat: TaskRepeat | undefined,
+  duration: TaskDuration | undefined,
+  now: Date = new Date(),
+): Date | undefined {
+  return getNextRepeatOccurrenceInfo(start, repeat, duration, now)?.date;
 }
