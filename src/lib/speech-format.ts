@@ -11,8 +11,31 @@ export function formatVoiceText(input: string): string {
   let t = input.trim();
   if (!t) return t;
 
-  // Step 1 — spoken punctuation → symbols (word-boundary safe).
-  t = t.replace(/\b(full stop|period)\b/gi, ".");
+  // Step 1 — spoken punctuation → symbols. "Period" is an ordinary word
+  // much more often than an explicit command, so only convert it when the
+  // surrounding words look like a sentence boundary rather than a noun phrase.
+  const sentenceStarters = new Set([
+    "i", "we", "you", "he", "she", "it", "they", "this", "that", "these", "those",
+    "how", "what", "when", "where", "why", "who", "which", "can", "could", "would",
+    "should", "do", "does", "did", "is", "are", "was", "were", "then", "next",
+    "but", "and", "so", "however", "please", "tomorrow", "today",
+  ]);
+  const nonCommandPredecessors = new Set([
+    "a", "an", "the", "this", "that", "each", "every", "one", "another",
+    "long", "short", "whole", "certain", "specific", "historical", "same",
+    "in", "during", "for", "of", "after", "before", "over", "per",
+  ]);
+  t = t.replace(/\bperiod\b/gi, (word, offset: number, source: string) => {
+    const before = source.slice(0, offset).trimEnd();
+    const after = source.slice(offset + word.length).trimStart();
+    const previousWord = before.match(/[a-z]+$/i)?.[0]?.toLowerCase();
+    const nextWord = after.match(/^[a-z]+/i)?.[0]?.toLowerCase();
+    const clearEnd = !after;
+    const clearNextSentence = !!nextWord && sentenceStarters.has(nextWord);
+    const nounPhraseContext = !!previousWord && nonCommandPredecessors.has(previousWord);
+    return !nounPhraseContext && (clearEnd || clearNextSentence) ? "." : word;
+  });
+  t = t.replace(/\bfull stop\b/gi, ".");
   t = t.replace(/\bcomma\b/gi, ",");
   t = t.replace(/\bquestion mark\b/gi, "?");
   t = t.replace(/\bexclamation (mark|point)\b/gi, "!");
