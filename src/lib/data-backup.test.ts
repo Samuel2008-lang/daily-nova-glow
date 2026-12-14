@@ -9,6 +9,7 @@ import {
 } from "./data-backup";
 
 const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+const originalIndexedDB = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
 const values = new Map<string, string>();
 const mockLocalStorage = {
   get length() { return values.size; },
@@ -30,7 +31,124 @@ const makeBackup = (localStorage: Record<string, string>): DailyNovaBackup => ({
   notes: [],
 });
 
-afterEach(() => values.clear());
+
+
+type FakeStoreState = { keyPath: string; records: Map<string, unknown> };
+type FakeDatabaseState = { version: number; stores: Map<string, FakeStoreState> };
+
+class FakeIndexedDB {
+  private databasesByName = new Map<string, FakeDatabaseState>();
+  failNextReadTransaction = false;
+
+  seed(database: string, store: string, keyPath: string, records: unknown[]) {
+    let state = this.databasesByName.get(database);
+    if (!state) {
+      state = { version: 1, stores: new Map() };
+      this.databasesByName.set(database, state);
+    }
+    state.stores.set(store, {
+      keyPath,
+      records: new Map(records.map((record) => [
+        String((record as Record<string, unknown>)[keyPath]),
+        record,
+      ])),
+    });
+  }
+
+  clearStore(database: string, store: string) {
+    this.databasesByName.get(database)?.stores.get(store)?.records.clear();
+  }
+
+  readStore(database: string, store: string): unknown[] {
+    return [...(this.databasesByName.get(database)?.stores.get(store)?.records.values() ?? [])];
+  }
+
+  databases = async () => [...this.databasesByName.keys()].map((name) => ({ name }));
+
+  open = (name: string, requestedVersion?: number) => {
+    const request: Record<string, any> = {};
+    queueMicrotask(() => {
+      let state = this.databasesByName.get(name);
+      const oldVersion = state?.version ?? 0;
+      if (!state) {
+        state = { version: 0, stores: new Map() };
+        this.databasesByName.set(name, state);
+      }
+      const version = requestedVersion ?? Math.max(1, state.version);
+      const dbState = state;
+      const db: Record<string, any> = {
+        name,
+        get version() { return dbState.version; },
+        objectStoreNames: {
+          contains: (storeName: string) => dbState.stores.has(storeName),
+        },
+        createObjectStore: (storeName: string, options: { keyPath: string }) => {
+          dbState.stores.set(storeName, { keyPath: options.keyPath, records: new Map() });
+          return { createIndex: () => undefined };
+        },
+        transaction: (storeName: string) => {
+          const store = dbState.stores.get(storeName);
+          if (!store) throw new Error(`Missing store: ${storeName}`);
+          const tx: Record<string, any> = { error: null };
+          let completionScheduled = false;
+          const scheduleComplete = () => {
+            if (completionScheduled) return;
+            completionScheduled = true;
+            queueMicrotask(() => tx.oncomplete?.());
+          };
+          tx.objectStore = () => ({
+            getAll: () => {
+              const getAll: Record<string, any> = {};
+              queueMicrotask(() => {
+                getAll.result = [...store.records.values()];
+                getAll.onsuccess?.();
+                if (this.failNextReadTransaction) {
+                  this.failNextReadTransaction = false;
+                  queueMicrotask(() => {
+                    tx.error = new Error("Simulated IndexedDB read transaction abort");
+                    tx.onabort?.();
+                  });
+                } else {
+                  scheduleComplete();
+                }
+              });
+              return getAll;
+            },
+            put: (record: unknown) => {
+              const key = String((record as Record<string, unknown>)[store.keyPath]);
+              store.records.set(key, record);
+              scheduleComplete();
+            },
+          });
+          return tx;
+        },
+        close: () => undefined,
+      };
+      request.result = db;
+      if (version > oldVersion) {
+        dbState.version = version;
+        request.onupgradeneeded?.({ oldVersion });
+      }
+      request.onsuccess?.();
+    });
+    return request;
+  };
+
+  deleteDatabase = (name: string) => {
+    const request: Record<string, any> = {};
+    queueMicrotask(() => {
+      this.databasesByName.delete(name);
+      request.onsuccess?.();
+    });
+    return request;
+  };
+}
+
+afterEach(() => {
+  values.clear();
+  if (originalIndexedDB) Object.defineProperty(globalThis, "indexedDB", originalIndexedDB);
+  else Reflect.deleteProperty(globalThis, "indexedDB");
+});
 afterAll(() => {
   if (originalLocalStorage) Object.defineProperty(globalThis, "localStorage", originalLocalStorage);
   else Reflect.deleteProperty(globalThis, "localStorage");
@@ -104,5 +222,44 @@ describe("full backup validation and merge", () => {
 
     await restoreFullBackup(backup, { [preview.conflicts[0].id]: "backup" });
     expect(JSON.parse(mockLocalStorage.getItem("dailynova_notes") || "[]")).toEqual([{ id: "restored" }]);
+  });
+});
+
+
+describe("IndexedDB backup and restore", () => {
+  it("round-trips reminder images and local speech corrections", async () => {
+    const fake = new FakeIndexedDB();
+    fake.seed("dailynova_reminder_images", "images", "id", [
+      { id: "image-1", dataUrl: "data:image/png;base64,AA==" },
+    ]);
+    fake.seed("dailynova_speech", "speech_user_corrections", "heard_phrase", [
+      { heard_phrase: "forgex", corrected_phrase: "ForgeX", count: 2, updated_at: "2026-12-14T00:00:00.000Z" },
+    ]);
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: fake });
+
+    const backup = await createFullBackup();
+    expect(backup.indexedDB).toHaveLength(2);
+    expect(backup.indexedDB[0].records).toHaveLength(1);
+    expect(backup.indexedDB[1].records).toHaveLength(1);
+
+    fake.clearStore("dailynova_reminder_images", "images");
+    fake.clearStore("dailynova_speech", "speech_user_corrections");
+    const result = await restoreFullBackup(backup);
+
+    expect(result.failures).toEqual([]);
+    expect(result.addedRecords).toBe(2);
+    expect(fake.readStore("dailynova_reminder_images", "images")).toEqual(backup.indexedDB[0].records);
+    expect(fake.readStore("dailynova_speech", "speech_user_corrections")).toEqual(backup.indexedDB[1].records);
+  });
+
+  it("rejects a backup when an IndexedDB read transaction aborts", async () => {
+    const fake = new FakeIndexedDB();
+    fake.seed("dailynova_reminder_images", "images", "id", [
+      { id: "image-1", dataUrl: "data:image/png;base64,AA==" },
+    ]);
+    fake.failNextReadTransaction = true;
+    Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: fake });
+
+    await expect(createFullBackup()).rejects.toThrow("Simulated IndexedDB read transaction abort");
   });
 });
