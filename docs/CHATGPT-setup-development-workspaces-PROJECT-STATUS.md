@@ -1253,3 +1253,37 @@ No merge to `main` has been made. Stage 5 remains in progress.
 - CI run `49193064710`: success; 110 tests passed across 14 files, 0 failed; FSIE package build passed; ESLint 0 errors and 13 warnings (12 Fast Refresh export-boundary warnings plus one warning category to recheck in the latest log); production web build and artifact upload passed.
 - Cloudflare Pages preview run `49193064722`: success. Exact branch alias: https://setup-development-workspaces.daily-nova-glow.pages.dev. Unique deployment URL: https://b404b5c4.daily-nova-glow.pages.dev.
 - No merge to `main`; Stage 5 remains in progress until remaining audits and owner-side browser acceptance are complete.
+
+## Stage 5 verification update — 2026-12-14
+
+**Latest verified application commit:** `4016adda269ac8f1bd6993b29d69997c894df818` on `setup/development-workspaces`.
+
+### Automated verification
+- Daily Nova CI run [#49193240831](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49193240831): **success**.
+- Unit tests: **110 passed, 0 failed**.
+- Standalone FSIE package build: passed.
+- ESLint: **0 errors, 12 warnings**. The remaining warnings are Fast Refresh export warnings; the last React Hooks dependency warning was fixed in commit `4016adda`.
+- Production web build: passed.
+- Web build artifact upload: passed.
+- Cloudflare Pages preview run [#49193240851](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49193240851): **success**.
+- Latest preview alias: https://setup-development-workspaces.daily-nova-glow.pages.dev
+- Unique deployment URL: https://a9420e9d.daily-nova-glow.pages.dev
+- This is a web preview deployment, not a native APK or physical-device test.
+
+### Verified remaining security findings
+The CI dependency audit still reports **43 total findings** (15 moderate, 23 high, 5 critical) and **11 production dependency-tree findings** (7 high, 4 critical). The audit log identifies vulnerable direct/transitive dependencies including Capacitor Android/iOS, `cross-spawn`, `tar`, and `zod`. A green CI run does not remove these findings. Do not use `npm audit fix --force` or copy the experimental dependency lockfile; a coordinated Capacitor compatibility review and tested lockfile remediation are still required.
+
+### Stage 5 closure blockers
+1. **Dependency security:** targeted remediation and fresh audit are outstanding; critical/high production dependency findings remain.
+2. **Manual browser acceptance:** the owner still needs to open the preview and exercise core flows. No real interactive browser acceptance test has been completed in this session.
+3. **Speech engine evaluation:** no offline/online provider has been selected or integrated. Actual Nigerian-English accuracy, device performance, offline behaviour and storage impact require suitable device tests and owner approval before any provider integration.
+4. **Product regression/accessibility:** automated coverage has improved, but complete keyboard, responsive, screen-reader-relevant, dialog, backup/restore and cross-feature acceptance remains outstanding.
+5. **Known limitations:** speech correction learning now has a conservative safeguard, not exact insertion-range tracking; context-aware spoken punctuation remains unfinished. Dashboard Next Task still needs recurring-reminder occurrence handling reviewed against the scheduler.
+
+### Current boundaries
+- Web app scope only. Native APK, physical notification/alarm and biometric checks remain deferred until the owner explicitly reopens native scope.
+- Browser reminders remain intentionally unsupported.
+- No AI assistant, cloud sync, encryption-at-rest implementation, or speech-provider integration has been added.
+- No changes have been merged to `main` or Lovable's branch.
+
+**Stage 5 remains in progress and is not being marked complete.** Close it only after the remaining security and acceptance gates are resolved or explicitly risk-accepted by the owner, with all limitations documented. Stage 6 has not started.
