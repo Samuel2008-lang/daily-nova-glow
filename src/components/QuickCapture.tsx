@@ -72,7 +72,7 @@ const QuickCapture = () => {
     setText((prev) => (prev ? `${prev} ${transcript}` : transcript).trim());
     setAutoDetected(true);
   };
-  const speech = useSpeechRecognition({ onResult: handleSpeechResult });
+  const speech = useSpeechRecognition({ onResult: handleSpeechResult, getCurrentText: () => text });
   const { learnCorrections } = speech;
 
   useEffect(() => {
