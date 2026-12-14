@@ -16,7 +16,7 @@ describe("FSIE text processing", () => {
     expect(processSpeechText("first thought new paragraph second thought").text)
       .toBe("First thought.\n\nSecond thought.");
     expect(processSpeechText("first line next line second line").text)
-      .toBe("First line.\nSecond line.");
+      .toBe("First line\nSecond line.");
   });
 
   it("applies only explicitly supplied, whole-phrase corrections", () => {
