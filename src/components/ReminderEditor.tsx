@@ -129,6 +129,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
 
   const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (t) => setMemo((prev) => (prev ? prev + " " + t : t)),
+    getCurrentText: () => memo,
   });
 
   type ReminderPreset = "1h" | "07" | "12" | "18" | "22";
