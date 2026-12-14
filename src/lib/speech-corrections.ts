@@ -192,8 +192,27 @@ export function applyCorrectionsToText(text: string, corrections: SpeechCorrecti
  */
 export function isSafeSpeechCorrectionCandidate(heardText: string, savedText: string, initialContent: string): boolean {
   if (initialContent.trim()) return false;
-  const heardCount = tokenizeWords(heardText).length;
-  return heardCount > 0 && heardCount === tokenizeWords(savedText).length;
+  const heard = tokenizeWords(heardText);
+  const saved = tokenizeWords(savedText);
+  if (heard.length === 0 || heard.length !== saved.length) return false;
+
+  // Require at least one stable word anchor and a local correction run.
+  // Equal word counts alone are not enough: a complete same-length rewrite
+  // could otherwise be mislearned as a transcription correction.
+  const heardNorm = heard.map(normToken);
+  const savedNorm = saved.map(normToken);
+  let previous = new Array(savedNorm.length + 1).fill(0);
+  for (const heardWord of heardNorm) {
+    const current = new Array(savedNorm.length + 1).fill(0);
+    for (let j = 1; j <= savedNorm.length; j++) {
+      current[j] = heardWord === savedNorm[j - 1]
+        ? previous[j - 1] + 1
+        : Math.max(previous[j], current[j - 1]);
+    }
+    previous = current;
+  }
+
+  return previous[savedNorm.length] > 0 && extractCorrections(heardText, savedText).length > 0;
 }
 
 /**
