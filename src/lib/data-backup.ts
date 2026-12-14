@@ -103,13 +103,30 @@ const readExistingStore = async (database: string, store: string): Promise<unkno
       try {
         const transaction = db.transaction(store, "readonly");
         const getAll = transaction.objectStore(store).getAll();
-        getAll.onsuccess = () => resolve(getAll.result || []);
-        getAll.onerror = () => reject(getAll.error || new Error("Could not read local database"));
-        transaction.oncomplete = () => db.close();
-        transaction.onerror = () => {
+        let records: unknown[] = [];
+        let settled = false;
+
+        const fail = (error: unknown) => {
+          if (settled) return;
+          settled = true;
           db.close();
-          reject(transaction.error || new Error("Could not read local database"));
+          reject(error instanceof Error ? error : new Error("Could not read local database"));
         };
+
+        // A request can succeed before its transaction later aborts. Do not
+        // report a complete backup until the entire read transaction commits.
+        getAll.onsuccess = () => {
+          records = Array.isArray(getAll.result) ? getAll.result : [];
+        };
+        getAll.onerror = () => fail(getAll.error || new Error("Could not read local database"));
+        transaction.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          db.close();
+          resolve(records);
+        };
+        transaction.onerror = () => fail(transaction.error || new Error("Could not read local database"));
+        transaction.onabort = () => fail(transaction.error || new Error("Local database read was cancelled"));
       } catch (error) {
         db.close();
         reject(error);
