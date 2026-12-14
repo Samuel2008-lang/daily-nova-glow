@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, it } from "bun:test";
 import {
   DAILY_NOVA_BACKUP_FORMAT,
   DAILY_NOVA_BACKUP_VERSION,
+  createFullBackup,
   parseFullBackup,
   previewFullBackup,
   restoreFullBackup,
