@@ -499,3 +499,14 @@ ForgeX may research open-source pretrained speech-recognition models for possibl
 
 **Status:** This is a product policy and research direction only. No online model, provider, hosting service, training pipeline, or integration has been selected or approved. The existing default device/browser recognition route and optional single offline-model plan remain unchanged.
 
+
+
+## Implementation update — disclosure and locale handling (2026-12-14)
+
+- Daily Nova now shows a first-use disclosure before starting native or browser speech recognition and before the platform microphone permission request. It explains that the device/browser recognition provider may process audio off-device depending on provider and settings, may require internet, and is not operated by Daily Nova.
+- Only an explicit acceptance is remembered, in app-local storage. Declining prevents recognition from starting. If storage cannot be accessed, the app asks again rather than assuming consent.
+- The shared recognition hook uses the device/browser locale instead of hard-coding `en-US`. Examples such as `en-NG`, `fr-CA`, and `yo-NG` are preserved as valid locales; invalid or absent locale falls back to `en-US`.
+- The default route is still native/device recognition on native platforms and browser Web Speech where supported. There is no silent fallback between recognition providers.
+- Tests cover first-use disclosure, remembered acceptance, declined consent, storage failure, and locale selection.
+- This disclosure uses a platform confirmation prompt as an interim shared implementation. A dedicated in-app accessible disclosure UI may be considered during Stage 7 design review; do not remove the disclosure.
+- No offline recognition model was selected or integrated. Whisper Tiny Multilingual remains an evaluation candidate only. FSIE remains separate from all recognition providers.
