@@ -164,7 +164,7 @@ const Quotes = () => {
 
     setIsLoading(true);
     try {
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\\/+$/, "");
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
       const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
       if (!supabaseUrl || !supabaseKey) throw new Error("The quote service is not configured.");
       const response = await fetch(`${supabaseUrl}/functions/v1/fetch-quotes`, {
