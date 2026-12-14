@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import {useState, useEffect, useRef} from "react";
 import { Plus, Trash2, Check, Mic, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { RotateCcw } from "lucide-react";
 import { HabitStreakCalendar } from "@/components/HabitStreakCalendar";
 import { calculateHabitStreak, getLocalDateString } from "@/lib/habit-streak";
 import { ensureTagExists } from "@/lib/tags";
+import { insertSpeechAtRange } from "@/lib/speech-insertion";
 
 const Habits = () => {
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -28,11 +29,16 @@ const Habits = () => {
   const [highlightedHabitId, setHighlightedHabitId] = useState<string | null>(null);
   const { toast } = useToast();
 
+  const habitEditorRef = useRef<HTMLInputElement>(null);
   const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
-    onResult: (transcript) => {
-      setNewHabit((prev) => (prev ? (prev + " " + transcript).trim() : transcript));
-    },
+    onResult: (transcript) => setNewHabit((prev) => (prev ? prev + " " + transcript : transcript)),
     getCurrentText: () => newHabit,
+    getInsertionRange: () => {
+      const editor = habitEditorRef.current;
+      const length = newHabit.length;
+      return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
+    },
+    onResultAtRange: (transcript, range) => setNewHabit((prev) => insertSpeechAtRange(prev, transcript, range)),
   });
 
   useEffect(() => {
@@ -205,7 +211,7 @@ const Habits = () => {
         <Card className="glass glow-pink p-6 mb-8">
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Input
+              <Input ref={habitEditorRef}
                 placeholder="Add a new habit or use voice..."
                 value={newHabit}
                 onChange={(e) => setNewHabit(e.target.value)}
