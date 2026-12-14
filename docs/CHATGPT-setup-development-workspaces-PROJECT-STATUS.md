@@ -1332,3 +1332,17 @@ The CI dependency audit still reports **43 total findings** (15 moderate, 23 hig
 - The temporary lock-refresh and dependency-remediation workflows have been removed. No temporary automation is intended to remain in the branch.
 
 **Stage 5 remains in progress.** Remaining work includes completing a fresh CI run on the final lockfile/source state, reviewing the remaining 10 moderate development-tooling advisories, finishing exact insertion-range handling for learned speech corrections, and the final accessibility/cross-feature acceptance pass. Owner browser acceptance remains deferred until that candidate is complete. No changes have been merged to main.
+### Stage 5 verification — final code candidate checkpoint (2026-12-14)
+
+- Latest application source commit: `3ae61535faf5760e8aa4dc067fc3e7b9a882c66a` on `setup/development-workspaces`.
+- Latest full CI run [#49200873524](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49200873524): **success**. It reports **127 tests across 16 files**, FSIE build passed, ESLint **0 errors / 12 warnings**, and production web build passed.
+- Latest web build check [#49200878640](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49200878640): **success**.
+- Latest Cloudflare Pages preview run [#49200873461](https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49200873461): **success**. Unique preview: https://9a777818.daily-nova-glow.pages.dev. Branch alias: https://setup-development-workspaces.daily-nova-glow.pages.dev.
+- npm audit totals: 10 moderate, 0 high, 0 critical; production-only audit: **0 findings**. The remaining 10 moderate findings are in development tooling (glob/minimatch chain), not production dependencies.
+- Note PDF export now uses the shared multi-page PDF builder; regression tests verify three-page output and content beyond the first page is retained.
+- Speech correction learning now requires a stable unchanged-word anchor plus a local correction run, in addition to the earlier single-segment/empty-editor/equal-word-count safeguards. Full same-length rewrites with no unchanged words are rejected. Exact editor insertion-range tracking is still not implemented.
+- Notes, Habits and Tasks now support custom tags; Diary and Journal already supported tags. Unified local search spans all five sections, and the Tags screen opens the exact selected record.
+- Removed obsolete Supabase client integration and outdated feedback-service policy wording. The current app source contains no Supabase SDK dependency or Premium/subscription/ad-removal interface references in the audited app shell/settings/navigation/ad components. AdMob monetisation itself remains as previously approved.
+- No changes have been merged to `main` or Lovable's branch. Native APK/device acceptance remains deferred by the owner-approved scope.
+
+**Stage 5 code candidate is ready for the owner's single end-to-end web acceptance pass.** Stage 5 is not marked closed until that acceptance is completed and any defects found are fixed. Remaining limitations are exact speech insertion-range attribution and the 10 moderate development-tooling advisories; neither is represented as resolved. Accessibility and cross-feature checks have automated/static coverage but still need real browser interaction and assistive-technology acceptance.
