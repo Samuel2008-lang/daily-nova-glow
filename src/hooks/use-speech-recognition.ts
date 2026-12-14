@@ -37,6 +37,8 @@ interface UseSpeechRecognitionProps {
   autoEnhance?: boolean;
   context?: string;
   getCurrentText?: () => string;
+  getInsertionRange?: () => { start: number; end: number };
+  onResultAtRange?: (transcript: string, range: { start: number; end: number }) => void;
 }
 
 type BrowserSpeechResult = { isFinal: boolean; 0: { transcript: string } };
@@ -63,7 +65,7 @@ type SpeechRecognitionWindow = Window & {
 /**
  * Native speech recognition using @capacitor-community/speech-recognition
  */
-const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string) => {
+const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => { start: number; end: number }, onResultAtRange?: (text: string, range: { start: number; end: number }) => void) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const { toast } = useToast();
@@ -72,6 +74,12 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const initialContentRef = useRef("");
   const getCurrentTextRef = useRef(getCurrentText);
   getCurrentTextRef.current = getCurrentText;
+  const getInsertionRangeRef = useRef(getInsertionRange);
+  getInsertionRangeRef.current = getInsertionRange;
+  const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
+  const getInsertionRangeRef = useRef(getInsertionRange);
+  getInsertionRangeRef.current = getInsertionRange;
+  const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
   const listenerCleanupRef = useRef<(() => void) | null>(null);
   const stopFallbackRef = useRef<number | null>(null);
   const stoppedRef = useRef(false);
@@ -101,15 +109,21 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
     if (raw) {
       const processed = await processWithFSIE(raw);
       emittedRef.current.push(processed);
-      onResult(processed);
+      const range = capturedInsertionRangeRef.current;
+      if (range && onResultAtRange) onResultAtRange(processed, range);
+      else onResult(processed);
+      capturedInsertionRangeRef.current = null;
     }
     setIsListening(false);
     setIsProcessing(false);
-  }, [onResult]);
+  }, [onResult, onResultAtRange]);
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
     if (!confirmSpeechProcessingDisclosure()) return;
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
+    const capturedRange = getInsertionRangeRef.current?.();
+    const contentLength = initialContentRef.current.length;
+    capturedInsertionRangeRef.current = capturedRange ? { start: Math.max(0, Math.min(contentLength, capturedRange.start)), end: Math.max(0, Math.min(contentLength, capturedRange.end)) } : { start: contentLength, end: contentLength };
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
 
@@ -200,7 +214,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   return { isListening, isProcessing, isSupported: true, startListening, stopListening, learnCorrections };
 };
 
-const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string) => {
+const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => { start: number; end: number }, onResultAtRange?: (text: string, range: { start: number; end: number }) => void) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSupported] = useState(() => {
@@ -252,8 +266,11 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     setIsProcessing(false);
     const finalText = await processWithFSIE(text);
     emittedRef.current.push(finalText);
-    onResult(finalText);
-  }, [onResult]);
+    const range = capturedInsertionRangeRef.current;
+    if (range && onResultAtRange) onResultAtRange(finalText, range);
+    else onResult(finalText);
+    capturedInsertionRangeRef.current = null;
+  }, [onResult, onResultAtRange]);
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
     if (!isSupported) {
@@ -263,6 +280,9 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
 
     if (!confirmSpeechProcessingDisclosure()) return;
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
+    const capturedRange = getInsertionRangeRef.current?.();
+    const contentLength = initialContentRef.current.length;
+    capturedInsertionRangeRef.current = capturedRange ? { start: Math.max(0, Math.min(contentLength, capturedRange.start)), end: Math.max(0, Math.min(contentLength, capturedRange.end)) } : { start: contentLength, end: contentLength };
 
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
@@ -367,11 +387,11 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   return { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections };
 };
 
-export const useSpeechRecognition = ({ onResult, getCurrentText }: UseSpeechRecognitionProps) => {
+export const useSpeechRecognition = ({ onResult, getCurrentText, getInsertionRange, onResultAtRange }: UseSpeechRecognitionProps) => {
   // Both implementations must be called on every render to preserve React's
   // hook order. Only the implementation matching the current platform is used.
-  const nativeRecognition = useNativeSpeechRecognition(onResult, getCurrentText);
-  const webRecognition = useWebSpeechRecognition(onResult, getCurrentText);
+  const nativeRecognition = useNativeSpeechRecognition(onResult, getCurrentText, getInsertionRange, onResultAtRange);
+  const webRecognition = useWebSpeechRecognition(onResult, getCurrentText, getInsertionRange, onResultAtRange);
 
   return Capacitor.isNativePlatform() ? nativeRecognition : webRecognition;
 };
