@@ -2,7 +2,7 @@
 
 > **Purpose:** This is the central handover record for Daily Nova work carried out by ChatGPT and decisions agreed with the project owner. Update it after each meaningful work session so a new chat can continue without asking the owner to repeat established information.
 >
-> **Last updated:** 2026-12-13
+> **Last updated:** 2026-12-14
 > **Record owner:** ChatGPT only
 > **Dedicated branch:** `setup/development-workspaces`
 > **File:** `docs/CHATGPT-setup-development-workspaces-PROJECT-STATUS.md`
@@ -16,7 +16,7 @@
 - **App development stage:** Stage 5, as reported by the project owner. Do not confuse the app's own stages with ChatGPT's separate development plan.
 - **App Stage 5 context:** The existing repository roadmap refers to Phase 5 reminder work, including reminder dashboard categories, pause/resume controls, and native-device verification. Confirm the exact current completion state during the audit; do not assume every checklist item is complete.
 - **ChatGPT development plan:** Stages 0–4 completed; Stage 5 (Fix Existing Problems) is underway.
-- **Current activity:** Stage 5 has a broad implementation batch on `setup/development-workspaces`. Latest verified CI run `49075705962` passed 81 tests, ESLint with 0 errors (20 warnings), and the production web build. Remaining test gaps, dependency vulnerabilities, speech-provider selection, and manual browser verification are recorded below.
+- **Current activity:** Stage 5 implementation is underway on `setup/development-workspaces`. The first standalone FSIE text-processing package has been added and integrated into the shared native/browser recognition hook. Latest verified CI run `49191718467` passed 96 tests across 12 files, built the standalone FSIE package, passed ESLint (0 errors, 12 warnings), built the web app, and uploaded the build artifact. Core data reliability fixes, session-safe correction learning, dependency remediation, and browser QA remain open.
 - **Current scope:** Web app only. Android APK builds, Android/iOS packaging, and mobile releases are deferred until the web app is complete and the owner reopens that scope.
 - **No production changes:** Do not merge to or directly modify `main` without the owner's explicit approval.
 
@@ -1152,4 +1152,54 @@ Prohibited training sources include users' Notes, Diary, Journal, Tasks, Habits,
 ForgeX may evaluate open-source pretrained speech-recognition models as a basis for a future online recognition service or model adaptation, provided each candidate's licence permits the intended use, including commercial use if applicable. Review licence terms, attribution/share-alike obligations, model and dataset provenance, and any separate training-data restrictions before adoption. Evaluate accuracy (especially Nigerian English), latency, reliability, privacy, infrastructure/hosting costs, and maintenance. Open-source software/model weights do not make online hosting or operation automatically free.
 
 No model, provider, hosting service, training pipeline, or integration is selected or authorised by this decision. This does not change the current default device/browser recognition route or the optional single offline-model plan.
+
+
+
+## Stage 5 implementation update — 2026-12-14
+
+### Repository position
+- Active branch: `setup/development-workspaces`.
+- No changes were made to `main`; no merge was performed.
+- Stage 5 remains **in progress**. Do not mark it complete based on the initial FSIE work or passing CI.
+
+### First FSIE implementation batch
+- Added standalone package under `packages/fsie/`, package name `@forgex/fsie`, version `0.1.0`.
+- Added deterministic text-in/text-out API: `processSpeechText(input, options?)`.
+- API handles the current supported spoken punctuation/layout phrases, spacing, sentence capitalisation, and explicitly supplied phrase corrections. It returns processed text and the correction rules that actually matched.
+- FSIE itself does not capture audio, perform speech recognition, load a model, access storage, make network calls, host a service, or train on user content.
+- Daily Nova's shared `src/hooks/use-speech-recognition.ts` now routes both native and browser recognition output through FSIE. Existing app-specific correction data is read by the host hook and passed into FSIE; FSIE does not persist it.
+- ForgeX SR remains a separate possible future recognition product/model. Whisper Tiny Multilingual remains a separate optional recognition candidate; neither is part of FSIE or integrated.
+- Added package tests, package README, and `docs/FSIE-ARCHITECTURE.md`.
+- Added root command `npm run build:fsie` and a CI step to compile the standalone package.
+- No package publication or public registry release occurred.
+
+### Verified CI
+Latest verified run:
+- Run: `49191718467`
+- URL: https://github.com/Samuel2008-lang/daily-nova-glow/actions/runs/49191718467
+- Result: success.
+- 96 tests passed across 12 files; 0 failed.
+- Standalone FSIE TypeScript package build passed.
+- ESLint: 0 errors, 12 existing Fast Refresh warnings.
+- Production web build passed and build artifact uploaded.
+- The build still reports existing Capacitor dynamic-import/chunk warnings and GitHub Actions Node runtime deprecation warnings.
+- Latest audit snapshot remains 43 total dependency findings (15 moderate, 23 high, 5 critical), including 11 production-tree findings (7 high, 4 critical). This batch did not remediate dependency vulnerabilities.
+
+An earlier FSIE test run failed because one new test expected a period before a single line break. The assertion was corrected to match the established behaviour; the subsequent full CI run above passed. Do not conceal that initial test failure when explaining the test-driven process.
+
+### Important FSIE limitations
+- The initial formatter preserves the existing broad spoken-command behaviour. It is not yet context-aware; ordinary words such as "comma" or "period" can still be interpreted as commands in ambiguous contexts. This remains an open improvement with explicit test requirements.
+- The previously documented correction-learning boundary defect remains open: the current hook may compare an emitted speech segment against the entire editor content, including pre-existing or manually typed text. Do not describe silent learning as fully safe until session/insertion-range tracking and conservative tests are implemented.
+- No offline speech model was integrated or selected. No new online provider or hosted inference service was added.
+- CI success is not proof of real-browser microphone behaviour. Cloudflare preview and user-side browser testing remain outstanding.
+- Native APK, alarms, notifications and biometric physical-device tests remain deferred under the current web-only scope.
+
+### Next Stage 5 work
+1. Strengthen backup/restore and Clear All Data tests, especially IndexedDB round-trip, transaction failure, partial restore reporting, and app-owned notification cleanup.
+2. Fix any defects exposed by those tests without silently losing existing data.
+3. Correct the voice-learning session boundary before treating personal correction learning as safe.
+4. Add context-aware spoken punctuation handling so ambiguous ordinary words remain words.
+5. Continue the approved P0/P1 work: storage resilience, PIN, reminder/task consistency, unified search, tags, minute-level time picker, Dashboard/Timeline consistency, and accessibility.
+6. Continue safe dependency remediation only after checking Capacitor core/CLI/platform/plugin compatibility; do not copy the isolated dependency experiment lockfile.
+7. Test the Cloudflare web preview in a real browser and record user-observed results. Native-only behaviours remain separate.
 
