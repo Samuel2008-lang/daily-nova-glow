@@ -99,4 +99,12 @@ describe("safe speech correction learning", () => {
     expect(isSafeSpeechCorrectionCandidate("hello world", "Hello world and another thought.", "")).toBe(false);
     expect(isSafeSpeechCorrectionCandidate("", "", "")).toBe(false);
   });
+
+  it("rejects a same-length full rewrite with no stable transcript words", () => {
+    expect(isSafeSpeechCorrectionCandidate("alpha beta gamma", "one two three", "")).toBe(false);
+  });
+
+  it("allows a local correction when unchanged words anchor the edit", () => {
+    expect(isSafeSpeechCorrectionCandidate("hello forgex today", "Hello ForgeX today.", "")).toBe(true);
+  });
 });
