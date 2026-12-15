@@ -1,5 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+
+async function stabilizeForAccessibility(page: Page) {
+  // Avoid sampling transient opacity/color values while page/editor entrance
+  // animations are still running. Audit the final rendered UI instead.
+  await page.addStyleTag({
+    content: "*, *::before, *::after { animation: none !important; transition: none !important; }",
+  });
+}
 
 const routes = [
   "/",
@@ -60,6 +68,7 @@ for (const route of routes) {
       });
       console.log("A11Y_THEME_DIAGNOSTICS", JSON.stringify(themeDiagnostics));
     }
+    await stabilizeForAccessibility(page);
     const accessibility = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
@@ -90,7 +99,8 @@ test("note editor components have accessible names and support keyboard input", 
   await expect(topic).toBeVisible();
   await expect(content).toBeVisible();
 
-  const accessibility = await new AxeBuilder({ page })
+  await stabilizeForAccessibility(page);
+    const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   const violationSummary = accessibility.violations.map((violation) =>
@@ -118,6 +128,7 @@ for (const section of [
     await expect(entry).toBeVisible();
     await expect(tag).toBeVisible();
 
+    await stabilizeForAccessibility(page);
     const accessibility = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
