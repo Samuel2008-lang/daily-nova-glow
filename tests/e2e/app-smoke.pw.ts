@@ -111,7 +111,20 @@ test("voice disclosure is shown before speech recognition starts, and declining 
 
 test("accepting the voice disclosure proceeds to speech recognition", async ({ page }) => {
   await page.addInitScript(() => {
-    (window as Window & { __speechStarted?: boolean }).__speechStarted = false;
+    const testWindow = window as Window & {
+      __speechStarted?: boolean;
+      __speechDisclosureMessage?: string;
+      SpeechRecognition?: unknown;
+      webkitSpeechRecognition?: unknown;
+    };
+    testWindow.__speechStarted = false;
+    testWindow.__speechDisclosureMessage = "";
+    // Resolve the browser confirmation deterministically while still checking
+    // that the app presents the disclosure before starting the fake recognizer.
+    window.confirm = (message?: string) => {
+      testWindow.__speechDisclosureMessage = message ?? "";
+      return true;
+    };
     class FakeSpeechRecognition {
       continuous = false;
       interimResults = false;
@@ -120,27 +133,30 @@ test("accepting the voice disclosure proceeds to speech recognition", async ({ p
       onresult: ((event: unknown) => void) | null = null;
       onend: (() => void) | null = null;
       onerror: ((event: unknown) => void) | null = null;
-      start() { (window as Window & { __speechStarted?: boolean }).__speechStarted = true; }
+      start() {
+        testWindow.__speechStarted = true;
+        this.onstart?.();
+      }
       stop() {}
       abort() {}
     }
-    const speechWindow = window as Window & {
-      SpeechRecognition?: unknown;
-      webkitSpeechRecognition?: unknown;
-    };
-    // Chromium may expose both APIs; the hook prefers the standard one.
-    // Point both names at the fake so the test never starts real recognition.
-    speechWindow.SpeechRecognition = FakeSpeechRecognition;
-    speechWindow.webkitSpeechRecognition = FakeSpeechRecognition;
+    Object.defineProperty(testWindow, "SpeechRecognition", {
+      configurable: true,
+      value: FakeSpeechRecognition,
+    });
+    Object.defineProperty(testWindow, "webkitSpeechRecognition", {
+      configurable: true,
+      value: FakeSpeechRecognition,
+    });
   });
   await page.goto("/notes");
   await page.getByRole("button", { name: "New Note" }).click();
-  const dialogPromise = page.waitForEvent("dialog");
-  const clickPromise = page.getByRole("button", { name: "Voice input" }).click();
-  const disclosure = await dialogPromise;
-  await disclosure.accept();
-  await clickPromise;
+  await page.getByRole("button", { name: "Voice input" }).click();
   await expect.poll(() => page.evaluate(() => (window as Window & { __speechStarted?: boolean }).__speechStarted)).toBe(true);
+  const disclosureMessage = await page.evaluate(() =>
+    (window as Window & { __speechDisclosureMessage?: string }).__speechDisclosureMessage
+  );
+  expect(disclosureMessage).toContain("may process audio outside this device");
 });
 
 test("browser speech permission denial is reported to the user", async ({ page }) => {
