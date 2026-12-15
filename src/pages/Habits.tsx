@@ -212,6 +212,7 @@ const Habits = () => {
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Input ref={habitEditorRef}
+                aria-label="New habit"
                 placeholder="Add a new habit or use voice..."
                 value={newHabit}
                 onChange={(e) => setNewHabit(e.target.value)}
