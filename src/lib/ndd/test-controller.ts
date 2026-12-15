@@ -180,6 +180,7 @@ export class NddExecutionController {
       finishedAt: timestamp,
       currentTestId: undefined,
       stopReason: "user",
+      nextTestIndex: this.tests.length,
       results: [...this.session.results, ...skipped],
     };
     this.session = appendNddEvent(this.session, {
@@ -227,13 +228,22 @@ export class NddExecutionController {
     let errorCode: string | undefined;
     const timeoutMs = Math.max(1, Math.min(test.timeoutMs, MAX_TIMEOUT_MS));
     let timeoutId: number | undefined;
+    let timeoutTriggered = false;
 
     try {
       const timeout = new Promise<never>((_, reject) => {
         timeoutId = window.setTimeout(() => {
-          this.abortController.abort();
+          timeoutTriggered = true;
           reject(new Error("NDD_TEST_TIMEOUT"));
+          this.abortController.abort();
         }, timeoutMs);
+      });
+      const stopped = new Promise<never>((_, reject) => {
+        const rejectOnStop = () => reject(new Error("NDD_TEST_STOPPED"));
+        if (this.abortController.signal.aborted && !timeoutTriggered) rejectOnStop();
+        else this.abortController.signal.addEventListener("abort", () => {
+          if (!timeoutTriggered) rejectOnStop();
+        }, { once: true });
       });
       const result = await Promise.race([
         test.run({
@@ -248,6 +258,7 @@ export class NddExecutionController {
             waitForNddDeadline(expectedAt, gracePeriodMs, this.abortController.signal),
         }),
         timeout,
+        stopped,
       ]);
       outcome = this.stopped ? "STOPPED_BY_USER" : result.outcome;
       for (const item of result.evidence ?? []) {
@@ -255,7 +266,7 @@ export class NddExecutionController {
       }
       errorCode = result.errorCode;
     } catch (error) {
-      if (this.stopped || this.abortController.signal.aborted) {
+      if (this.stopped || error instanceof Error && error.message === "NDD_TEST_STOPPED") {
         outcome = "STOPPED_BY_USER";
         errorCode = "SESSION_STOPPED";
         evidence.push("Test was cancelled because the user stopped the session.");
