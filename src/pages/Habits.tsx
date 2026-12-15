@@ -223,6 +223,7 @@ const Habits = () => {
                 <Button
                   size="icon"
                   variant="ghost"
+                  aria-label="Voice input for new habit"
                   onClick={() => (isListening ? stopListening() : startListening(true, "habit"))}
                   className={`absolute top-1/2 -translate-y-1/2 right-1 ${
                     isListening ? "animate-pulse-glow text-accent" : "text-muted-foreground hover:text-accent"
@@ -232,7 +233,7 @@ const Habits = () => {
                 </Button>
               )}
             </div>
-            <Button onClick={addHabit} className="glow-pink">
+            <Button onClick={addHabit} aria-label="Add habit" className="glow-pink">
               <Plus className="w-4 h-4" />
             </Button>
           </div>
