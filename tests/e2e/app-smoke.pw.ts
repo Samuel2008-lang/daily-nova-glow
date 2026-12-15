@@ -81,6 +81,31 @@ test("mobile viewport does not create horizontal page overflow on dashboard", as
   expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport + 1);
 });
 
+test("note editor components have accessible names and support keyboard input", async ({ page }) => {
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New Note" }).click();
+
+  const topic = page.getByRole("textbox", { name: "Note topic" });
+  const content = page.getByRole("textbox", { name: "Note content" });
+  await expect(topic).toBeVisible();
+  await expect(content).toBeVisible();
+
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  const violationSummary = accessibility.violations.map((violation) =>
+    `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`
+  ).join("\\n");
+  expect(accessibility.violations, violationSummary).toEqual([]);
+
+  await topic.focus();
+  await page.keyboard.type("Component test note");
+  await content.focus();
+  await page.keyboard.type("Keyboard input reaches the note editor.");
+  await expect(topic).toHaveValue("Component test note");
+  await expect(content).toHaveValue("Keyboard input reaches the note editor.");
+});
+
 test("More navigation opens accessibly and navigates to Notes", async ({ page }) => {
   await page.goto("/");
   const moreButton = page.getByRole("button", { name: "Open more navigation menu" });
