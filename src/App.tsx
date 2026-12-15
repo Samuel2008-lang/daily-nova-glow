@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 const Notes = lazy(() => import("./pages/Notes"));
 const Tasks = lazy(() => import("./pages/Tasks"));
@@ -40,6 +40,7 @@ import { playSound, startVibration, stopVibration } from "./lib/alarm-audio";
 import { plainText } from "./lib/rich-text";
 import { SNOOZE_OPTIONS } from "./lib/reminder-status";
 import { hasStoredPin } from "./lib/pin-security";
+import { isNddExclusiveModeActive, NDD_SESSION_CHANGE_EVENT } from "./lib/ndd/session-store";
 
 const queryClient = new QueryClient();
 
@@ -133,6 +134,17 @@ const NotificationRouter = () => {
   return null;
 };
 
+const NddExclusiveRouteGuard = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  useEffect(() => {
+    if (isNddExclusiveModeActive() && location.pathname !== "/__developer/diagnostics") {
+      navigate("/__developer/diagnostics", { replace: true });
+    }
+  }, [location.pathname, navigate]);
+  return null;
+};
+
 const FullScreenReminderOverlay = () => {
   const [reminder, setReminder] = useState<ReminderActionPayload | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -219,10 +231,21 @@ const App = () => {
   // Splash is session-scoped; app unlock remains in memory and resets on page reload.
   const [showSplash, setShowSplash] = useState(() => sessionStorage.getItem("dailynova_splash_shown") !== "true");
   const [showWelcome, setShowWelcome] = useState(false);
+  const [nddExclusive, setNddExclusive] = useState(() => isNddExclusiveModeActive());
   const [isLocked, setIsLocked] = useState(() => {
     const lockEnabled = localStorage.getItem("dailynova_lock_enabled") === "true";
     return hasStoredPin("dailynova_app_pin") && lockEnabled;
   });
+
+  useEffect(() => {
+    const refreshNddLock = () => setNddExclusive(isNddExclusiveModeActive());
+    window.addEventListener(NDD_SESSION_CHANGE_EVENT, refreshNddLock);
+    window.addEventListener("storage", refreshNddLock);
+    return () => {
+      window.removeEventListener(NDD_SESSION_CHANGE_EVENT, refreshNddLock);
+      window.removeEventListener("storage", refreshNddLock);
+    };
+  }, []);
 
   useEffect(() => {
     if (storage.isFirstLaunch()) setShowWelcome(true);
@@ -284,13 +307,14 @@ const App = () => {
         <Sonner />
         <StorageIssueNotifier />
         <BrowserRouter>
-            <FormatPickerHost />
-          <Navigation />
-          <NotificationRouter />
-          <FullScreenReminderOverlay />
-          <InterstitialAdManager />
-          <QuickCapture />
-          <DailyReset />
+            {!nddExclusive && <FormatPickerHost />}
+          <NddExclusiveRouteGuard />
+          {!nddExclusive && <Navigation />}
+          {!nddExclusive && <NotificationRouter />}
+          {!nddExclusive && <FullScreenReminderOverlay />}
+          {!nddExclusive && <InterstitialAdManager />}
+          {!nddExclusive && <QuickCapture />}
+          {!nddExclusive && <DailyReset />}
            <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
            <Routes>
             <Route path="/" element={<Dashboard />} />
