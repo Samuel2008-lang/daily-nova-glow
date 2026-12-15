@@ -6,7 +6,7 @@ Active working branch: setup/development-workspaces
 
 ## Current milestone
 Stage 5 Part B — Nova Developer Diagnostics (NDD)
-Current activity: initial NDD, Tasks, reminder scheduling, app routing, and native build integration audit completed. NDD rebuild has not started.
+Current activity: initial NDD, Tasks, reminder scheduling, app routing, and native build integration audit completed. Approved architecture and implementation/test catalog documented; code rebuild has not started.
 
 ## Audit scope and inspected files
 - `src/pages/DeveloperDiagnostics.tsx`
@@ -93,5 +93,8 @@ Stage B must verify native notification posting/display, Android scheduling and 
 - No personal content in NDD reports or diagnostics.
 - No automatic diagnostics upload; reports are exported manually by the user.
 
+## Implementation plan
+See `docs/NDD_IMPLEMENTATION_PLAN.md` for the approved architecture, integrity/self-test catalog, Stage A web test catalog, Stage B Android test catalog, privacy rules, and implementation order.
+
 ## Immediate next action
-Create the NDD implementation design and test catalog, starting with the browser-compatible NDD controller and web feature tests. Keep native background-service work in the Android stage after Stage A.
+Implement the typed NDD session/test models and isolated test-data storage, then build the browser-compatible session controller. Keep Android foreground-service work for Stage B after Stage A passes and explicit APK approval is obtained.
