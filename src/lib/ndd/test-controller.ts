@@ -166,7 +166,7 @@ export class NddExecutionController {
     const completedIds = new Set(this.session.results.map((result) => result.testId));
     const remaining = this.tests.slice(this.session.nextTestIndex);
     const skipped: NddTestResult[] = remaining
-      .filter((test) => !completedIds.has(test.id) && test.id !== currentId)
+      .filter((test) => !completedIds.has(test.id))
       .map((test) => ({
         testId: test.id,
         label: test.label,
