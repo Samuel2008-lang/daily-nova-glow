@@ -24,7 +24,7 @@ All colors MUST be HSL.
     --secondary-foreground: 240 10% 3.9%;
 
     --muted: 240 5% 20%;
-    --muted-foreground: 210 40% 70%;
+    --muted-foreground: 210 40% 74%;
 
     --accent: 330 100% 70%;
     --accent-foreground: 240 10% 3.9%;
@@ -32,8 +32,8 @@ All colors MUST be HSL.
     --success: 142 76% 60%;
     --success-foreground: 240 10% 3.9%;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 100% 95%;
+    --destructive: 0 84% 50%;
+    --destructive-foreground: 0 0% 100%;
 
     --border: 240 8% 15%;
     --input: 240 8% 15%;
