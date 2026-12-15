@@ -5,6 +5,7 @@ import {
   loadNddSession,
   markNddSessionInterrupted,
   saveNddSession,
+  isNddExclusiveModeActive,
 } from "./session-store";
 import {
   clearNddReminderFixtures,
@@ -51,6 +52,20 @@ describe("NDD isolated persistence", () => {
     expect(restored?.sessionId).toBe(session.sessionId);
     expect(restored?.mode).toBe("manual");
     expect(restored?.results).toEqual([]);
+  });
+
+  test("exclusive mode is active only while a session is executing", () => {
+    const session = createNddSession("manual");
+    expect(isNddExclusiveModeActive()).toBe(true);
+
+    expect(saveNddSession({ ...session, state: "paused" })).toBe(true);
+    expect(isNddExclusiveModeActive()).toBe(false);
+
+    expect(saveNddSession({ ...session, state: "running" })).toBe(true);
+    expect(isNddExclusiveModeActive()).toBe(true);
+
+    expect(saveNddSession({ ...session, state: "completed" })).toBe(true);
+    expect(isNddExclusiveModeActive()).toBe(false);
   });
 
   test("interrupted recovery does not invent a result", () => {
