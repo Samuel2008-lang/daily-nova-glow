@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { createNddSession } from "./session-store";
+import { NddExecutionController, type NddTestDefinition } from "./test-controller";
+
+const makeTest = (id: string, run?: NddTestDefinition["run"]): NddTestDefinition => ({
+  id,
+  label: `Test ${id}`,
+  timeoutMs: 2_000,
+  run: run ?? (async () => ({ outcome: "PASS", evidence: [`${id} completed`] })),
+});
+
+const deferred = () => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+};
+
+describe("NDD execution controller", () => {
+  beforeEach(() => {
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        setTimeout,
+        clearTimeout,
+        localStorage: {
+          getItem: () => null,
+          setItem: () => undefined,
+          removeItem: () => undefined,
+        },
+      },
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, "window");
+  });
+
+  test("manual execution runs exactly one test per runNext call", async () => {
+    const controller = new NddExecutionController(
+      createNddSession("manual"),
+      [makeTest("one"), makeTest("two")],
+    );
+
+    const afterOne = await controller.runNext();
+    expect(afterOne.results).toHaveLength(1);
+    expect(afterOne.nextTestIndex).toBe(1);
+    expect(afterOne.state).toBe("running");
+
+    const afterTwo = await controller.runNext();
+    expect(afterTwo.results).toHaveLength(2);
+    expect(afterTwo.nextTestIndex).toBe(2);
+    expect(afterTwo.state).toBe("completed");
+  });
+
+  test("continuous execution advances through the full catalog", async () => {
+    const controller = new NddExecutionController(
+      createNddSession("continuous"),
+      [makeTest("one"), makeTest("two"), makeTest("three")],
+    );
+
+    const finished = await controller.runContinuous();
+    expect(finished.results.map((result) => result.testId)).toEqual(["one", "two", "three"]);
+    expect(finished.state).toBe("completed");
+    expect(finished.nextTestIndex).toBe(3);
+  });
+
+  test("pause holds an active test at its next cooperative checkpoint", async () => {
+    const entered = deferred();
+    const controller = new NddExecutionController(createNddSession("continuous"), [
+      makeTest("pause-checkpoint", async (context) => {
+        entered.resolve();
+        const resumed = await context.waitIfResumed();
+        return { outcome: resumed ? "PASS" : "STOPPED_BY_USER" };
+      }),
+    ]);
+
+    const run = controller.runNext();
+    await entered.promise;
+    controller.pause();
+    await Promise.resolve();
+    expect(controller.getSnapshot().state).toBe("paused");
+
+    controller.resume();
+    const finished = await run;
+    expect(finished.results[0]?.outcome).toBe("PASS");
+    expect(finished.state).toBe("completed");
+  });
+
+  test("stop aborts the active test and marks unstarted tests skipped", async () => {
+    const entered = deferred();
+    const controller = new NddExecutionController(createNddSession("continuous"), [
+      makeTest("active", (context) => new Promise((_, reject) => {
+        entered.resolve();
+        context.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      })),
+      makeTest("not-started"),
+    ]);
+
+    const run = controller.runNext();
+    await entered.promise;
+    controller.stop();
+    const finished = await run;
+
+    expect(finished.state).toBe("completed");
+    expect(finished.results.map((result) => result.outcome)).toEqual(["STOPPED_BY_USER", "SKIPPED"]);
+    expect(finished.nextTestIndex).toBe(2);
+    expect(finished.stopReason).toBe("user");
+  });
+
+  test("a failing test is recorded without preventing the next manual test", async () => {
+    const controller = new NddExecutionController(createNddSession("manual"), [
+      makeTest("failure", async () => { throw new Error("expected test failure"); }),
+      makeTest("after-failure"),
+    ]);
+
+    const first = await controller.runNext();
+    expect(first.results[0]?.outcome).toBe("FAIL");
+    const second = await controller.runNext();
+    expect(second.results[1]?.outcome).toBe("PASS");
+    expect(second.state).toBe("completed");
+  });
+});
