@@ -12,6 +12,8 @@ export type NddTestContext = {
   testId: string;
   signal: AbortSignal;
   recordEvidence: (message: string) => void;
+  /** Waits until the session is resumed. Resolves false if the session is stopped. */
+  waitIfResumed: () => Promise<boolean>;
   waitUntil: (expectedAt: string, gracePeriodMs: number) => Promise<"elapsed" | "cancelled">;
 };
 
@@ -35,6 +37,7 @@ export type NddExecutionOptions = {
 const isoNow = () => new Date().toISOString();
 const MAX_TIMEOUT_MS = 30 * 60 * 1000;
 const MAX_GRACE_MS = 10 * 60 * 1000;
+const TERMINAL_STATES = new Set(["completed", "failed", "interrupted"]);
 
 const publish = (session: NddSession, options: NddExecutionOptions) => {
   saveNddSession(session);
@@ -69,96 +72,259 @@ export const waitForNddDeadline = (
   });
 };
 
-export const executeNddTest = async (
-  initialSession: NddSession,
-  test: NddTestDefinition,
-  options: NddExecutionOptions = {},
-): Promise<{ session: NddSession; result: NddTestResult }> => {
-  const controller = new AbortController();
-  const startedAt = isoNow();
-  const evidence: string[] = [];
-  let session: NddSession = {
-    ...appendNddEvent(initialSession, {
-      type: "test-started",
-      testId: test.id,
-      detail: "NDD test execution started.",
-      at: startedAt,
-    }),
-    state: "running",
-    startedAt: initialSession.startedAt ?? startedAt,
-    currentTestId: test.id,
-  };
-  publish(session, options);
-  options.onTestStart?.(test);
+/**
+ * Owns one NDD session's execution lifecycle. Pause is cooperative: test
+ * definitions must call context.waitIfResumed() before continuing after an
+ * awaited external event. Stop aborts the shared signal immediately.
+ */
+export class NddExecutionController {
+  private session: NddSession;
+  private readonly tests: NddTestDefinition[];
+  private readonly options: NddExecutionOptions;
+  private readonly abortController = new AbortController();
+  private paused = false;
+  private stopped = false;
+  private running = false;
+  private resumeWaiters: Array<() => void> = [];
 
-  const timeoutMs = Math.max(1, Math.min(test.timeoutMs, MAX_TIMEOUT_MS));
-  let timeoutId: number | undefined;
-  let outcome: NddOutcome = "FAIL";
-  let errorCode: string | undefined;
-
-  try {
-    const timeout = new Promise<never>((_, reject) => {
-      timeoutId = window.setTimeout(() => {
-        controller.abort();
-        reject(new Error("NDD_TEST_TIMEOUT"));
-      }, timeoutMs);
-    });
-
-    const testResult = await Promise.race([
-      test.run({
-        sessionId: session.sessionId,
-        testId: test.id,
-        signal: controller.signal,
-        recordEvidence: (message) => {
-          if (typeof message === "string" && message.trim()) evidence.push(message.trim().slice(0, 240));
-        },
-        waitUntil: (expectedAt, gracePeriodMs) =>
-          waitForNddDeadline(expectedAt, gracePeriodMs, controller.signal),
-      }),
-      timeout,
-    ]);
-
-    outcome = testResult.outcome;
-    for (const item of testResult.evidence ?? []) {
-      if (typeof item === "string" && item.trim()) evidence.push(item.trim().slice(0, 240));
-    }
-    errorCode = testResult.errorCode;
-  } catch (error) {
-    errorCode = error instanceof Error ? error.message.slice(0, 80) : "UNKNOWN_TEST_ERROR";
-    outcome = errorCode === "NDD_TEST_TIMEOUT" ? "FAIL" : "FAIL";
-    evidence.push(errorCode === "NDD_TEST_TIMEOUT" ? "Test exceeded its configured timeout." : "Test execution threw an error.");
-  } finally {
-    if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+  constructor(session: NddSession, tests: NddTestDefinition[], options: NddExecutionOptions = {}) {
+    this.session = session;
+    this.tests = tests;
+    this.options = options;
   }
 
-  const finishedAt = isoNow();
-  const result: NddTestResult = {
-    testId: test.id,
-    label: test.label,
-    outcome,
-    startedAt,
-    finishedAt,
-    durationMs: Math.max(0, new Date(finishedAt).getTime() - new Date(startedAt).getTime()),
-    evidence: evidence.slice(0, 20),
-    ...(errorCode ? { errorCode } : {}),
-  };
+  getSnapshot(): NddSession {
+    return this.session;
+  }
 
-  session = appendNddResult(session, result);
-  session = appendNddEvent(session, {
-    type: "test-finished",
-    testId: test.id,
-    detail: `Test finished with outcome: ${outcome}.`,
-    at: finishedAt,
-  });
-  publish(session, options);
-  options.onTestFinish?.(result);
-  return { session, result };
-};
+  isPaused(): boolean {
+    return this.paused;
+  }
 
-export const pauseNddSession = (
-  session: NddSession,
-  options: NddExecutionOptions = {},
-): NddSession => {
+  isStopped(): boolean {
+    return this.stopped;
+  }
+
+  pause(): NddSession {
+    if (this.stopped || TERMINAL_STATES.has(this.session.state) || this.paused) return this.session;
+    this.paused = true;
+    this.session = appendNddEvent({ ...this.session, state: "paused" }, {
+      type: "session-paused",
+      testId: this.session.currentTestId,
+      detail: "NDD session paused by user. The active test will pause at its next safe checkpoint.",
+    });
+    publish(this.session, this.options);
+    return this.session;
+  }
+
+  resume(): NddSession {
+    if (this.stopped || !this.paused) return this.session;
+    this.paused = false;
+    this.session = appendNddEvent({ ...this.session, state: "running" }, {
+      type: "session-resumed",
+      testId: this.session.currentTestId,
+      detail: "NDD session resumed by user.",
+    });
+    publish(this.session, this.options);
+    this.resumeWaiters.splice(0).forEach((resolve) => resolve());
+    return this.session;
+  }
+
+  stop(): NddSession {
+    if (this.stopped || TERMINAL_STATES.has(this.session.state)) return this.session;
+    this.stopped = true;
+    this.paused = false;
+    this.abortController.abort();
+    this.resumeWaiters.splice(0).forEach((resolve) => resolve());
+    this.session = appendNddEvent({
+      ...this.session,
+      state: "stopping",
+      stopReason: "user",
+    }, {
+      type: "session-stop-requested",
+      testId: this.session.currentTestId,
+      detail: "Stop requested. Active test cancellation is being finalized.",
+    });
+    publish(this.session, this.options);
+    return this.session;
+  }
+
+  private async waitIfResumed(): Promise<boolean> {
+    while (this.paused && !this.stopped) {
+      await new Promise<void>((resolve) => this.resumeWaiters.push(resolve));
+    }
+    return !this.stopped && !this.abortController.signal.aborted;
+  }
+
+  private finalizeStoppedSession(): NddSession {
+    const timestamp = isoNow();
+    const completedIds = new Set(this.session.results.map((result) => result.testId));
+    const currentId = this.session.currentTestId;
+    const remaining = this.tests.slice(this.session.nextTestIndex);
+    const skipped: NddTestResult[] = remaining
+      .filter((test) => !completedIds.has(test.id) && test.id !== currentId)
+      .map((test) => ({
+        testId: test.id,
+        label: test.label,
+        outcome: "SKIPPED",
+        startedAt: timestamp,
+        finishedAt: timestamp,
+        durationMs: 0,
+        evidence: ["Not run because the user stopped the NDD session."],
+        errorCode: "SESSION_STOPPED",
+      }));
+
+    this.session = {
+      ...this.session,
+      state: "completed",
+      finishedAt: timestamp,
+      currentTestId: undefined,
+      stopReason: "user",
+      results: [...this.session.results, ...skipped],
+    };
+    this.session = appendNddEvent(this.session, {
+      type: "session-stopped",
+      at: timestamp,
+      detail: "Session stopped by user. Completed results were preserved; unstarted tests were marked skipped.",
+    });
+    publish(this.session, this.options);
+    return this.session;
+  }
+
+  async runNext(): Promise<NddSession> {
+    if (this.running || this.stopped || TERMINAL_STATES.has(this.session.state)) return this.session;
+    if (!(await this.waitIfResumed())) return this.finalizeStoppedSession();
+    const test = this.tests[this.session.nextTestIndex];
+    if (!test) {
+      this.session = {
+        ...this.session,
+        state: "completed",
+        finishedAt: isoNow(),
+        currentTestId: undefined,
+        stopReason: "completed",
+      };
+      this.session = appendNddEvent(this.session, {
+        type: "session-completed",
+        detail: "All tests in this NDD catalog have finished.",
+      });
+      publish(this.session, this.options);
+      return this.session;
+    }
+
+    this.running = true;
+    this.session = {
+      ...this.session,
+      state: "running",
+      startedAt: this.session.startedAt ?? isoNow(),
+      currentTestId: test.id,
+    };
+    publish(this.session, this.options);
+    this.options.onTestStart?.(test);
+
+    const startedAt = isoNow();
+    const evidence: string[] = [];
+    let outcome: NddOutcome = "FAIL";
+    let errorCode: string | undefined;
+    const timeoutMs = Math.max(1, Math.min(test.timeoutMs, MAX_TIMEOUT_MS));
+    let timeoutId: number | undefined;
+
+    try {
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = window.setTimeout(() => {
+          this.abortController.abort();
+          reject(new Error("NDD_TEST_TIMEOUT"));
+        }, timeoutMs);
+      });
+      const result = await Promise.race([
+        test.run({
+          sessionId: this.session.sessionId,
+          testId: test.id,
+          signal: this.abortController.signal,
+          recordEvidence: (message) => {
+            if (typeof message === "string" && message.trim()) evidence.push(message.trim().slice(0, 240));
+          },
+          waitIfResumed: () => this.waitIfResumed(),
+          waitUntil: (expectedAt, gracePeriodMs) =>
+            waitForNddDeadline(expectedAt, gracePeriodMs, this.abortController.signal),
+        }),
+        timeout,
+      ]);
+      outcome = this.stopped ? "STOPPED_BY_USER" : result.outcome;
+      for (const item of result.evidence ?? []) {
+        if (typeof item === "string" && item.trim()) evidence.push(item.trim().slice(0, 240));
+      }
+      errorCode = result.errorCode;
+    } catch (error) {
+      if (this.stopped || this.abortController.signal.aborted) {
+        outcome = "STOPPED_BY_USER";
+        errorCode = "SESSION_STOPPED";
+        evidence.push("Test was cancelled because the user stopped the session.");
+      } else {
+        errorCode = error instanceof Error ? error.message.slice(0, 80) : "UNKNOWN_TEST_ERROR";
+        outcome = "FAIL";
+        evidence.push(errorCode === "NDD_TEST_TIMEOUT" ? "Test exceeded its configured timeout." : "Test execution threw an error.");
+      }
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      this.running = false;
+    }
+
+    const finishedAt = isoNow();
+    const result: NddTestResult = {
+      testId: test.id,
+      label: test.label,
+      outcome,
+      startedAt,
+      finishedAt,
+      durationMs: Math.max(0, new Date(finishedAt).getTime() - new Date(startedAt).getTime()),
+      evidence: evidence.slice(0, 20),
+      ...(errorCode ? { errorCode } : {}),
+    };
+    this.session = appendNddResult(this.session, result);
+    this.session = appendNddEvent(this.session, {
+      type: "test-finished",
+      testId: test.id,
+      detail: `Test finished with outcome: ${outcome}.`,
+    });
+    this.options.onTestFinish?.(result);
+    publish(this.session, this.options);
+
+    if (this.stopped) return this.finalizeStoppedSession();
+    if (this.session.nextTestIndex >= this.tests.length) {
+      this.session = {
+        ...this.session,
+        state: "completed",
+        finishedAt: isoNow(),
+        currentTestId: undefined,
+        stopReason: "completed",
+      };
+      this.session = appendNddEvent(this.session, {
+        type: "session-completed",
+        detail: "All tests in this NDD catalog have finished.",
+      });
+      publish(this.session, this.options);
+    }
+    return this.session;
+  }
+
+  async runContinuous(onStep?: (session: NddSession) => void): Promise<NddSession> {
+    while (!this.stopped && !TERMINAL_STATES.has(this.session.state)
+      && this.session.nextTestIndex < this.tests.length) {
+      const next = await this.runNext();
+      onStep?.(next);
+      if (this.stopped) break;
+      if (this.paused) await this.waitIfResumed();
+    }
+    if (this.stopped && this.session.state !== "completed") return this.finalizeStoppedSession();
+    if (this.session.nextTestIndex >= this.tests.length && this.session.state !== "completed") {
+      return this.runNext();
+    }
+    return this.session;
+  }
+}
+
+/** Compatibility helpers for callers that only need to persist a state change. */
+export const pauseNddSession = (session: NddSession, options: NddExecutionOptions = {}): NddSession => {
   if (session.state !== "running" && session.state !== "waiting") return session;
   const next = appendNddEvent({ ...session, state: "paused" }, {
     type: "session-paused",
@@ -168,10 +334,7 @@ export const pauseNddSession = (
   return next;
 };
 
-export const resumeNddSession = (
-  session: NddSession,
-  options: NddExecutionOptions = {},
-): NddSession => {
+export const resumeNddSession = (session: NddSession, options: NddExecutionOptions = {}): NddSession => {
   if (session.state !== "paused") return session;
   const next = appendNddEvent({ ...session, state: "running" }, {
     type: "session-resumed",
@@ -181,11 +344,8 @@ export const resumeNddSession = (
   return next;
 };
 
-export const stopNddSession = (
-  session: NddSession,
-  options: NddExecutionOptions = {},
-): NddSession => {
-  if (["completed", "failed", "interrupted"].includes(session.state)) return session;
+export const stopNddSession = (session: NddSession, options: NddExecutionOptions = {}): NddSession => {
+  if (TERMINAL_STATES.has(session.state)) return session;
   const timestamp = isoNow();
   const next = appendNddEvent({
     ...session,
