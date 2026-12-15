@@ -40,7 +40,10 @@ test("paused NDD session reattaches after in-app navigation without losing progr
 
 test("NDD reload recovery marks an unfinished session interrupted without inventing results", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.clear();
+    if (sessionStorage.getItem("__ndd_e2e_initialized") !== "true") {
+      localStorage.clear();
+      sessionStorage.setItem("__ndd_e2e_initialized", "true");
+    }
     localStorage.setItem("dailynova_first_launch", "false");
     sessionStorage.setItem("dailynova_splash_shown", "true");
   });
