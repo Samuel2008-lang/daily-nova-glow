@@ -534,7 +534,7 @@ const Settings = () => {
             </div>
           </Card>
 
-          {import.meta.env.DEV && (
+          {import.meta.env.MODE === "development" && (
             <Card className="glass p-5 border-primary/30">
               <div className="flex items-center gap-2 mb-2">
                 <Activity className="w-5 h-5 text-primary" />
