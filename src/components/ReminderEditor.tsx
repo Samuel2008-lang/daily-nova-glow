@@ -77,9 +77,10 @@ interface Props {
   initialTask?: Task | null;
   onCancel: () => void;
   onSave: (data: ReminderEditorPayload) => void | Promise<void>;
+  learnCorrectionsEnabled?: boolean;
 }
 
-const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSave }: Props) => {
+const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSave, learnCorrectionsEnabled = true }: Props) => {
   const isEdit = !!initialTask;
   const { toast } = useToast();
   const now = new Date();
@@ -174,7 +175,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
 
   const handleSave = async () => {
     if (!memo.trim()) return;
-    void learnCorrections(memo);
+    if (learnCorrectionsEnabled) void learnCorrections(memo);
     const title = plainText(memo.trim()).split("\n")[0].trim();
     const dueTime = `${pad(parseInt(hour, 10))}:${pad(parseInt(minute, 10))}`;
     if (!isValidFutureReminder(title, date, dueTime)) {
