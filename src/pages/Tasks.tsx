@@ -17,7 +17,7 @@ import { syncWidget } from "@/lib/widget-sync";
 import { RichText, plainText } from "@/lib/rich-text";
 import ReminderEditor, { type ReminderEditorPayload } from "@/components/ReminderEditor";
 import DeleteConfirmation from "@/components/DeleteConfirmation";
-import { getReminderBucket, shouldShowReminderCount } from "@/lib/reminder-status";
+import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
 
 const formatTime = (time?: string) => {
   if (!time) return "";
@@ -61,15 +61,9 @@ const Tasks = () => {
     const task = tasks.find((item) => item.id === entryId);
     if (task) {
       setSearch(task.title);
-      const bucket = getReminderBucket(task);
-      if (bucket === "today" || bucket === "upcoming") {
-        setTab(bucket);
-      } else if (bucket === "completed") {
-        setTab("done");
-      } else {
-        setTab("attention");
-        setAttentionFilter(bucket === "disabled" ? "paused" : bucket === "nodate" ? "unscheduled" : "missed");
-      }
+      const target = getReminderNavigationTarget(task);
+      setTab(target.tab);
+      setAttentionFilter(target.attentionFilter);
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, [tasks]);
