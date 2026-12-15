@@ -198,7 +198,7 @@ const Habits = () => {
               <span className="text-sm font-medium text-accent">Today's Progress</span>
               <span className="text-sm font-bold text-accent">{completedToday}/{totalHabits}</span>
             </div>
-            <Progress value={completionPercentage} className="h-3" />
+            <Progress value={completionPercentage} aria-label="Today's habit completion" className="h-3" />
           </div>
           <p className="text-sm text-muted-foreground text-center">
             {completedToday === totalHabits && totalHabits > 0
