@@ -27,6 +27,7 @@ import {
 } from "@/lib/ndd/test-controller";
 import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
 import type { Task } from "@/lib/storage";
+import { buildNddReport } from "@/lib/ndd/report";
 
 const tests: NddTestDefinition[] = [
   {
@@ -317,27 +318,12 @@ const DeveloperDiagnostics = () => {
 
   const exportReport = () => {
     if (!session) return;
-    const report = {
-      product: "Daily Nova",
-      reportType: "Nova Developer Diagnostics",
-      schemaVersion: 1,
+    const report = buildNddReport(session, runtimeEvents, {
       generatedAt: new Date().toISOString(),
       appVersion: "1.2.0",
       buildMode: import.meta.env.MODE,
       platform: navigator.platform,
-      results: session.results,
-      events: [...session.events, ...runtimeEvents].slice(-250),
-      session: {
-        sessionId: session.sessionId,
-        mode: session.mode,
-        state: session.state,
-        createdAt: session.createdAt,
-        startedAt: session.startedAt,
-        finishedAt: session.finishedAt,
-        stopReason: session.stopReason,
-      },
-      privacy: "No personal notes, tasks, habits, diary entries, journal entries, location labels or attachments are included. Reports are exported only when requested.",
-    };
+    });
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
