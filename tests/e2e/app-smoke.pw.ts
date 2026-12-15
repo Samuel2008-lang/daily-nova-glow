@@ -106,6 +106,41 @@ test("note editor components have accessible names and support keyboard input", 
   await expect(content).toHaveValue("Keyboard input reaches the note editor.");
 });
 
+for (const section of [
+  { route: "/diary", entry: "Diary entry", tag: "Diary tag" },
+  { route: "/journal", entry: "Journal entry", tag: "Journal tag" },
+]) {
+  test(`${section.route} editor is keyboard accessible and passes axe`, async ({ page }) => {
+    await page.goto(section.route);
+    await page.getByRole("button", { name: "Open today" }).click();
+    const entry = page.getByRole("textbox", { name: section.entry });
+    const tag = page.getByRole("textbox", { name: section.tag });
+    await expect(entry).toBeVisible();
+    await expect(tag).toBeVisible();
+
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    const violationSummary = accessibility.violations.map((violation) =>
+      `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`
+    ).join("\\n");
+    expect(accessibility.violations, violationSummary).toEqual([]);
+
+    await entry.focus();
+    await page.keyboard.type("Accessible editor test.");
+    await expect(entry).toHaveValue("Accessible editor test.");
+  });
+}
+
+test("habit creation and reminder search controls have accessible names", async ({ page }) => {
+  await page.goto("/habits");
+  await expect(page.getByRole("textbox", { name: "New habit" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Optional habit tag" })).toBeVisible();
+
+  await page.goto("/tasks");
+  await expect(page.getByRole("textbox", { name: "Search reminders" })).toBeVisible();
+});
+
 test("More navigation opens accessibly and navigates to Notes", async ({ page }) => {
   await page.goto("/");
   const moreButton = page.getByRole("button", { name: "Open more navigation menu" });
