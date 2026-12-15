@@ -280,3 +280,105 @@ test("unsupported browsers do not expose an unusable voice input control", async
   await page.getByRole("button", { name: "New Note" }).click();
   await expect(page.getByRole("button", { name: "Voice input" })).toHaveCount(0);
 });
+
+test("NDD Tasks sandbox renders real reminder tabs and filters without production task storage", async ({ page }) => {
+  await page.addInitScript(() => {
+    const now = new Date();
+    const date = (offset: number) => {
+      const value = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+      return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+    };
+    const fixture = (id: string, title: string, overrides: Record<string, unknown> = {}) => ({
+      id, title, memo: title, completed: false, createdAt: now.toISOString(),
+      dueDate: date(0), dueTime: "23:59", enabled: true, ...overrides,
+    });
+    localStorage.setItem("dailynova_ndd_tasks", JSON.stringify([
+      fixture("ndd-today", "NDD today fixture"),
+      fixture("ndd-upcoming", "NDD upcoming fixture", { dueDate: date(1), dueTime: "09:00" }),
+      fixture("ndd-missed", "NDD missed fixture", { dueDate: date(-1), dueTime: "09:00" }),
+      fixture("ndd-paused", "NDD paused fixture", { dueDate: date(1), enabled: false }),
+      fixture("ndd-done", "NDD completed fixture", { completed: true, completedAt: now.toISOString() }),
+      fixture("ndd-unscheduled", "NDD unscheduled fixture", { dueDate: undefined, dueTime: undefined }),
+    ]));
+  });
+
+  await page.goto("/__developer/tasks-sandbox");
+  await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
+
+  await page.getByRole("tab", { name: /Today/ }).click();
+  await expect(page.getByText("NDD today fixture")).toBeVisible();
+  await expect(page.getByText("NDD upcoming fixture")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: /Upcoming/ }).click();
+  await expect(page.getByText("NDD upcoming fixture")).toBeVisible();
+
+  await page.getByRole("tab", { name: /Attention/ }).click();
+  await expect(page.getByText("NDD missed fixture")).toBeVisible();
+  await expect(page.getByText("NDD paused fixture")).toBeVisible();
+  await expect(page.getByText("NDD unscheduled fixture")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Missed/ }).click();
+  await expect(page.getByText("NDD missed fixture")).toBeVisible();
+  await expect(page.getByText("NDD paused fixture")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Paused/ }).click();
+  await expect(page.getByText("NDD paused fixture")).toBeVisible();
+  await page.getByRole("button", { name: /^Unscheduled/ }).click();
+  await expect(page.getByText("NDD unscheduled fixture")).toBeVisible();
+
+  await page.getByRole("tab", { name: /Done/ }).click();
+  await expect(page.getByText("NDD completed fixture")).toBeVisible();
+
+  const productionTasks = await page.evaluate(() => localStorage.getItem("dailynova_tasks"));
+  expect(productionTasks).toBeNull();
+});
+
+test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes reminders", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem("dailynova_ndd_tasks");
+    localStorage.removeItem("dailynova_tasks");
+  });
+  await page.goto("/__developer/tasks-sandbox");
+
+  await page.getByRole("button", { name: "New" }).click();
+  const editor = page.locator('[contenteditable="true"]');
+  await expect(editor).toBeVisible();
+  await editor.fill("NDD created reminder");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("NDD created reminder")).toBeVisible();
+
+  await page.getByText("NDD created reminder").click();
+  await expect(page.getByRole("heading", { name: "Edit reminder" })).toBeVisible();
+  await page.locator('[contenteditable="true"]').fill("NDD edited reminder");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("NDD edited reminder")).toBeVisible();
+  await expect(page.getByText("NDD created reminder")).toHaveCount(0);
+
+  const pauseButton = page.getByRole("switch", { name: "Pause reminder" });
+  await pauseButton.click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+
+  await page.getByRole("tab", { name: /Attention/ }).click();
+  await page.getByRole("button", { name: /^Paused/ }).click();
+  await expect(page.getByText("NDD edited reminder")).toBeVisible();
+  await page.getByRole("switch", { name: "Enable reminder" }).click();
+
+  const card = page.locator(".glass").filter({ hasText: "NDD edited reminder" }).first();
+  await card.getByRole("checkbox").click();
+  await page.getByRole("tab", { name: /Done/ }).click();
+  await expect(page.getByText("NDD edited reminder")).toBeVisible();
+  await page.getByRole("button", { name: "Restore" }).click();
+  await page.getByRole("tab", { name: /Today/ }).click();
+  await expect(page.getByText("NDD edited reminder")).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.getByRole("button", { name: /Delete/i }).last().click();
+  await expect(page.getByText("NDD edited reminder")).toHaveCount(0);
+
+  const storageState = await page.evaluate(() => ({
+    production: localStorage.getItem("dailynova_tasks"),
+    sandbox: localStorage.getItem("dailynova_ndd_tasks"),
+  }));
+  expect(storageState.production).toBeNull();
+  expect(JSON.parse(storageState.sandbox || "[]")).toHaveLength(0);
+});
