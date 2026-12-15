@@ -132,18 +132,10 @@ test("accepting the voice disclosure proceeds to speech recognition", async ({ p
   await page.addInitScript(() => {
     const testWindow = window as Window & {
       __speechStarted?: boolean;
-      __speechDisclosureMessage?: string;
       SpeechRecognition?: unknown;
       webkitSpeechRecognition?: unknown;
     };
     testWindow.__speechStarted = false;
-    testWindow.__speechDisclosureMessage = "";
-    // Resolve the browser confirmation deterministically while still checking
-    // that the app presents the disclosure before starting the fake recognizer.
-    window.confirm = (message?: string) => {
-      testWindow.__speechDisclosureMessage = message ?? "";
-      return true;
-    };
     class FakeSpeechRecognition {
       continuous = false;
       interimResults = false;
@@ -170,12 +162,13 @@ test("accepting the voice disclosure proceeds to speech recognition", async ({ p
   });
   await page.goto("/notes");
   await page.getByRole("button", { name: "New Note" }).click();
-  await page.getByRole("button", { name: "Voice input" }).click();
+  const dialogPromise = page.waitForEvent("dialog");
+  const clickPromise = page.getByRole("button", { name: "Voice input" }).click();
+  const disclosure = await dialogPromise;
+  expect(disclosure.message()).toContain("may process audio outside this device");
+  await disclosure.accept();
+  await clickPromise;
   await expect.poll(() => page.evaluate(() => (window as Window & { __speechStarted?: boolean }).__speechStarted)).toBe(true);
-  const disclosureMessage = await page.evaluate(() =>
-    (window as Window & { __speechDisclosureMessage?: string }).__speechDisclosureMessage
-  );
-  expect(disclosureMessage).toContain("may process audio outside this device");
 });
 
 test("browser speech permission denial is reported to the user", async ({ page }) => {
