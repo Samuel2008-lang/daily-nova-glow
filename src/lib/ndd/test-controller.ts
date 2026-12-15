@@ -164,7 +164,6 @@ export class NddExecutionController {
   private finalizeStoppedSession(): NddSession {
     const timestamp = isoNow();
     const completedIds = new Set(this.session.results.map((result) => result.testId));
-    const currentId = this.session.currentTestId;
     const remaining = this.tests.slice(this.session.nextTestIndex);
     const skipped: NddTestResult[] = remaining
       .filter((test) => !completedIds.has(test.id) && test.id !== currentId)
@@ -237,6 +236,7 @@ export class NddExecutionController {
     let timeoutId: number | undefined;
     let timeoutTriggered = false;
     let sessionAbortListener: (() => void) | undefined;
+    let stopListener: (() => void) | undefined;
 
     try {
       if (this.abortController.signal.aborted) {
@@ -254,9 +254,9 @@ export class NddExecutionController {
         }, timeoutMs);
       });
       const stopped = new Promise<never>((_, reject) => {
-        const rejectOnStop = () => reject(new Error("NDD_TEST_STOPPED"));
-        if (this.abortController.signal.aborted) rejectOnStop();
-        else this.abortController.signal.addEventListener("abort", rejectOnStop, { once: true });
+        stopListener = () => reject(new Error("NDD_TEST_STOPPED"));
+        if (this.abortController.signal.aborted) stopListener();
+        else this.abortController.signal.addEventListener("abort", stopListener, { once: true });
       });
       const result = await Promise.race([
         test.run({
@@ -295,6 +295,7 @@ export class NddExecutionController {
     } finally {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       if (sessionAbortListener) this.abortController.signal.removeEventListener("abort", sessionAbortListener);
+      if (stopListener) this.abortController.signal.removeEventListener("abort", stopListener);
       this.running = false;
     }
 
