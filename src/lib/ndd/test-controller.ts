@@ -146,6 +146,7 @@ export class NddExecutionController {
       detail: "Stop requested. Active test cancellation is being finalized.",
     });
     publish(this.session, this.options);
+    if (!this.running) return this.finalizeStoppedSession();
     return this.session;
   }
 
