@@ -80,7 +80,7 @@ export const waitForNddDeadline = (
 export class NddExecutionController {
   private session: NddSession;
   private readonly tests: NddTestDefinition[];
-  private readonly options: NddExecutionOptions;
+  private options: NddExecutionOptions;
   private readonly abortController = new AbortController();
   private paused = false;
   private stopped = false;
@@ -95,6 +95,10 @@ export class NddExecutionController {
 
   getSnapshot(): NddSession {
     return this.session;
+  }
+
+  setOptions(options: NddExecutionOptions): void {
+    this.options = { ...this.options, ...options };
   }
 
   isPaused(): boolean {
