@@ -59,6 +59,7 @@ export type NddSession = {
 };
 
 const SESSION_KEY = "dailynova_ndd_session_v1";
+export const NDD_SESSION_CHANGE_EVENT = "dailynova:ndd-session-change";
 const MAX_EVENTS = 250;
 const MAX_EVIDENCE_PER_RESULT = 20;
 
@@ -130,6 +131,9 @@ export const saveNddSession = (session: NddSession): boolean => {
       })),
     };
     storage.setItem(SESSION_KEY, JSON.stringify(next));
+    if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
+      window.dispatchEvent(new CustomEvent(NDD_SESSION_CHANGE_EVENT, { detail: { state: next.state } }));
+    }
     return true;
   } catch {
     return false;
@@ -175,6 +179,9 @@ export const clearNddSession = (): boolean => {
   if (!storage) return false;
   try {
     storage.removeItem(SESSION_KEY);
+    if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
+      window.dispatchEvent(new CustomEvent(NDD_SESSION_CHANGE_EVENT, { detail: { state: "idle" } }));
+    }
     return true;
   } catch {
     return false;
@@ -182,3 +189,8 @@ export const clearNddSession = (): boolean => {
 };
 
 export const NDD_SESSION_STORAGE_KEY = SESSION_KEY;
+
+export const isNddExclusiveModeActive = (): boolean => {
+  const session = loadNddSession();
+  return Boolean(session && ["preparing", "running", "waiting", "stopping"].includes(session.state));
+};
