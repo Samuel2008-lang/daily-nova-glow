@@ -171,7 +171,7 @@ test("browser speech permission denial is reported to the user", async ({ page }
   await expect(page.getByText("Microphone denied")).toBeVisible();
 });
 
-test("unsupported browser speech recognition is explained", async ({ page }) => {
+test("unsupported browsers do not expose an unusable voice input control", async ({ page }) => {
   await page.addInitScript(() => {
     const speechWindow = window as Window & { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
     speechWindow.SpeechRecognition = undefined;
@@ -179,6 +179,5 @@ test("unsupported browser speech recognition is explained", async ({ page }) => 
   });
   await page.goto("/notes");
   await page.getByRole("button", { name: "New Note" }).click();
-  await page.getByRole("button", { name: "Voice input" }).click();
-  await expect(page.getByText("Not supported")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Voice input" })).toHaveCount(0);
 });
