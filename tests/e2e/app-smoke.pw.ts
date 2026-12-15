@@ -81,7 +81,14 @@ test("voice disclosure is shown before speech recognition starts, and declining 
       stop() {}
       abort() {}
     }
-    (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = FakeSpeechRecognition;
+    const speechWindow = window as Window & {
+      SpeechRecognition?: unknown;
+      webkitSpeechRecognition?: unknown;
+    };
+    // Chromium may expose both APIs; the hook prefers the standard one.
+    // Point both names at the fake so the test never starts real recognition.
+    speechWindow.SpeechRecognition = FakeSpeechRecognition;
+    speechWindow.webkitSpeechRecognition = FakeSpeechRecognition;
   });
   await page.goto("/notes");
   await page.getByRole("button", { name: "New Note" }).click();
@@ -109,7 +116,14 @@ test("accepting the voice disclosure proceeds to speech recognition", async ({ p
       stop() {}
       abort() {}
     }
-    (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = FakeSpeechRecognition;
+    const speechWindow = window as Window & {
+      SpeechRecognition?: unknown;
+      webkitSpeechRecognition?: unknown;
+    };
+    // Chromium may expose both APIs; the hook prefers the standard one.
+    // Point both names at the fake so the test never starts real recognition.
+    speechWindow.SpeechRecognition = FakeSpeechRecognition;
+    speechWindow.webkitSpeechRecognition = FakeSpeechRecognition;
   });
   await page.goto("/notes");
   await page.getByRole("button", { name: "New Note" }).click();
