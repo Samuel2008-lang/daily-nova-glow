@@ -16,6 +16,7 @@ const Timeline = lazy(() => import("./pages/Timeline"));
 const Tags = lazy(() => import("./pages/Tags"));
 const Search = lazy(() => import("./pages/Search"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const DeveloperDiagnostics = lazy(() => import("./pages/DeveloperDiagnostics"));
 import NotFound from "./pages/NotFound";
 import Navigation from "./components/Navigation";
 import QuickCapture from "./components/QuickCapture";
@@ -304,6 +305,7 @@ const App = () => {
             <Route path="/tags" element={<Tags />} />
             <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            {import.meta.env.DEV && <Route path="/__developer/diagnostics" element={<DeveloperDiagnostics />} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
            </Suspense>
