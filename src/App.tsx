@@ -134,14 +134,14 @@ const NotificationRouter = () => {
   return null;
 };
 
-const NddExclusiveRouteGuard = () => {
+const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => {
-    if (isNddExclusiveModeActive() && location.pathname !== "/__developer/diagnostics") {
+    if (active && location.pathname !== "/__developer/diagnostics") {
       navigate("/__developer/diagnostics", { replace: true });
     }
-  }, [location.pathname, navigate]);
+  }, [active, location.pathname, navigate]);
   return null;
 };
 
@@ -308,7 +308,7 @@ const App = () => {
         <StorageIssueNotifier />
         <BrowserRouter>
             {!nddExclusive && <FormatPickerHost />}
-          <NddExclusiveRouteGuard />
+          <NddExclusiveRouteGuard active={nddExclusive} />
           {!nddExclusive && <Navigation />}
           {!nddExclusive && <NotificationRouter />}
           {!nddExclusive && <FullScreenReminderOverlay />}
