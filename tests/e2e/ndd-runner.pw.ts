@@ -33,7 +33,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await page.getByRole("button", { name: "Start continuous tests" }).click();
   await expect(page.getByText("8/8 tests recorded")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Session completed/)).toBeVisible();
-  await expect(page.getByText("Needs device test", { exact: true })).toHaveCount(2);
+  await expect(page.locator(".glass").filter({ hasText: "ANDROID-001" }).getByText("Needs device test", { exact: true })).toHaveCount(2);
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export NDD report" }).click();
