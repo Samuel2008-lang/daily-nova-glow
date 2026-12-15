@@ -18,6 +18,7 @@ import { RichText, plainText } from "@/lib/rich-text";
 import ReminderEditor, { type ReminderEditorPayload } from "@/components/ReminderEditor";
 import DeleteConfirmation from "@/components/DeleteConfirmation";
 import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
+import { readNddTaskFixtures, writeNddTaskFixtures } from "@/lib/ndd/tasks-adapter";
 
 const formatTime = (time?: string) => {
   if (!time) return "";
@@ -43,8 +44,10 @@ const sortByDue = (items: Task[]) =>
 const sortNewest = (items: Task[]) =>
   [...items].sort((a, b) => new Date(b.completedAt || b.createdAt).getTime() - new Date(a.completedAt || a.createdAt).getTime());
 
-const Tasks = () => {
-  const [tasks, setTasks] = useState<Task[]>(() => storage.getTasks());
+const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
+  const readTasks = () => nddSandbox ? readNddTaskFixtures() : storage.getTasks();
+  const saveTasks = (items: Task[]) => { if (nddSandbox) writeNddTaskFixtures(items); else storage.saveTasks(items); };
+  const [tasks, setTasks] = useState<Task[]>(readTasks);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -70,12 +73,14 @@ const Tasks = () => {
 
   // Keep the home-screen widget and offline geofences in sync with reminders.
   useEffect(() => {
+    if (nddSandbox) return;
     syncWidget();
     restartGeofenceEngine();
-  }, [tasks]);
+  }, [tasks, nddSandbox]);
 
   // Preload first thumbnail per task
   useEffect(() => {
+    if (nddSandbox) return;
     const ids = tasks.map((t) => t.imageIds?.[0]).filter((id): id is string => !!id && !thumbCache[id]);
     if (!ids.length) return;
     reminderImages.getMany(ids).then((imgs) => {
@@ -85,7 +90,7 @@ const Tasks = () => {
         return next;
       });
     });
-  }, [tasks, thumbCache]);
+  }, [tasks, thumbCache, nddSandbox]);
 
   const openNewEditor = () => {
     setEditingTask(null);
@@ -102,7 +107,7 @@ const Tasks = () => {
 
   const handleSaveReminder = async (data: ReminderEditorPayload) => {
     if (editingTask) {
-      await cancelTaskNotifications(editingTask);
+      if (!nddSandbox) await cancelTaskNotifications(editingTask);
       const updated: Task = {
         ...editingTask,
         ...data,
@@ -110,8 +115,8 @@ const Tasks = () => {
       };
       const next = tasks.map((x) => (x.id === editingTask.id ? updated : x));
       setTasks(next);
-      storage.saveTasks(next);
-      if (data.dueDate && data.dueTime) await scheduleTaskNotifications(updated);
+      saveTasks(next);
+      if (!nddSandbox && data.dueDate && data.dueTime) await scheduleTaskNotifications(updated);
       toast({ title: "Reminder updated" });
     } else {
       const task: Task = {
@@ -123,8 +128,8 @@ const Tasks = () => {
       };
       const next = [task, ...tasks];
       setTasks(next);
-      storage.saveTasks(next);
-      if (data.dueDate && data.dueTime) await scheduleTaskNotifications(task);
+      saveTasks(next);
+      if (!nddSandbox && data.dueDate && data.dueTime) await scheduleTaskNotifications(task);
       toast({
         title: "Reminder saved",
         description: data.dueDate ? `${data.dueDate} at ${formatTime(data.dueTime)}` : "Saved without time",
@@ -141,7 +146,8 @@ const Tasks = () => {
       t.id === id ? { ...t, completed: !t.completed, completedAt: !t.completed ? nowIso : undefined } : t
     );
     setTasks(next);
-    storage.saveTasks(next);
+    saveTasks(next);
+    if (nddSandbox) return;
     if (target && !target.completed) {
       haptics.success();
       await cancelTaskNotifications(target);
@@ -158,7 +164,8 @@ const Tasks = () => {
     const updated = { ...target, enabled };
     const next = tasks.map((task) => task.id === id ? updated : task);
     setTasks(next);
-    storage.saveTasks(next);
+    saveTasks(next);
+    if (nddSandbox) return;
     if (enabled) {
       await scheduleTaskNotifications(updated);
       toast({ title: "Reminder enabled" });
@@ -171,12 +178,12 @@ const Tasks = () => {
   const deleteTask = async (id: string) => {
     const task = tasks.find((t) => t.id === id);
     if (task) {
-      await cancelTaskNotifications(task);
-      if (task.imageIds?.length) reminderImages.removeMany(task.imageIds);
+      if (!nddSandbox) await cancelTaskNotifications(task);
+      if (!nddSandbox && task.imageIds?.length) reminderImages.removeMany(task.imageIds);
     }
     const next = tasks.filter((t) => t.id !== id);
     setTasks(next);
-    storage.saveTasks(next);
+    saveTasks(next);
     haptics.warning();
     toast({ title: "Reminder deleted" });
   };
@@ -185,7 +192,7 @@ const Tasks = () => {
     haptics.light();
     const next = tasks.map((t) => (t.id === id ? { ...t, important: !t.important } : t));
     setTasks(next);
-    storage.saveTasks(next);
+    saveTasks(next);
   };
 
   const filtered = useMemo(() => {
