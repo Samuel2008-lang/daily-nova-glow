@@ -41,6 +41,25 @@ for (const route of routes) {
     await expect(page.locator("#root")).not.toBeEmpty();
     await expect(page.getByText("Loading…")).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: /page not found/i })).toHaveCount(0);
+    if (route === "/") {
+      const themeDiagnostics = await page.evaluate(() => {
+        const sample = (selector: string) => {
+          const element = document.querySelector(selector);
+          if (!element) return null;
+          const style = getComputedStyle(element);
+          return { text: element.textContent?.trim().slice(0, 60), color: style.color, opacity: style.opacity, background: style.backgroundColor };
+        };
+        const root = getComputedStyle(document.documentElement);
+        return {
+          variables: Object.fromEntries(["--primary", "--secondary", "--accent", "--muted-foreground", "--destructive", "--destructive-foreground"].map((name) => [name, root.getPropertyValue(name).trim()])),
+          secondary: sample(".text-secondary"),
+          accent: sample(".text-accent"),
+          muted: sample(".text-muted-foreground"),
+          primary: sample(".text-primary"),
+        };
+      });
+      console.log("A11Y_THEME_DIAGNOSTICS", JSON.stringify(themeDiagnostics));
+    }
     const accessibility = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
