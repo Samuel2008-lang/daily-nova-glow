@@ -16,7 +16,7 @@ const localDateTime = (offsetMinutes: number) => {
  */
 async function seedSyntheticTasks(page: Page) {
   const now = new Date();
-  const today = localDateTime(60);
+  const today = { ...localDateTime(0), time: "23:59" };
   const upcoming = localDateTime(24 * 60);
   const missed = localDateTime(-24 * 60);
   const stamp = now.toISOString();
