@@ -312,6 +312,7 @@ const Notes = () => {
         {/* Editor — fills available space */}
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
           <Input
+            aria-label="Note topic"
             placeholder="Note topic..."
             value={noteTopic}
             onChange={(e) => setNoteTopic(e.target.value)}
@@ -325,6 +326,7 @@ const Notes = () => {
             className="mb-3 bg-background/50"
           />
           <Textarea ref={noteEditorRef}
+            aria-label="Note content"
             placeholder="Start writing..."
             value={noteContent}
             onChange={(e) => setNoteContent(e.target.value)}
