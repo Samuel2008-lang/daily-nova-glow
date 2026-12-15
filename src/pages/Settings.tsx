@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Settings as SettingsIcon,
+  Activity,
   Bell,
   Trash2,
   Download,
@@ -532,6 +533,19 @@ const Settings = () => {
               </AlertDialog>
             </div>
           </Card>
+
+          {import.meta.env.DEV && (
+            <Card className="glass p-5 border-primary/30">
+              <div className="flex items-center gap-2 mb-2">
+                <Activity className="w-5 h-5 text-primary" />
+                <h2 className="text-lg font-semibold">Developer Diagnostics</h2>
+              </div>
+              <p className="mb-3 text-sm text-muted-foreground">Inspect technical app health during development. This section is unavailable in production builds.</p>
+              <Button variant="outline" className="w-full justify-start gap-2" onClick={() => navigate("/__developer/diagnostics")}>
+                <Activity className="w-4 h-4" /> Open NDD
+              </Button>
+            </Card>
+          )}
 
           {/* About */}
           <Card className="glass p-5">
