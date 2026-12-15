@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 
 async function stabilizeForAccessibility(page: Page) {
@@ -381,4 +382,41 @@ test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes r
   }));
   expect(storageState.production).toBeNull();
   expect(JSON.parse(storageState.sandbox || "[]")).toHaveLength(0);
+});
+
+
+test("NDD manual runner, exclusive route guard, pause release and private report export work", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem("dailynova_ndd_session_v1");
+    localStorage.removeItem("dailynova_ndd_reminder_fixtures_v1");
+    localStorage.removeItem("dailynova_ndd_tasks");
+    localStorage.removeItem("dailynova_tasks");
+  });
+  await page.goto("/__developer/diagnostics");
+  await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Start tests" }).click();
+  await expect(page.getByText(/1\/8 tests recorded/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Passed", { exact: true })).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export NDD report/ }).click();
+  const download = await downloadPromise;
+  const reportPath = await download.path();
+  expect(reportPath).not.toBeNull();
+  const report = JSON.parse(await readFile(reportPath!, "utf8"));
+  expect(report.reportType).toBe("Nova Developer Diagnostics");
+  expect(report.results).toHaveLength(1);
+  expect(JSON.stringify(report)).not.toContain("dailynova_tasks");
+  expect(JSON.stringify(report)).not.toContain("PRIVATE_");
+
+  // A waiting manual session retains the exclusive lock across in-app navigation.
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(page).toHaveURL(/__developer\/diagnostics$/);
+
+  // Pausing deliberately releases the lock so normal app navigation is possible.
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByText(/Session paused/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/");
 });
