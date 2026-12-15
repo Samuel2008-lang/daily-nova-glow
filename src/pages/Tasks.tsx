@@ -51,6 +51,7 @@ const Tasks = () => {
   const [initialTitle, setInitialTitle] = useState("");
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("today");
+  const [attentionFilter, setAttentionFilter] = useState<"all" | "missed" | "paused" | "unscheduled">("all");
   const [thumbCache, setThumbCache] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
@@ -61,7 +62,14 @@ const Tasks = () => {
     if (task) {
       setSearch(task.title);
       const bucket = getReminderBucket(task);
-      setTab(bucket === "disabled" ? "paused" : bucket === "nodate" ? "unscheduled" : bucket);
+      if (bucket === "today" || bucket === "upcoming") {
+        setTab(bucket);
+      } else if (bucket === "completed") {
+        setTab("done");
+      } else {
+        setTab("attention");
+        setAttentionFilter(bucket === "disabled" ? "paused" : bucket === "nodate" ? "unscheduled" : "missed");
+      }
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, [tasks]);
@@ -371,21 +379,56 @@ const Tasks = () => {
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="grid grid-cols-3 sm:grid-cols-6 w-full h-auto">
-            <TabsTrigger value="today" className="px-1 text-[11px] sm:text-sm">Today</TabsTrigger>
-            <TabsTrigger value="upcoming" className="px-1 text-[11px] sm:text-sm">Upcoming</TabsTrigger>
-            <TabsTrigger value="missed" className="px-1 text-[11px] sm:text-sm">Missed</TabsTrigger>
-            <TabsTrigger value="paused" className="px-1 text-[11px] sm:text-sm">Paused</TabsTrigger>
-            <TabsTrigger value="unscheduled" className="px-1 text-[11px] sm:text-sm">No date</TabsTrigger>
-            <TabsTrigger value="completed" className="px-1 text-[11px] sm:text-sm">Completed</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-4 h-auto gap-1">
+            <TabsTrigger value="today" className="px-1.5 py-2 text-xs sm:text-sm">Today <span className="ml-1 text-[10px] opacity-70">{groups.today.length}</span></TabsTrigger>
+            <TabsTrigger value="upcoming" className="px-1.5 py-2 text-xs sm:text-sm">Upcoming <span className="ml-1 text-[10px] opacity-70">{groups.upcoming.length}</span></TabsTrigger>
+            <TabsTrigger value="attention" className="px-1.5 py-2 text-xs sm:text-sm">Attention <span className="ml-1 text-[10px] opacity-70">{groups.missed.length + groups.paused.length + groups.unscheduled.length}</span></TabsTrigger>
+            <TabsTrigger value="done" className="px-1.5 py-2 text-xs sm:text-sm">Done <span className="ml-1 text-[10px] opacity-70">{groups.completed.length}</span></TabsTrigger>
           </TabsList>
 
           <TabsContent value="today" className="mt-4"><Section label="" items={groups.today} empty="No reminders for today." /></TabsContent>
           <TabsContent value="upcoming" className="mt-4"><Section label="" items={groups.upcoming} empty="Nothing scheduled ahead." /></TabsContent>
-          <TabsContent value="missed" className="mt-4"><Section label="" items={groups.missed} empty="No missed reminders." /></TabsContent>
-          <TabsContent value="paused" className="mt-4"><Section label="" items={groups.paused} empty="No paused reminders." /></TabsContent>
-          <TabsContent value="unscheduled" className="mt-4"><Section label="" items={groups.unscheduled} empty="No reminders without a date." /></TabsContent>
-          <TabsContent value="completed" className="mt-4"><Section label="" items={groups.completed} empty="Completed reminders will appear here." /></TabsContent>
+          <TabsContent value="attention" className="mt-4">
+            <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter attention reminders">
+              {([
+                { value: "all", label: "All", count: groups.missed.length + groups.paused.length + groups.unscheduled.length },
+                { value: "missed", label: "Missed", count: groups.missed.length },
+                { value: "paused", label: "Paused", count: groups.paused.length },
+                { value: "unscheduled", label: "Unscheduled", count: groups.unscheduled.length },
+              ] as const).map((filter) => (
+                <Button
+                  key={filter.value}
+                  type="button"
+                  size="sm"
+                  variant={attentionFilter === filter.value ? "default" : "outline"}
+                  aria-pressed={attentionFilter === filter.value}
+                  onClick={() => setAttentionFilter(filter.value)}
+                  className="gap-1.5"
+                >
+                  {filter.label}
+                  <span className="text-[10px] opacity-75">{filter.count}</span>
+                </Button>
+              ))}
+            </div>
+            {attentionFilter === "all" ? (
+              groups.missed.length + groups.paused.length + groups.unscheduled.length === 0 ? (
+                <Empty text="Nothing needs attention right now." />
+              ) : (
+                <div className="space-y-5">
+                  {groups.missed.length > 0 && <Section label="Missed" items={groups.missed} empty="" />}
+                  {groups.paused.length > 0 && <Section label="Paused" items={groups.paused} empty="" />}
+                  {groups.unscheduled.length > 0 && <Section label="Unscheduled" items={groups.unscheduled} empty="" />}
+                </div>
+              )
+            ) : attentionFilter === "missed" ? (
+              <Section label="" items={groups.missed} empty="No missed reminders." />
+            ) : attentionFilter === "paused" ? (
+              <Section label="" items={groups.paused} empty="No paused reminders." />
+            ) : (
+              <Section label="" items={groups.unscheduled} empty="No reminders without a date." />
+            )}
+          </TabsContent>
+          <TabsContent value="done" className="mt-4"><Section label="" items={groups.completed} empty="Completed reminders will appear here." /></TabsContent>
         </Tabs>
       </div>
 
