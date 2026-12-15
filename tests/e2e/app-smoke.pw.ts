@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const routes = [
   "/",
@@ -40,6 +41,13 @@ for (const route of routes) {
     await expect(page.locator("#root")).not.toBeEmpty();
     await expect(page.getByText("Loading…")).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByRole("heading", { name: /page not found/i })).toHaveCount(0);
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    const violationSummary = accessibility.violations.map((violation) =>
+      `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`
+    ).join("\n");
+    expect(accessibility.violations, violationSummary).toEqual([]);
   });
 }
 
@@ -133,4 +141,44 @@ test("accepting the voice disclosure proceeds to speech recognition", async ({ p
   await disclosure.accept();
   await clickPromise;
   await expect.poll(() => page.evaluate(() => (window as Window & { __speechStarted?: boolean }).__speechStarted)).toBe(true);
+});
+
+test("browser speech permission denial is reported to the user", async ({ page }) => {
+  await page.addInitScript(() => {
+    class DeniedSpeechRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = "en-NG";
+      onstart: (() => void) | null = null;
+      onresult: ((event: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((event: { error: string }) => void) | null = null;
+      start() { queueMicrotask(() => this.onerror?.({ error: "not-allowed" })); }
+      stop() {}
+      abort() {}
+    }
+    const speechWindow = window as Window & { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    speechWindow.SpeechRecognition = DeniedSpeechRecognition;
+    speechWindow.webkitSpeechRecognition = DeniedSpeechRecognition;
+  });
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New Note" }).click();
+  const dialogPromise = page.waitForEvent("dialog");
+  const clickPromise = page.getByRole("button", { name: "Voice input" }).click();
+  const disclosure = await dialogPromise;
+  await disclosure.accept();
+  await clickPromise;
+  await expect(page.getByText("Microphone denied")).toBeVisible();
+});
+
+test("unsupported browser speech recognition is explained", async ({ page }) => {
+  await page.addInitScript(() => {
+    const speechWindow = window as Window & { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    speechWindow.SpeechRecognition = undefined;
+    speechWindow.webkitSpeechRecognition = undefined;
+  });
+  await page.goto("/notes");
+  await page.getByRole("button", { name: "New Note" }).click();
+  await page.getByRole("button", { name: "Voice input" }).click();
+  await expect(page.getByText("Not supported")).toBeVisible();
 });
