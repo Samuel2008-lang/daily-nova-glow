@@ -111,6 +111,28 @@ describe("NDD execution controller", () => {
     expect(finished.stopReason).toBe("user");
   });
 
+  test("a timed-out test does not poison the rest of the session", async () => {
+    const slowTest: NddTestDefinition = {
+      ...makeTest("slow"),
+      timeoutMs: 10,
+      run: async () => new Promise((resolve) => {
+        setTimeout(() => resolve({ outcome: "PASS" }), 50);
+      }),
+    };
+    const controller = new NddExecutionController(createNddSession("manual"), [
+      slowTest,
+      makeTest("after-timeout"),
+    ]);
+
+    const first = await controller.runNext();
+    expect(first.results[0]?.outcome).toBe("FAIL");
+    expect(first.results[0]?.errorCode).toBe("NDD_TEST_TIMEOUT");
+
+    const second = await controller.runNext();
+    expect(second.results[1]?.outcome).toBe("PASS");
+    expect(second.state).toBe("completed");
+  });
+
   test("a failing test is recorded without preventing the next manual test", async () => {
     const controller = new NddExecutionController(createNddSession("manual"), [
       makeTest("failure", async () => { throw new Error("expected test failure"); }),
