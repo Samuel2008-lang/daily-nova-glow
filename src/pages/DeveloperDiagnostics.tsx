@@ -13,6 +13,7 @@ import {
   updateNddReminderFixture,
 } from "@/lib/ndd/reminder-sandbox";
 import {
+  clearNddSession,
   createNddSession,
   loadNddSession,
   markNddSessionInterrupted,
@@ -216,10 +217,7 @@ const DeveloperDiagnostics = () => {
     if (isExecuting) return;
     controllerRef.current = null;
     setSession(null);
-    saveNddSession({
-      ...createNddSession(mode),
-      state: "idle",
-    });
+    clearNddSession();
   };
 
   const exportReport = () => {
@@ -305,7 +303,7 @@ const DeveloperDiagnostics = () => {
           ) : mode === "manual" ? (
             <>
               <Button onClick={() => void startManual()} disabled={isExecuting || session.state === "completed" || session.state === "interrupted"} className="gap-2"><Play className="h-4 w-4" />{progress === 0 ? "Start test" : "Next test"}</Button>
-              <Button variant="outline" onClick={stop} disabled={isExecuting}><Square className="h-4 w-4" />Stop</Button>
+              <Button variant="outline" onClick={stop} disabled={!isExecuting && session.state !== "paused"}><Square className="h-4 w-4" />Stop</Button>
             </>
           ) : (
             <>
@@ -336,7 +334,7 @@ const DeveloperDiagnostics = () => {
       <Card className="glass mb-4 p-4">
         <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-primary" /><h2 className="font-semibold">Web preview test suite</h2></div>
         <div className="space-y-3">
-          {tests.map((test, index) => {
+          {tests.map((test) => {
             const result = results.find((item) => item.testId === test.id);
             const current = session?.currentTestId === test.id && isExecuting;
             return (
