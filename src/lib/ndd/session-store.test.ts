@@ -58,7 +58,7 @@ describe("NDD isolated persistence", () => {
     const interrupted = markNddSessionInterrupted(session);
     expect(interrupted.state).toBe("interrupted");
     expect(interrupted.results).toEqual([]);
-    expect(interrupted.events.at(-1)?.type).toBe("session-interrupted");
+    expect(interrupted.events[interrupted.events.length - 1]?.type).toBe("session-interrupted");
   });
 
   test("clearing NDD session does not clear the reminder sandbox or production tasks", () => {
