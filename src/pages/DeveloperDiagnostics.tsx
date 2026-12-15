@@ -163,12 +163,14 @@ const DeveloperDiagnostics = () => {
 
     if (sharedNddController && session?.sessionId === sharedNddController.getSnapshot().sessionId) {
       sharedNddController.setOptions({ onSessionChange: publishToCurrentPage, onTestStart, onTestFinish });
+      setMode(sharedNddController.getSnapshot().mode);
       controllerRef.current = sharedNddController;
       setSession(sharedNddController.getSnapshot());
       setIsExecuting(Boolean(sharedContinuousRun));
       return;
     }
 
+    if (session) setMode(session.mode);
     if (session && ["preparing", "running", "waiting", "paused", "stopping"].includes(session.state)) {
       const interrupted = markNddSessionInterrupted(session);
       saveNddSession(interrupted);
