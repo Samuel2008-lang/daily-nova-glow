@@ -440,6 +440,7 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           initialTask={editingTask}
           onCancel={() => { setEditorOpen(false); setEditingTask(null); }}
           onSave={handleSaveReminder}
+          learnCorrectionsEnabled={!nddSandbox}
         />
       )}
     </div>
