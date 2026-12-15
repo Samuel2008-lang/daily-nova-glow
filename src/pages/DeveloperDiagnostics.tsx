@@ -116,7 +116,7 @@ const DeveloperDiagnostics = () => {
   const warnings = checks.filter((item) => item.status === "warn").length;
   const failed = checks.filter((item) => item.status === "fail").length;
 
-  if (!import.meta.env.DEV) return null;
+  if (import.meta.env.MODE !== "development") return null;
 
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8 pb-24 md:pt-24">
