@@ -148,6 +148,28 @@ describe("NDD execution controller", () => {
     expect(second.state).toBe("completed");
   });
 
+  test("reattached page callbacks receive updates from the existing session controller", async () => {
+    const originalUpdates: string[] = [];
+    const reattachedUpdates: string[] = [];
+    const controller = new NddExecutionController(createNddSession("manual"), [
+      makeTest("before-navigation"),
+      makeTest("after-navigation"),
+    ], {
+      onSessionChange: (session) => originalUpdates.push(session.state),
+    });
+
+    await controller.runNext();
+    controller.setOptions({
+      onSessionChange: (session) => reattachedUpdates.push(session.state),
+    });
+    await controller.runNext();
+
+    expect(originalUpdates.length).toBeGreaterThan(0);
+    expect(reattachedUpdates).toContain("running");
+    expect(reattachedUpdates).toContain("completed");
+    expect(controller.getSnapshot().results).toHaveLength(2);
+  });
+
   test("a failing test is recorded without preventing the next manual test", async () => {
     const controller = new NddExecutionController(createNddSession("manual"), [
       makeTest("failure", async () => { throw new Error("expected test failure"); }),
