@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test("paused NDD session reattaches after in-app navigation without losing progress", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.clear();
+    if (sessionStorage.getItem("__ndd_e2e_initialized") !== "true") {
+      localStorage.clear();
+      sessionStorage.setItem("__ndd_e2e_initialized", "true");
+    }
     localStorage.setItem("dailynova_first_launch", "false");
     sessionStorage.setItem("dailynova_splash_shown", "true");
   });
