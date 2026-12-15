@@ -103,9 +103,9 @@ const Diary = () => {
       <div className="fixed inset-0 z-[60] flex flex-col bg-background animate-fade-in">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/30 shrink-0">
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={() => moveDay(-1)} className="hover:text-success"><ChevronLeft className="w-5 h-5" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Previous day" onClick={() => moveDay(-1)} className="hover:text-success"><ChevronLeft className="w-5 h-5" /></Button>
             <h1 className="text-base font-semibold text-success">{currentDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</h1>
-            <Button variant="ghost" size="icon" onClick={() => moveDay(1)} disabled={isToday} className="hover:text-success"><ChevronRight className="w-5 h-5" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Next day" onClick={() => moveDay(1)} disabled={isToday} className="hover:text-success"><ChevronRight className="w-5 h-5" /></Button>
           </div>
           {isSupported && (
             <Button size="icon" variant="ghost" onClick={handleVoiceClick} className={isListening ? "animate-pulse-glow text-success" : "text-muted-foreground hover:text-success"} aria-label="Voice input">
