@@ -279,7 +279,7 @@ const Notes = () => {
               </h1>
             ) : (
               <>
-                <Button variant="ghost" size="icon" onClick={() => navigateDay('prev')}>
+                <Button variant="ghost" size="icon" aria-label="Previous day" onClick={() => navigateDay('prev')}>
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
                 <h1 className="text-base font-semibold text-primary">
@@ -288,6 +288,7 @@ const Notes = () => {
                 <Button
                   variant="ghost"
                   size="icon"
+                  aria-label="Next day"
                   onClick={() => navigateDay('next')}
                   disabled={isToday(selectedDate)}
                 >
