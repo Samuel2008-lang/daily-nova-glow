@@ -145,6 +145,24 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   return null;
 };
 
+const AppChrome = ({ nddExclusive }: { nddExclusive: boolean }) => {
+  const location = useLocation();
+  const isDeveloperRoute = location.pathname.startsWith("/__developer/");
+  if (nddExclusive || isDeveloperRoute) return null;
+
+  return (
+    <>
+      <FormatPickerHost />
+      <Navigation />
+      <NotificationRouter />
+      <FullScreenReminderOverlay />
+      <InterstitialAdManager />
+      <QuickCapture />
+      <DailyReset />
+    </>
+  );
+};
+
 const FullScreenReminderOverlay = () => {
   const [reminder, setReminder] = useState<ReminderActionPayload | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -248,6 +266,9 @@ const App = () => {
   }, []);
 
   useEffect(() => {
+    // Developer diagnostics and the isolated Tasks sandbox must not trigger
+    // normal-app reminder reads, scheduling, geofences or widget synchronization.
+    if (window.location.pathname.startsWith("/__developer/")) return;
     if (storage.isFirstLaunch()) setShowWelcome(true);
     notificationService.setupDailyReminders();
     rescheduleAllTaskNotifications();
@@ -307,14 +328,8 @@ const App = () => {
         <Sonner />
         <StorageIssueNotifier />
         <BrowserRouter>
-            {!nddExclusive && <FormatPickerHost />}
           <NddExclusiveRouteGuard active={nddExclusive} />
-          {!nddExclusive && <Navigation />}
-          {!nddExclusive && <NotificationRouter />}
-          {!nddExclusive && <FullScreenReminderOverlay />}
-          {!nddExclusive && <InterstitialAdManager />}
-          {!nddExclusive && <QuickCapture />}
-          {!nddExclusive && <DailyReset />}
+          <AppChrome nddExclusive={nddExclusive} />
            <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
            <Routes>
             <Route path="/" element={<Dashboard />} />
