@@ -45,3 +45,6 @@ export const EARLY_REMINDER_OPTIONS: { value: number; label: string }[] = [
 ];
 
 export const SNOOZE_OPTIONS = [5, 10, 15, 30];
+
+/** Count badges are intentionally hidden when their count is zero. */
+export const shouldShowReminderCount = (count: number): boolean => count > 0;
