@@ -1,195 +1,269 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Activity, ArrowLeft, CheckCircle2, AlertTriangle, Download, RefreshCw, Play, Pause, Square, SkipForward } from "lucide-react";
+import {
+  Activity, ArrowLeft, CheckCircle2, AlertTriangle, Download, Play, Pause,
+  Square, RotateCcw, Smartphone, Database, ClipboardCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  clearNddReminderFixtures,
+  createNddReminderFixture,
+  listNddReminderFixtures,
+  updateNddReminderFixture,
+} from "@/lib/ndd/reminder-sandbox";
+import {
+  createNddSession,
+  loadNddSession,
+  markNddSessionInterrupted,
+  saveNddSession,
+  type NddOutcome,
+  type NddSession,
+} from "@/lib/ndd/session-store";
+import {
+  NddExecutionController,
+  type NddTestDefinition,
+} from "@/lib/ndd/test-controller";
 
-type Check = { id: string; label: string; status: "pass" | "warn" | "fail"; detail: string };
-type RuntimeEvent = { type: string; at: string };
-type Test = { id: string; label: string; run: () => Promise<Check> | Check };
+const tests: NddTestDefinition[] = [
+  {
+    id: "WEB-SBX-001",
+    label: "Create and read an isolated reminder fixture",
+    timeoutMs: 5000,
+    run: async ({ recordEvidence }) => {
+      if (!clearNddReminderFixtures()) return { outcome: "FAIL", errorCode: "SANDBOX_CLEAR_FAILED" };
+      const created = createNddReminderFixture({ alertLevel: "medium", snoozeMinutes: 10 });
+      const found = listNddReminderFixtures().find((item) => item.id === created?.id);
+      const passed = Boolean(created && found && found.id === created.id);
+      recordEvidence(passed
+        ? "A temporary NDD reminder fixture was written and read back from the dedicated NDD namespace."
+        : "The temporary NDD reminder fixture could not be read back.");
+      return { outcome: passed ? "PASS" : "FAIL", evidence: passed ? ["No production task data was accessed."] : [] };
+    },
+  },
+  {
+    id: "WEB-SBX-002",
+    label: "Edit reminder settings in the isolated sandbox",
+    timeoutMs: 5000,
+    run: async ({ recordEvidence }) => {
+      const fixture = listNddReminderFixtures()[0];
+      if (!fixture) return { outcome: "FAIL", errorCode: "FIXTURE_MISSING" };
+      const updated = updateNddReminderFixture(fixture.id, {
+        alertLevel: "strong",
+        snoozeMinutes: 15,
+        reminderBeforeMinutes: 5,
+        vibrationEnabled: false,
+        repeatEvery: 2,
+        repeatUnit: "day",
+      });
+      const verified = listNddReminderFixtures().find((item) => item.id === fixture.id);
+      const passed = Boolean(updated && verified?.alertLevel === "strong"
+        && verified.snoozeMinutes === 15 && verified.reminderBeforeMinutes === 5
+        && verified.vibrationEnabled === false && verified.repeatEvery === 2
+        && verified.repeatUnit === "day");
+      recordEvidence(passed
+        ? "Alert level, snooze, early reminder, vibration and repeat values persisted in the NDD sandbox."
+        : "One or more reminder configuration values did not persist.");
+      return { outcome: passed ? "PASS" : "FAIL" };
+    },
+  },
+  {
+    id: "WEB-SBX-003",
+    label: "Verify pause, complete and reopen fixture states",
+    timeoutMs: 5000,
+    run: async ({ recordEvidence }) => {
+      const fixture = listNddReminderFixtures()[0];
+      if (!fixture) return { outcome: "FAIL", errorCode: "FIXTURE_MISSING" };
+      const paused = updateNddReminderFixture(fixture.id, { status: "paused" });
+      const completed = updateNddReminderFixture(fixture.id, { status: "completed" });
+      const reopened = updateNddReminderFixture(fixture.id, { status: "active" });
+      const final = listNddReminderFixtures().find((item) => item.id === fixture.id);
+      const passed = Boolean(paused && completed && reopened && final?.status === "active");
+      recordEvidence(passed
+        ? "The isolated fixture transitioned through paused, completed and active states."
+        : "The isolated fixture state transition failed.");
+      return { outcome: passed ? "PASS" : "FAIL" };
+    },
+  },
+  {
+    id: "WEB-SBX-004",
+    label: "Clean up temporary NDD reminder data",
+    timeoutMs: 5000,
+    run: async ({ recordEvidence }) => {
+      const cleared = clearNddReminderFixtures();
+      const remaining = listNddReminderFixtures().length;
+      const passed = cleared && remaining === 0;
+      recordEvidence(passed
+        ? "The dedicated NDD reminder sandbox is empty after cleanup."
+        : "NDD sandbox cleanup did not leave the namespace empty.");
+      return { outcome: passed ? "PASS" : "FAIL" };
+    },
+  },
+  {
+    id: "ANDROID-001",
+    label: "Native Android notification delivery",
+    timeoutMs: 1000,
+    run: async () => ({
+      outcome: "NEEDS_DEVICE_TEST",
+      evidence: ["A web preview cannot prove Android notification posting or visible delivery."],
+    }),
+  },
+  {
+    id: "ANDROID-002",
+    label: "Strong alarm, native vibration and background delivery",
+    timeoutMs: 1000,
+    run: async () => ({
+      outcome: "NEEDS_DEVICE_TEST",
+      evidence: ["Requires an approved Android build and physical-device verification."],
+    }),
+  },
+];
 
-const withTimeout = async <T,>(work: Promise<T>, ms = 5000): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      work,
-      new Promise<T>((_, reject) => { timer = setTimeout(() => reject(new Error("Timed out")), ms); }),
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+const outcomeLabel: Record<NddOutcome, string> = {
+  PASS: "Passed",
+  FAIL: "Failed",
+  NEEDS_DEVICE_TEST: "Needs device test",
+  SKIPPED: "Skipped",
+  STOPPED_BY_USER: "Stopped by user",
+  INTERRUPTED: "Interrupted",
 };
 
-const makeCheck = (id: string, label: string, ok: boolean, detail: string, warning = false): Check => ({
-  id, label, status: ok ? "pass" : warning ? "warn" : "fail", detail,
-});
-
-const tests: Test[] = [
-  { id: "runtime", label: "JavaScript runtime", run: () => makeCheck("runtime", "JavaScript runtime", typeof window !== "undefined", "Application runtime is available.") },
-  { id: "secure-context", label: "Secure context", run: () => makeCheck("secure-context", "Secure context", window.isSecureContext, window.isSecureContext ? "Secure browser context." : "Some browser APIs may be unavailable outside HTTPS or localhost.", true) },
-  { id: "online", label: "Network connection", run: () => makeCheck("online", "Network connection", navigator.onLine, navigator.onLine ? "Device reports an active network connection." : "Device is currently offline.", true) },
-  { id: "local-storage", label: "Local storage", run: () => {
-    const key = "__dailynova_ndd_probe__";
-    let ok = false;
-    try { localStorage.setItem(key, "ok"); ok = localStorage.getItem(key) === "ok"; }
-    catch { ok = false; }
-    finally { try { localStorage.removeItem(key); } catch { /* Report unavailable storage without touching app data. */ } }
-    return makeCheck("local-storage", "Local storage", ok, ok ? "Temporary write/read/remove test passed." : "Local storage could not complete a temporary write test.");
-  } },
-  { id: "indexeddb", label: "IndexedDB", run: () => makeCheck("indexeddb", "IndexedDB availability", typeof indexedDB !== "undefined", typeof indexedDB !== "undefined" ? "IndexedDB API is available." : "IndexedDB API is unavailable.", true) },
-  { id: "storage-estimate", label: "Storage estimate", run: async () => {
-    if (!navigator.storage?.estimate) return makeCheck("storage-estimate", "Storage estimate", false, "Storage estimate API is unsupported on this platform.", true);
-    try {
-      const estimate = await withTimeout(navigator.storage.estimate());
-      const usage = estimate.usage ?? 0;
-      const quota = estimate.quota ?? 0;
-      return makeCheck("storage-estimate", "Storage estimate", quota > 0, quota > 0 ? `Approximately ${(usage / 1048576).toFixed(1)} MB used of ${(quota / 1048576).toFixed(1)} MB available to this origin.` : "The browser did not provide a storage quota estimate.", true);
-    } catch { return makeCheck("storage-estimate", "Storage estimate", false, "Storage estimate failed or timed out.", true); }
-  } },
-  { id: "capacitor", label: "Capacitor runtime", run: async () => {
-    try {
-      const { Capacitor } = await withTimeout(import("@capacitor/core"));
-      return makeCheck("capacitor", "Capacitor runtime", true, Capacitor.isNativePlatform() ? `Native platform: ${Capacitor.getPlatform()}.` : "Running as a web application.");
-    } catch { return makeCheck("capacitor", "Capacitor runtime", false, "Capacitor runtime could not be loaded or timed out.", true); }
-  } },
-  ...([
-    { name: "Notifications permission", permission: "notifications" as PermissionName },
-    { name: "Location permission", permission: "geolocation" as PermissionName },
-    { name: "Microphone permission", permission: "microphone" as PermissionName },
-  ]).map(({ name, permission }) => ({
-    id: permission,
-    label: name,
-    run: async (): Promise<Check> => {
-      try {
-        if (!navigator.permissions?.query) throw new Error("Unsupported");
-        const result = await withTimeout(navigator.permissions.query({ name: permission }));
-        return makeCheck(permission, name, result.state === "granted", `Permission state: ${result.state}. No permission prompt was requested.`, result.state !== "denied");
-      } catch {
-        return makeCheck(permission, name, false, "Permission query is unsupported, failed, or timed out. No permission prompt was requested.", true);
-      }
-    },
-  })),
-];
+const outcomeClass: Record<NddOutcome, string> = {
+  PASS: "text-green-400",
+  FAIL: "text-destructive",
+  NEEDS_DEVICE_TEST: "text-yellow-400",
+  SKIPPED: "text-muted-foreground",
+  STOPPED_BY_USER: "text-muted-foreground",
+  INTERRUPTED: "text-yellow-400",
+};
 
 const DeveloperDiagnostics = () => {
   const navigate = useNavigate();
-  const [checks, setChecks] = useState<Check[]>([]);
-  const [runtimeEvents, setRuntimeEvents] = useState<RuntimeEvent[]>([]);
-  const [lastRun, setLastRun] = useState("");
-  const [isRunning, setIsRunning] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [runError, setRunError] = useState("");
+  const [session, setSession] = useState<NddSession | null>(() => loadNddSession());
   const [mode, setMode] = useState<"manual" | "continuous">("manual");
-  const [nextIndex, setNextIndex] = useState(0);
-  const [sessionComplete, setSessionComplete] = useState(false);
-  const activeRef = useRef(false);
-  const pausedRef = useRef(false);
-  const stopRef = useRef(false);
-  const indexRef = useRef(0);
-
-  const executeOne = useCallback(async (index: number) => {
-    const test = tests[index];
-    if (!test) return;
-    try {
-      const result = await withTimeout(Promise.resolve(test.run()), 7000);
-      setChecks((current) => [...current.filter((item) => item.id !== result.id), result]);
-    } catch {
-      setChecks((current) => [...current.filter((item) => item.id !== test.id), makeCheck(test.id, test.label, false, "This check failed or timed out.")]);
-    }
-    setLastRun(new Date().toISOString());
-    indexRef.current = index + 1;
-    setNextIndex(index + 1);
-    if (index + 1 >= tests.length) setSessionComplete(true);
-  }, []);
-
-  const startManual = useCallback(async () => {
-    if (activeRef.current || indexRef.current >= tests.length) return;
-    activeRef.current = true;
-    setIsRunning(true);
-    setRunError("");
-    try { await executeOne(indexRef.current); }
-    catch { setRunError("The selected test could not run. Try again."); }
-    finally { activeRef.current = false; setIsRunning(false); }
-  }, [executeOne]);
-
-  const runContinuous = useCallback(async () => {
-    if (activeRef.current) return;
-    activeRef.current = true;
-    stopRef.current = false;
-    pausedRef.current = false;
-    setIsRunning(true);
-    setIsPaused(false);
-    setRunError("");
-    try {
-      while (!stopRef.current) {
-        if (pausedRef.current) {
-          await new Promise((resolve) => setTimeout(resolve, 120));
-          continue;
-        }
-        const index = indexRef.current >= tests.length ? 0 : indexRef.current;
-        if (index === 0 && indexRef.current >= tests.length) setSessionComplete(false);
-        await executeOne(index);
-        if (!stopRef.current && !pausedRef.current) await new Promise((resolve) => setTimeout(resolve, 120));
-      }
-    } catch {
-      setRunError("Continuous testing encountered an unexpected error and stopped.");
-    } finally {
-      activeRef.current = false;
-      setIsRunning(false);
-      setIsPaused(false);
-      pausedRef.current = false;
-    }
-  }, [executeOne]);
-
-  const pauseContinuous = () => { pausedRef.current = true; setIsPaused(true); };
-  const resumeContinuous = () => { pausedRef.current = false; setIsPaused(false); };
-  const stopContinuous = () => { stopRef.current = true; pausedRef.current = false; setIsPaused(false); };
-
-  const resetSession = () => {
-    if (activeRef.current) return;
-    indexRef.current = 0;
-    setNextIndex(0);
-    setChecks([]);
-    setLastRun("");
-    setRunError("");
-    setSessionComplete(false);
-  };
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [runtimeEvents, setRuntimeEvents] = useState<Array<{ type: string; at: string }>>([]);
+  const controllerRef = useRef<NddExecutionController | null>(null);
 
   useEffect(() => {
-    const record = (type: string) => setRuntimeEvents((current) => [...current.slice(-19), { type, at: new Date().toISOString() }]);
-    const onError = () => record("window-error");
-    const onRejection = () => record("unhandled-rejection");
-    window.addEventListener("error", onError);
-    window.addEventListener("unhandledrejection", onRejection);
-    return () => {
-      window.removeEventListener("error", onError);
-      window.removeEventListener("unhandledrejection", onRejection);
-      stopRef.current = true;
-    };
+    if (session && ["preparing", "running", "waiting", "paused", "stopping"].includes(session.state)) {
+      const interrupted = markNddSessionInterrupted(session);
+      saveNddSession(interrupted);
+      setSession(interrupted);
+      setRuntimeEvents((items) => [...items, { type: "previous-session-interrupted", at: new Date().toISOString() }]);
+    }
+  // The initial persisted session is intentionally inspected only on mount.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const createRunner = (selectedMode: "manual" | "continuous") => {
+    const nextSession = createNddSession(selectedMode);
+    saveNddSession(nextSession);
+    const runner = new NddExecutionController(nextSession, tests, {
+      onSessionChange: setSession,
+      onTestStart: (test) => setRuntimeEvents((items) => [
+        ...items.slice(-29), { type: `test-started:${test.id}`, at: new Date().toISOString() },
+      ]),
+      onTestFinish: (result) => setRuntimeEvents((items) => [
+        ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
+      ]),
+    });
+    controllerRef.current = runner;
+    setSession(nextSession);
+    return runner;
+  };
+
+  const startManual = async () => {
+    if (isExecuting) return;
+    const runner = controllerRef.current ?? createRunner("manual");
+    setIsExecuting(true);
+    try {
+      const next = await runner.runNext();
+      setSession(next);
+    } finally {
+      setIsExecuting(false);
+    }
+  };
+
+  const startContinuous = async () => {
+    if (isExecuting) return;
+    const runner = controllerRef.current ?? createRunner("continuous");
+    setIsExecuting(true);
+    try {
+      const next = await runner.runContinuous(setSession);
+      setSession(next);
+    } finally {
+      setIsExecuting(false);
+    }
+  };
+
+  const pause = () => {
+    const next = controllerRef.current?.pause();
+    if (next) setSession(next);
+  };
+
+  const resume = () => {
+    const next = controllerRef.current?.resume();
+    if (next) setSession(next);
+  };
+
+  const stop = () => {
+    const next = controllerRef.current?.stop();
+    if (next) setSession(next);
+  };
+
+  const reset = () => {
+    if (isExecuting) return;
+    controllerRef.current = null;
+    setSession(null);
+    saveNddSession({
+      ...createNddSession(mode),
+      state: "idle",
+    });
+  };
+
   const exportReport = () => {
+    if (!session) return;
     const report = {
-      product: "Daily Nova", diagnosticVersion: 2, generatedAt: new Date().toISOString(),
-      appVersion: "1.2.0", buildMode: import.meta.env.MODE, platform: navigator.platform,
-      userAgent: navigator.userAgent, language: navigator.language, checks, runtimeEvents,
-      privacy: "This report excludes personal notes, tasks, habits, diary entries, journal entries, and attachments.",
+      product: "Daily Nova",
+      reportType: "Nova Developer Diagnostics",
+      schemaVersion: 1,
+      generatedAt: new Date().toISOString(),
+      appVersion: "1.2.0",
+      buildMode: import.meta.env.MODE,
+      platform: navigator.platform,
+      results: session.results,
+      events: [...session.events, ...runtimeEvents].slice(-250),
+      session: {
+        sessionId: session.sessionId,
+        mode: session.mode,
+        state: session.state,
+        createdAt: session.createdAt,
+        startedAt: session.startedAt,
+        finishedAt: session.finishedAt,
+        stopReason: session.stopReason,
+      },
+      privacy: "No personal notes, tasks, habits, diary entries, journal entries, location labels or attachments are included. Reports are exported only when requested.",
     };
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `daily-nova-diagnostics-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `daily-nova-ndd-report-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    URL.revokeObjectURL(url);
   };
 
-  const passed = checks.filter((item) => item.status === "pass").length;
-  const warnings = checks.filter((item) => item.status === "warn").length;
-  const failed = checks.filter((item) => item.status === "fail").length;
-  const progress = checks.length;
-
   if (import.meta.env.MODE !== "development") return null;
+
+  const results = session?.results ?? [];
+  const passed = results.filter((item) => item.outcome === "PASS").length;
+  const failed = results.filter((item) => item.outcome === "FAIL").length;
+  const deviceTests = results.filter((item) => item.outcome === "NEEDS_DEVICE_TEST").length;
+  const skipped = results.filter((item) => ["SKIPPED", "STOPPED_BY_USER", "INTERRUPTED"].includes(item.outcome)).length;
+  const isPaused = session?.state === "paused";
+  const isTerminal = session && ["completed", "failed", "interrupted"].includes(session.state);
+  const progress = Math.min(session?.nextTestIndex ?? 0, tests.length);
 
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8 pb-24 md:pt-24">
@@ -202,63 +276,101 @@ const DeveloperDiagnostics = () => {
         <div>
           <div className="flex items-center gap-2 text-primary"><Activity className="h-5 w-5" /><span className="text-xs font-semibold uppercase tracking-wider">Developer tools</span></div>
           <h1 className="text-2xl font-bold">Nova Developer Diagnostics</h1>
+          <p className="text-sm text-muted-foreground">Visible tests with isolated test data and evidence.</p>
         </div>
       </div>
 
       <Card className="glass mb-4 p-4">
-        <div className="mb-3"><p className="font-semibold">Diagnostic overview</p><p className="text-sm text-muted-foreground">Technical checks only. Personal content is never read.</p></div>
-        <div className="mb-4 flex gap-2">
-          <Button size="sm" variant={mode === "manual" ? "default" : "outline"} disabled={isRunning} onClick={() => { setMode("manual"); resetSession(); }}>Step-by-step</Button>
-          <Button size="sm" variant={mode === "continuous" ? "default" : "outline"} disabled={isRunning} onClick={() => { setMode("continuous"); resetSession(); }}>Continuous</Button>
+        <div className="mb-3 flex items-center gap-2">
+          <ClipboardCheck className="h-5 w-5 text-primary" />
+          <p className="font-semibold">NDD test runner</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {mode === "manual" ? (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Web preview tests use a separate NDD-only reminder sandbox. They do not create, edit or delete your real reminders.
+        </p>
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Button size="sm" variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
+          <Button size="sm" variant={mode === "continuous" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("continuous")}>Continuous</Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!session || isTerminal ? (
+            <Button onClick={() => {
+              controllerRef.current = null;
+              const runner = createRunner(mode);
+              if (mode === "manual") void startManual();
+              else void startContinuous();
+              // Keep the newly created runner for subsequent controls.
+              controllerRef.current = runner;
+            }} disabled={isExecuting} className="gap-2"><Play className="h-4 w-4" />Start {mode === "manual" ? "tests" : "continuous tests"}</Button>
+          ) : mode === "manual" ? (
             <>
-              <Button onClick={() => void startManual()} disabled={isRunning || sessionComplete} className="gap-2"><Play className="h-4 w-4" />{progress === 0 ? "Start test" : "Next test"}</Button>
-              <Button variant="outline" onClick={resetSession} disabled={isRunning}><RefreshCw className="h-4 w-4" /> Reset</Button>
+              <Button onClick={() => void startManual()} disabled={isExecuting || session.state === "completed" || session.state === "interrupted"} className="gap-2"><Play className="h-4 w-4" />{progress === 0 ? "Start test" : "Next test"}</Button>
+              <Button variant="outline" onClick={stop} disabled={isExecuting}><Square className="h-4 w-4" />Stop</Button>
             </>
           ) : (
             <>
-              {!isRunning ? <Button onClick={() => void runContinuous()} className="gap-2"><Play className="h-4 w-4" />{progress ? "Resume testing" : "Start continuous testing"}</Button> : isPaused ? <Button onClick={resumeContinuous} className="gap-2"><Play className="h-4 w-4" />Resume</Button> : <Button onClick={pauseContinuous} className="gap-2"><Pause className="h-4 w-4" />Pause</Button>}
-              <Button variant="outline" onClick={stopContinuous} disabled={!isRunning} className="gap-2"><Square className="h-4 w-4" />Stop</Button>
+              {!isExecuting ? (
+                <Button onClick={() => void startContinuous()} disabled={session.state === "completed" || session.state === "interrupted"} className="gap-2"><Play className="h-4 w-4" />Continue testing</Button>
+              ) : isPaused ? (
+                <Button onClick={resume} className="gap-2"><Play className="h-4 w-4" />Resume</Button>
+              ) : (
+                <Button onClick={pause} className="gap-2"><Pause className="h-4 w-4" />Pause</Button>
+              )}
+              <Button variant="outline" onClick={stop} disabled={!isExecuting && !isPaused} className="gap-2"><Square className="h-4 w-4" />Stop</Button>
             </>
           )}
-          {isRunning && <span className="text-xs text-muted-foreground">{isPaused ? "Paused" : "Testing…"}</span>}
+          {session && <Button variant="ghost" onClick={reset} disabled={isExecuting} className="gap-2"><RotateCcw className="h-4 w-4" />Reset session</Button>}
         </div>
-        <div className="mt-4 flex flex-wrap gap-4 text-sm">
-          <span className="text-green-400">{passed} passed</span><span className="text-yellow-400">{warnings} warnings</span><span className="text-destructive">{failed} failed</span>
-          <span className="text-muted-foreground">{progress}/{tests.length} checks completed</span>
+        <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div><p className="text-green-400 font-semibold">{passed}</p><p className="text-xs text-muted-foreground">Passed</p></div>
+          <div><p className="text-destructive font-semibold">{failed}</p><p className="text-xs text-muted-foreground">Failed</p></div>
+          <div><p className="text-yellow-400 font-semibold">{deviceTests}</p><p className="text-xs text-muted-foreground">Needs device test</p></div>
+          <div><p className="font-semibold">{skipped}</p><p className="text-xs text-muted-foreground">Skipped / stopped</p></div>
         </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-background/70"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(progress / tests.length) * 100}%` }} /></div>
-        {nextIndex < tests.length && mode === "manual" && <p className="mt-2 text-xs text-muted-foreground">Next: {tests[nextIndex].label}</p>}
-        {sessionComplete && mode === "manual" && <p className="mt-2 text-xs text-green-400">All checks completed. Reset to run them again.</p>}
-        {lastRun && <p className="mt-2 text-xs text-muted-foreground">Last checked: {new Date(lastRun).toLocaleString()}</p>}
-        {runError && <p role="alert" className="mt-2 text-xs text-destructive">{runError}</p>}
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-background/70">
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(progress / tests.length) * 100}%` }} />
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">{progress}/{tests.length} tests recorded{session ? ` · Session ${session.state}` : ""}</p>
       </Card>
 
       <Card className="glass mb-4 p-4">
-        <h2 className="mb-3 font-semibold">System checks</h2>
+        <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-primary" /><h2 className="font-semibold">Web preview test suite</h2></div>
         <div className="space-y-3">
-          {tests.map((test) => {
-            const item = checks.find((check) => check.id === test.id);
-            const current = isRunning && !isPaused && nextIndex === tests.indexOf(test);
-            return <div key={test.id} className="flex items-start gap-3 border-b border-border/30 pb-3 last:border-0 last:pb-0">
-              {item?.status === "pass" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-400" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400" />}
-              <div className="min-w-0 flex-1"><p className="text-sm font-medium">{test.label}</p><p className="text-xs text-muted-foreground">{item ? item.detail : current ? "Testing…" : "Not tested yet."}</p></div>
-              <span className="text-xs capitalize text-muted-foreground">{item?.status || (current ? "running" : "pending")}</span>
-            </div>;
+          {tests.map((test, index) => {
+            const result = results.find((item) => item.testId === test.id);
+            const current = session?.currentTestId === test.id && isExecuting;
+            return (
+              <div key={test.id} className="flex items-start gap-3 border-b border-border/30 pb-3 last:border-0 last:pb-0">
+                {result?.outcome === "PASS" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-400" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-yellow-400" />}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{test.id} · {test.label}</p>
+                  <p className="text-xs text-muted-foreground">{result?.evidence.join(" ") || (current ? "Executing test…" : "Waiting to run.")}</p>
+                </div>
+                <span className={`shrink-0 text-xs ${result ? outcomeClass[result.outcome] : "text-muted-foreground"}`}>
+                  {result ? outcomeLabel[result.outcome] : current ? "Running" : "Pending"}
+                </span>
+              </div>
+            );
           })}
         </div>
       </Card>
 
       <Card className="glass mb-4 p-4">
-        <h2 className="font-semibold">Runtime events</h2>
-        <p className="mb-3 text-xs text-muted-foreground">Only event types and timestamps are kept in memory. Error messages and personal content are not collected.</p>
-        <p className="text-sm">{runtimeEvents.length} event(s) captured this session</p>
-        {runtimeEvents.slice(-5).map((event, index) => <p key={`${event.at}-${index}`} className="mt-1 text-xs text-muted-foreground">{event.type} · {new Date(event.at).toLocaleTimeString()}</p>)}
+        <div className="mb-2 flex items-center gap-2"><Smartphone className="h-5 w-5 text-yellow-400" /><h2 className="font-semibold">Android verification boundary</h2></div>
+        <p className="text-sm text-muted-foreground">
+          Native notification delivery, exact alarms, Strong alarm presentation, vibration and background behaviour cannot be passed by a browser preview. They are explicitly recorded as needing a device test.
+        </p>
       </Card>
 
-      <Button className="w-full gap-2" onClick={exportReport} disabled={!checks.length}><Download className="h-4 w-4" /> Export diagnostic report</Button>
+      <Card className="glass mb-4 p-4">
+        <h2 className="mb-2 font-semibold">Session activity</h2>
+        <p className="mb-3 text-xs text-muted-foreground">Only test IDs, event types and timestamps are included. Personal app content is not collected.</p>
+        {runtimeEvents.length === 0 ? <p className="text-sm text-muted-foreground">No activity recorded yet.</p> : runtimeEvents.slice(-8).map((event, index) => (
+          <p key={`${event.at}-${index}`} className="mt-1 text-xs text-muted-foreground">{event.type} · {new Date(event.at).toLocaleTimeString()}</p>
+        ))}
+      </Card>
+
+      <Button className="w-full gap-2" onClick={exportReport} disabled={!session?.results.length}><Download className="h-4 w-4" />Export NDD report</Button>
       <p className="mt-3 text-center text-xs text-muted-foreground">Developer-only preview. Reports are exported only when you press the button.</p>
     </main>
   );
