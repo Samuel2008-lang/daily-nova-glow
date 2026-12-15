@@ -362,6 +362,7 @@ test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes r
   await page.getByRole("button", { name: /^Paused/ }).click();
   await expect(page.getByText("NDD edited reminder")).toBeVisible();
   await page.getByRole("switch", { name: "Enable reminder" }).click();
+  await page.getByRole("tab", { name: /Today/ }).click();
 
   const card = page.locator(".glass").filter({ hasText: "NDD edited reminder" }).first();
   await card.getByRole("checkbox").click();
@@ -416,7 +417,7 @@ test("NDD manual runner, exclusive route guard, pause release and private report
 
   // Pausing deliberately releases the lock so normal app navigation is possible.
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await expect(page.getByText(/Session paused/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Resume session" })).toBeVisible();
   await page.getByRole("button", { name: "Go back" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
 });
