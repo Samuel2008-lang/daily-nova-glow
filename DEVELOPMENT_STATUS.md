@@ -6,7 +6,7 @@ Active working branch: setup/development-workspaces
 
 ## Current milestone
 Stage 5 Part B — Nova Developer Diagnostics (NDD)
-Current activity: initial NDD, Tasks, reminder scheduling, app routing, and native build integration audit completed. Approved architecture and implementation/test catalog documented; code rebuild has not started.
+Current activity: initial NDD, Tasks, reminder scheduling, app routing, and native build integration audit completed. Approved architecture documented. First implementation slice committed: persistent NDD session store, isolated reminder fixture sandbox, and bounded test execution controller. UI integration and verification remain pending.
 
 ## Audit scope and inspected files
 - `src/pages/DeveloperDiagnostics.tsx`
@@ -96,5 +96,19 @@ Stage B must verify native notification posting/display, Android scheduling and 
 ## Implementation plan
 See `docs/NDD_IMPLEMENTATION_PLAN.md` for the approved architecture, integrity/self-test catalog, Stage A web test catalog, Stage B Android test catalog, privacy rules, and implementation order.
 
+## First implementation slice
+Added on `setup/development-workspaces`:
+- `src/lib/ndd/session-store.ts`: typed session/result/event models, dedicated NDD-only persistence key, bounded event/evidence history, result recording, interrupted-session marking, and explicit session cleanup.
+- `src/lib/ndd/reminder-sandbox.ts`: isolated NDD-only reminder fixtures with create/update/list/delete/cleanup operations. It does not import or access the production task store.
+- `src/lib/ndd/test-controller.ts`: bounded per-test execution with timeout, evidence capture, timestamped results, configurable deadline/grace waiting, and pause/resume/stop session-state helpers.
+
+Important implementation limitation: the controller is a foundation, not yet wired into the NDD screen. Its pause/stop helpers update persisted session state but do not yet cancel an in-flight test; full controller lifecycle orchestration and stop finalization still need to be completed before claiming pause/stop correctness. No UI or feature-test suite has been integrated yet.
+
+## Verification
+GitHub Actions triggered for controller commit `5e443022672d49c18663ace9ce2cd94bc949baf2`:
+- Daily Nova CI run `49504124865`: pending at last check.
+- Cloudflare Pages Preview run `49504125095`: pending at last check.
+No build/test success or preview deployment is claimed until those runs complete.
+
 ## Immediate next action
-Implement the typed NDD session/test models and isolated test-data storage, then build the browser-compatible session controller. Keep Android foreground-service work for Stage B after Stage A passes and explicit APK approval is obtained.
+Complete controller lifecycle cancellation/finalization, add unit tests for persistence/sandbox/controller, integrate the controller into the NDD interface, and verify CI before proceeding to Stage A feature tests. Keep Android foreground-service work for Stage B after Stage A passes and explicit APK approval is obtained.
