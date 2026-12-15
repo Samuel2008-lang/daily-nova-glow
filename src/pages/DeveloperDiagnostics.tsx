@@ -25,6 +25,8 @@ import {
   NddExecutionController,
   type NddTestDefinition,
 } from "@/lib/ndd/test-controller";
+import { getReminderBucket, shouldShowReminderCount } from "@/lib/reminder-status";
+import type { Task } from "@/lib/storage";
 
 const tests: NddTestDefinition[] = [
   {
@@ -97,6 +99,50 @@ const tests: NddTestDefinition[] = [
       recordEvidence(passed
         ? "The dedicated NDD reminder sandbox is empty after cleanup."
         : "NDD sandbox cleanup did not leave the namespace empty.");
+      return { outcome: passed ? "PASS" : "FAIL" };
+    },
+  },
+
+  {
+    id: "WEB-TASKS-001",
+    label: "Verify reminder dashboard bucket classification",
+    timeoutMs: 5000,
+    run: async ({ recordEvidence }) => {
+      const now = new Date(2026, 11, 15, 12, 0, 0);
+      const fixture = (overrides: Partial<Task> = {}): Task => ({
+        id: "ndd-task-fixture",
+        title: "NDD test reminder",
+        completed: false,
+        createdAt: "2026-12-15T00:00:00.000Z",
+        ...overrides,
+      });
+      const actual = [
+        getReminderBucket(fixture({ dueDate: "2026-12-15", dueTime: "18:00" }), now),
+        getReminderBucket(fixture({ dueDate: "2026-12-16", dueTime: "09:00" }), now),
+        getReminderBucket(fixture({ dueDate: "2026-12-14", dueTime: "12:00" }), now),
+        getReminderBucket(fixture({ enabled: false, dueDate: "2026-12-16" }), now),
+        getReminderBucket(fixture({ completed: true }), now),
+        getReminderBucket(fixture(), now),
+      ];
+      const expected = ["today", "upcoming", "missed", "disabled", "completed", "nodate"];
+      const passed = actual.every((bucket, index) => bucket === expected[index]);
+      recordEvidence(passed
+        ? "The production reminder bucket selector classified synthetic Today, Upcoming, Missed, Paused, Done and Unscheduled fixtures correctly."
+        : `Reminder bucket mismatch: ${actual.join(", ")}.`);
+      return { outcome: passed ? "PASS" : "FAIL" };
+    },
+  },
+  {
+    id: "WEB-TASKS-002",
+    label: "Verify zero-count badges stay hidden",
+    timeoutMs: 3000,
+    run: async ({ recordEvidence }) => {
+      const passed = shouldShowReminderCount(0) === false
+        && shouldShowReminderCount(1) === true
+        && shouldShowReminderCount(12) === true;
+      recordEvidence(passed
+        ? "The same positive-count rule used by the Tasks screen hides zero badges and displays positive counts."
+        : "The Tasks count badge visibility rule returned an unexpected value.");
       return { outcome: passed ? "PASS" : "FAIL" };
     },
   },
