@@ -120,6 +120,9 @@ const tests: NddTestDefinition[] = [
   },
 ];
 
+let sharedNddController: NddExecutionController | null = null;
+let sharedContinuousRun: Promise<NddSession> | null = null;
+
 const outcomeLabel: Record<NddOutcome, string> = {
   PASS: "Passed",
   FAIL: "Failed",
@@ -147,13 +150,32 @@ const DeveloperDiagnostics = () => {
   const controllerRef = useRef<NddExecutionController | null>(null);
 
   useEffect(() => {
+    const publishToCurrentPage = (next: NddSession) => {
+      setSession(next);
+      if (["completed", "failed", "interrupted"].includes(next.state)) setIsExecuting(false);
+    };
+    const onTestStart = (test: NddTestDefinition) => setRuntimeEvents((items) => [
+      ...items.slice(-29), { type: `test-started:${test.id}`, at: new Date().toISOString() },
+    ]);
+    const onTestFinish = (result: NddSession["results"][number]) => setRuntimeEvents((items) => [
+      ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
+    ]);
+
+    if (sharedNddController && session?.sessionId === sharedNddController.getSnapshot().sessionId) {
+      sharedNddController.setOptions({ onSessionChange: publishToCurrentPage, onTestStart, onTestFinish });
+      controllerRef.current = sharedNddController;
+      setSession(sharedNddController.getSnapshot());
+      setIsExecuting(Boolean(sharedContinuousRun));
+      return;
+    }
+
     if (session && ["preparing", "running", "waiting", "paused", "stopping"].includes(session.state)) {
       const interrupted = markNddSessionInterrupted(session);
       saveNddSession(interrupted);
       setSession(interrupted);
       setRuntimeEvents((items) => [...items, { type: "previous-session-interrupted", at: new Date().toISOString() }]);
     }
-  // The initial persisted session is intentionally inspected only on mount.
+  // A paused in-memory runner is deliberately reattached when returning to NDD.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -161,7 +183,10 @@ const DeveloperDiagnostics = () => {
     const nextSession = createNddSession(selectedMode);
     saveNddSession(nextSession);
     const runner = new NddExecutionController(nextSession, tests, {
-      onSessionChange: setSession,
+      onSessionChange: (next) => {
+        setSession(next);
+        if (["completed", "failed", "interrupted"].includes(next.state)) setIsExecuting(false);
+      },
       onTestStart: (test) => setRuntimeEvents((items) => [
         ...items.slice(-29), { type: `test-started:${test.id}`, at: new Date().toISOString() },
       ]),
@@ -169,6 +194,7 @@ const DeveloperDiagnostics = () => {
         ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
       ]),
     });
+    sharedNddController = runner;
     controllerRef.current = runner;
     setSession(nextSession);
     return runner;
@@ -191,10 +217,13 @@ const DeveloperDiagnostics = () => {
     const runner = controllerRef.current ?? createRunner("continuous");
     setIsExecuting(true);
     try {
-      const next = await runner.runContinuous(setSession);
+      const activeRun = sharedContinuousRun ?? (sharedContinuousRun = runner.runContinuous().finally(() => {
+        sharedContinuousRun = null;
+      }));
+      const next = await activeRun;
       setSession(next);
     } finally {
-      setIsExecuting(false);
+      if (!sharedContinuousRun) setIsExecuting(false);
     }
   };
 
@@ -206,6 +235,7 @@ const DeveloperDiagnostics = () => {
   const resume = () => {
     const next = controllerRef.current?.resume();
     if (next) setSession(next);
+    setIsExecuting(Boolean(sharedContinuousRun));
   };
 
   const stop = () => {
@@ -216,6 +246,8 @@ const DeveloperDiagnostics = () => {
   const reset = () => {
     if (isExecuting) return;
     controllerRef.current = null;
+    sharedNddController = null;
+    sharedContinuousRun = null;
     setSession(null);
     clearNddSession();
     clearNddReminderFixtures();
@@ -308,10 +340,10 @@ const DeveloperDiagnostics = () => {
             </>
           ) : (
             <>
-              {!isExecuting ? (
-                <Button onClick={() => void startContinuous()} disabled={session.state === "completed" || session.state === "interrupted"} className="gap-2"><Play className="h-4 w-4" />Continue testing</Button>
-              ) : isPaused ? (
+              {isPaused ? (
                 <Button onClick={resume} className="gap-2"><Play className="h-4 w-4" />Resume</Button>
+              ) : !isExecuting ? (
+                <Button onClick={() => void startContinuous()} disabled={session.state === "completed" || session.state === "interrupted"} className="gap-2"><Play className="h-4 w-4" />Continue testing</Button>
               ) : (
                 <Button onClick={pause} className="gap-2"><Pause className="h-4 w-4" />Pause</Button>
               )}
