@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Home, FileText, CheckSquare, Target, Clock, MoreHorizontal, BookOpen, BookMarked, Sparkles, Settings, X, Tags, Search } from "lucide-react";
+import { Home, FileText, CheckSquare, Target, Clock, MoreHorizontal, Activity, BookOpen, BookMarked, Sparkles, Settings, X, Tags, Search } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { NavLink } from "./NavLink";
 
@@ -30,6 +30,9 @@ const Navigation = () => {
     { to: "/tags", icon: Tags, label: "Tags" },
     { to: "/search", icon: Search, label: "Search" },
     { to: "/settings", icon: Settings, label: "Settings" },
+    ...(import.meta.env.MODE === "development"
+      ? [{ to: "/__developer/diagnostics", icon: Activity, label: "NDD" }]
+      : []),
   ];
 
   return (
