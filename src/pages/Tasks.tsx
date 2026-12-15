@@ -380,10 +380,10 @@ const Tasks = () => {
 
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="grid w-full grid-cols-4 h-auto gap-1">
-            <TabsTrigger value="today" className="px-1.5 py-2 text-xs sm:text-sm">Today <span className="ml-1 text-[10px] opacity-70">{groups.today.length}</span></TabsTrigger>
-            <TabsTrigger value="upcoming" className="px-1.5 py-2 text-xs sm:text-sm">Upcoming <span className="ml-1 text-[10px] opacity-70">{groups.upcoming.length}</span></TabsTrigger>
-            <TabsTrigger value="attention" className="px-1.5 py-2 text-xs sm:text-sm">Attention <span className="ml-1 text-[10px] opacity-70">{groups.missed.length + groups.paused.length + groups.unscheduled.length}</span></TabsTrigger>
-            <TabsTrigger value="done" className="px-1.5 py-2 text-xs sm:text-sm">Done <span className="ml-1 text-[10px] opacity-70">{groups.completed.length}</span></TabsTrigger>
+            <TabsTrigger value="today" className="px-1.5 py-2 text-xs sm:text-sm">Today {groups.today.length > 0 && <span className="ml-1 text-[10px] opacity-70">{groups.today.length}</span>}</TabsTrigger>
+            <TabsTrigger value="upcoming" className="px-1.5 py-2 text-xs sm:text-sm">Upcoming {groups.upcoming.length > 0 && <span className="ml-1 text-[10px] opacity-70">{groups.upcoming.length}</span>}</TabsTrigger>
+            <TabsTrigger value="attention" className="px-1.5 py-2 text-xs sm:text-sm">Attention {groups.missed.length + groups.paused.length + groups.unscheduled.length > 0 && <span className="ml-1 text-[10px] opacity-70">{groups.missed.length + groups.paused.length + groups.unscheduled.length}</span>}</TabsTrigger>
+            <TabsTrigger value="done" className="px-1.5 py-2 text-xs sm:text-sm">Done {groups.completed.length > 0 && <span className="ml-1 text-[10px] opacity-70">{groups.completed.length}</span>}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="today" className="mt-4"><Section label="" items={groups.today} empty="No reminders for today." /></TabsContent>
@@ -406,7 +406,7 @@ const Tasks = () => {
                   className="gap-1.5"
                 >
                   {filter.label}
-                  <span className="text-[10px] opacity-75">{filter.count}</span>
+                  {filter.count > 0 && <span className="text-[10px] opacity-75">{filter.count}</span>}
                 </Button>
               ))}
             </div>
