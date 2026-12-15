@@ -66,9 +66,11 @@ describe("NDD execution controller", () => {
 
   test("pause holds an active test at its next cooperative checkpoint", async () => {
     const entered = deferred();
+    const releaseCheckpoint = deferred();
     const controller = new NddExecutionController(createNddSession("continuous"), [
       makeTest("pause-checkpoint", async (context) => {
         entered.resolve();
+        await releaseCheckpoint.promise;
         const resumed = await context.waitIfResumed();
         return { outcome: resumed ? "PASS" : "STOPPED_BY_USER" };
       }),
@@ -80,6 +82,8 @@ describe("NDD execution controller", () => {
     await Promise.resolve();
     expect(controller.getSnapshot().state).toBe("paused");
 
+    releaseCheckpoint.resolve();
+    await Promise.resolve();
     controller.resume();
     const finished = await run;
     expect(finished.results[0]?.outcome).toBe("PASS");
