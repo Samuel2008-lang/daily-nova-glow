@@ -25,7 +25,7 @@ import {
   NddExecutionController,
   type NddTestDefinition,
 } from "@/lib/ndd/test-controller";
-import { getReminderBucket, shouldShowReminderCount } from "@/lib/reminder-status";
+import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
 import type { Task } from "@/lib/storage";
 
 const tests: NddTestDefinition[] = [
@@ -125,10 +125,24 @@ const tests: NddTestDefinition[] = [
         getReminderBucket(fixture(), now),
       ];
       const expected = ["today", "upcoming", "missed", "disabled", "completed", "nodate"];
-      const passed = actual.every((bucket, index) => bucket === expected[index]);
+      const passedBuckets = actual.every((bucket, index) => bucket === expected[index]);
+      const navigation = [
+        getReminderNavigationTarget(fixture({ dueDate: "2026-12-15", dueTime: "18:00" }), now),
+        getReminderNavigationTarget(fixture({ dueDate: "2026-12-16", dueTime: "09:00" }), now),
+        getReminderNavigationTarget(fixture({ dueDate: "2026-12-14", dueTime: "12:00" }), now),
+        getReminderNavigationTarget(fixture({ enabled: false, dueDate: "2026-12-16" }), now),
+        getReminderNavigationTarget(fixture({ completed: true }), now),
+        getReminderNavigationTarget(fixture(), now),
+      ];
+      const expectedNavigation = [
+        "today:all", "upcoming:all", "attention:missed",
+        "attention:paused", "done:all", "attention:unscheduled",
+      ];
+      const actualNavigation = navigation.map((item) => `${item.tab}:${item.attentionFilter}`);
+      const passed = passedBuckets && actualNavigation.every((item, index) => item === expectedNavigation[index]);
       recordEvidence(passed
-        ? "The production reminder bucket selector classified synthetic Today, Upcoming, Missed, Paused, Done and Unscheduled fixtures correctly."
-        : `Reminder bucket mismatch: ${actual.join(", ")}.`);
+        ? "Production reminder grouping and deep-link destination logic correctly mapped synthetic Today, Upcoming, Missed, Paused, Done and Unscheduled fixtures."
+        : `Bucket results: ${actual.join(", ")}. Navigation results: ${actualNavigation.join(", ")}.`);
       return { outcome: passed ? "PASS" : "FAIL" };
     },
   },
