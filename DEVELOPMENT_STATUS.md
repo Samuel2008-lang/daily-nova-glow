@@ -30,14 +30,16 @@ Existing controls include step-by-step and continuous modes, pause/resume/stop c
 ### Confirmed NDD gaps
 1. Tests are mostly environment/API probes, not visible end-to-end tests of Daily Nova features.
 2. No NDD Exclusive Testing Mode or app-navigation lock exists.
-3. No persistent test-session storage or interruption/recovery flow exists.
+3. No persistent test-session storage or interruption/recovery flow exists in the UI.
 4. No NDD Android foreground service or persistent Android notification controls exist.
 5. No native notification listener / delivery evidence integration exists.
-6. No scheduled background test controller with per-test deadlines and grace periods exists.
+6. No scheduled background test controller with per-test deadlines and grace periods is connected to the UI.
 7. No user interaction handoff flow for manual notification interaction exists.
 8. No dedicated NDD self-test suite verifies runner controls, session lifecycle, and report integrity.
-9. Current reports are generated from in-memory checks/events; a stopped or process-interrupted session is not durably recoverable.
+9. Current reports are generated from in-memory checks/events; a stopped or process-interrupted session is not durably recoverable through the current UI.
 10. Existing permission checks only query permission state; they do not prove actual notification delivery or feature behaviour.
+11. The new session store, reminder sandbox, and controller modules are not imported by `DeveloperDiagnostics.tsx`.
+12. The controller's pause/resume helpers only change persisted state; they do not suspend/resume an in-flight test. Stop does not abort the active test, classify remaining tests, or create a complete partial report.
 
 ## Daily Nova reminder implementation findings
 - Tasks screen groups reminders into Today, Upcoming, Attention, and Done. Attention contains All, Missed, Paused, and Unscheduled filters.
@@ -102,13 +104,15 @@ Added on `setup/development-workspaces`:
 - `src/lib/ndd/reminder-sandbox.ts`: isolated NDD-only reminder fixtures with create/update/list/delete/cleanup operations. It does not import or access the production task store.
 - `src/lib/ndd/test-controller.ts`: bounded per-test execution with timeout, evidence capture, timestamped results, configurable deadline/grace waiting, and pause/resume/stop session-state helpers.
 
-Important implementation limitation: the controller is a foundation, not yet wired into the NDD screen. Its pause/stop helpers update persisted session state but do not yet cancel an in-flight test; full controller lifecycle orchestration and stop finalization still need to be completed before claiming pause/stop correctness. No UI or feature-test suite has been integrated yet.
-
-## Verification
-GitHub Actions triggered for controller commit `5e443022672d49c18663ace9ce2cd94bc949baf2`:
-- Daily Nova CI run `49504124865`: pending at last check.
-- Cloudflare Pages Preview run `49504125095`: pending at last check.
-No build/test success or preview deployment is claimed until those runs complete.
+## Verification — latest recheck
+Checked the branch files directly on 2026-12-15:
+- `DeveloperDiagnostics.tsx` remains the previous browser diagnostics interface and does not import or invoke the new NDD session store, sandbox, or test controller.
+- The current interface does not perform visible Daily Nova feature tests, does not persist its runner state, and does not implement Exclusive Testing Mode.
+- Controller pause/resume/stop are not yet a complete cancellable execution lifecycle; the stop helper does not abort active work or classify unrun tests.
+- GitHub Actions CI run `49504124865` for controller commit `5e443022672d49c18663ace9ce2cd94bc949baf2` completed with conclusion `cancelled`. The Node setup step was cancelled; dependency install, tests, lint, and web build were skipped.
+- Cloudflare Pages Preview run `49504125095` completed with conclusion `cancelled`. Dependency installation was cancelled; web build and deployment were skipped.
+- The commit has no successful combined status checks returned by the status endpoint.
+- Therefore no successful CI build, browser test run, or preview deployment is verified for this implementation slice.
 
 ## Immediate next action
-Complete controller lifecycle cancellation/finalization, add unit tests for persistence/sandbox/controller, integrate the controller into the NDD interface, and verify CI before proceeding to Stage A feature tests. Keep Android foreground-service work for Stage B after Stage A passes and explicit APK approval is obtained.
+Finish the controller lifecycle with externally controlled cancellation and reliable pause/resume/stop semantics; add unit tests for persistence, sandbox isolation, and controller behaviour; integrate the controller into a rebuilt NDD UI; implement NDD integrity tests and Stage A feature tests; then rerun CI and verify the web preview. Keep Android foreground-service work for Stage B after Stage A passes and explicit APK approval is obtained.
