@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Activity, ArrowLeft, CheckCircle2, AlertTriangle, Download, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,68 +12,88 @@ const DeveloperDiagnostics = () => {
   const [checks, setChecks] = useState<Check[]>([]);
   const [runtimeEvents, setRuntimeEvents] = useState<RuntimeEvent[]>([]);
   const [lastRun, setLastRun] = useState<string>("");
+  const [isRunning, setIsRunning] = useState(false);
+  const [runError, setRunError] = useState("");
+  const runInProgress = useRef(false);
 
   const runDiagnostics = useCallback(async () => {
+    if (runInProgress.current) return;
+    runInProgress.current = true;
+    setIsRunning(true);
+    setRunError("");
+
     const results: Check[] = [];
     const add = (id: string, label: string, ok: boolean, detail: string, warning = false) => {
       results.push({ id, label, status: ok ? "pass" : warning ? "warn" : "fail", detail });
     };
 
-    add("runtime", "JavaScript runtime", typeof window !== "undefined", "Application runtime is available.");
-    add("secure-context", "Secure context", window.isSecureContext, window.isSecureContext ? "Secure browser context." : "Some browser APIs may be unavailable outside HTTPS or localhost.", true);
-    add("online", "Network connection", navigator.onLine, navigator.onLine ? "Device reports an active network connection." : "Device is currently offline.", true);
-
-    let storageOk = false;
     try {
-      const key = "__dailynova_ndd_probe__";
-      localStorage.setItem(key, "ok");
-      storageOk = localStorage.getItem(key) === "ok";
-      localStorage.removeItem(key);
-    } catch {
-      storageOk = false;
-    }
-    add("local-storage", "Local storage", storageOk, storageOk ? "A temporary write/read/remove check passed." : "Local storage could not complete a temporary write check.");
+      add("runtime", "JavaScript runtime", typeof window !== "undefined", "Application runtime is available.");
+      add("secure-context", "Secure context", window.isSecureContext, window.isSecureContext ? "Secure browser context." : "Some browser APIs may be unavailable outside HTTPS or localhost.", true);
+      add("online", "Network connection", navigator.onLine, navigator.onLine ? "Device reports an active network connection." : "Device is currently offline.", true);
 
-    add("indexeddb", "IndexedDB availability", typeof indexedDB !== "undefined", typeof indexedDB !== "undefined" ? "IndexedDB API is available." : "IndexedDB API is unavailable.", true);
-
-    if (navigator.storage?.estimate) {
+      let storageOk = false;
+      const probeKey = "__dailynova_ndd_probe__";
       try {
-        const estimate = await navigator.storage.estimate();
-        const usage = estimate.usage ?? 0;
-        const quota = estimate.quota ?? 0;
-        add("storage-estimate", "Storage estimate", quota > 0, quota > 0 ? `Approximately ${(usage / 1048576).toFixed(1)} MB used of ${(quota / 1048576).toFixed(1)} MB available to this origin.` : "The browser did not provide a storage quota estimate.", true);
+        localStorage.setItem(probeKey, "ok");
+        storageOk = localStorage.getItem(probeKey) === "ok";
       } catch {
-        add("storage-estimate", "Storage estimate", false, "The browser could not provide a storage estimate.", true);
+        storageOk = false;
+      } finally {
+        try {
+          localStorage.removeItem(probeKey);
+        } catch {
+          // Cleanup can fail when storage is unavailable; the check result reports that state.
+        }
       }
-    } else {
-      add("storage-estimate", "Storage estimate", false, "Storage estimate API is not supported on this platform.", true);
-    }
+      add("local-storage", "Local storage", storageOk, storageOk ? "A temporary write/read/remove check passed." : "Local storage could not complete a temporary write check.");
 
-    try {
-      const { Capacitor } = await import("@capacitor/core");
-      const native = Capacitor.isNativePlatform();
-      add("capacitor", "Capacitor runtime", true, native ? `Native platform: ${Capacitor.getPlatform()}.` : "Running as a web application.");
-    } catch {
-      add("capacitor", "Capacitor runtime", false, "Capacitor runtime could not be loaded.", true);
-    }
+      add("indexeddb", "IndexedDB availability", typeof indexedDB !== "undefined", typeof indexedDB !== "undefined" ? "IndexedDB API is available." : "IndexedDB API is unavailable.", true);
 
-    const permissionChecks = [
-      { name: "Notifications permission", permission: "notifications" as PermissionName },
-      { name: "Location permission", permission: "geolocation" as PermissionName },
-      { name: "Microphone permission", permission: "microphone" as PermissionName },
-    ];
-    for (const item of permissionChecks) {
+      if (navigator.storage?.estimate) {
+        try {
+          const estimate = await navigator.storage.estimate();
+          const usage = estimate.usage ?? 0;
+          const quota = estimate.quota ?? 0;
+          add("storage-estimate", "Storage estimate", quota > 0, quota > 0 ? `Approximately ${(usage / 1048576).toFixed(1)} MB used of ${(quota / 1048576).toFixed(1)} MB available to this origin.` : "The browser did not provide a storage quota estimate.", true);
+        } catch {
+          add("storage-estimate", "Storage estimate", false, "The browser could not provide a storage estimate.", true);
+        }
+      } else {
+        add("storage-estimate", "Storage estimate", false, "Storage estimate API is not supported on this platform.", true);
+      }
+
       try {
-        if (!navigator.permissions?.query) throw new Error("unsupported");
-        const result = await navigator.permissions.query({ name: item.permission });
-        add(item.permission, item.name, result.state === "granted", `Permission state: ${result.state}. No permission prompt was requested.`, result.state !== "denied");
+        const { Capacitor } = await import("@capacitor/core");
+        const native = Capacitor.isNativePlatform();
+        add("capacitor", "Capacitor runtime", true, native ? `Native platform: ${Capacitor.getPlatform()}.` : "Running as a web application.");
       } catch {
-        add(item.permission, item.name, false, "Permission state cannot be queried on this platform. No permission prompt was requested.", true);
+        add("capacitor", "Capacitor runtime", false, "Capacitor runtime could not be loaded.", true);
       }
-    }
 
-    setChecks(results);
-    setLastRun(new Date().toISOString());
+      const permissionChecks = [
+        { name: "Notifications permission", permission: "notifications" as PermissionName },
+        { name: "Location permission", permission: "geolocation" as PermissionName },
+        { name: "Microphone permission", permission: "microphone" as PermissionName },
+      ];
+      for (const item of permissionChecks) {
+        try {
+          if (!navigator.permissions?.query) throw new Error("unsupported");
+          const result = await navigator.permissions.query({ name: item.permission });
+          add(item.permission, item.name, result.state === "granted", `Permission state: ${result.state}. No permission prompt was requested.`, result.state !== "denied");
+        } catch {
+          add(item.permission, item.name, false, "Permission state cannot be queried on this platform. No permission prompt was requested.", true);
+        }
+      }
+    } catch {
+      add("diagnostics-runner", "Diagnostics runner", false, "A diagnostic check could not finish. Try running the checks again.");
+      setRunError("Some checks could not finish. You can try running them again.");
+    } finally {
+      setChecks(results);
+      setLastRun(new Date().toISOString());
+      setIsRunning(false);
+      runInProgress.current = false;
+    }
   }, []);
 
   useEffect(() => {
@@ -121,7 +141,11 @@ const DeveloperDiagnostics = () => {
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8 pb-24 md:pt-24">
       <div className="mb-6 flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/settings")} aria-label="Back to settings"><ArrowLeft className="h-5 w-5" /></Button>
+        <Button variant="ghost" size="icon" onClick={() => {
+            const historyIndex = window.history.state?.idx;
+            if (typeof historyIndex === "number" && historyIndex > 0) navigate(-1);
+            else navigate("/");
+          }} aria-label="Go back"><ArrowLeft className="h-5 w-5" /></Button>
         <div>
           <div className="flex items-center gap-2 text-primary"><Activity className="h-5 w-5" /><span className="text-xs font-semibold uppercase tracking-wider">Developer tools</span></div>
           <h1 className="text-2xl font-bold">Nova Developer Diagnostics</h1>
@@ -131,7 +155,7 @@ const DeveloperDiagnostics = () => {
       <Card className="glass mb-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="font-semibold">Diagnostic overview</p><p className="text-sm text-muted-foreground">Technical checks only. Personal content is never read.</p></div>
-          <Button onClick={() => void runDiagnostics()} variant="outline" className="gap-2"><RefreshCw className="h-4 w-4" /> Run checks</Button>
+          <Button onClick={() => void runDiagnostics()} variant="outline" className="gap-2" disabled={isRunning} aria-live="polite"><RefreshCw className={`h-4 w-4 ${isRunning ? "animate-spin" : ""}`} /> {isRunning ? "Checking…" : "Run checks"}</Button>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-lg bg-background/50 p-3"><p className="text-2xl font-bold text-green-400">{passed}</p><p className="text-xs text-muted-foreground">Passed</p></div>
@@ -139,6 +163,7 @@ const DeveloperDiagnostics = () => {
           <div className="rounded-lg bg-background/50 p-3"><p className="text-2xl font-bold text-destructive">{failed}</p><p className="text-xs text-muted-foreground">Failed</p></div>
         </div>
         {lastRun && <p className="mt-3 text-xs text-muted-foreground">Last checked: {new Date(lastRun).toLocaleString()}</p>}
+        {runError && <p role="alert" className="mt-2 text-xs text-destructive">{runError}</p>}
       </Card>
 
       <Card className="glass mb-4 p-4">
