@@ -5,6 +5,11 @@ on:
     branches: [setup/development-workspaces]
     paths:
       - ".github/workflows/build-android-debug.yml"
+      - "android/**"
+      - "capacitor.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "src/**"
 
 permissions:
   contents: read
