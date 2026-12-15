@@ -335,8 +335,15 @@ const DeveloperDiagnostics = () => {
             }} disabled={isExecuting} className="gap-2"><Play className="h-4 w-4" />Start {mode === "manual" ? "tests" : "continuous tests"}</Button>
           ) : mode === "manual" ? (
             <>
-              <Button onClick={() => void startManual()} disabled={isExecuting || session.state === "completed" || session.state === "interrupted"} className="gap-2"><Play className="h-4 w-4" />{progress === 0 ? "Start test" : "Next test"}</Button>
-              <Button variant="outline" onClick={stop} disabled={!isExecuting && session.state !== "paused"}><Square className="h-4 w-4" />Stop</Button>
+              {isPaused ? (
+                <Button onClick={resume} className="gap-2"><Play className="h-4 w-4" />Resume session</Button>
+              ) : (
+                <>
+                  <Button onClick={() => void startManual()} disabled={isExecuting || session.state === "completed" || session.state === "interrupted"} className="gap-2"><Play className="h-4 w-4" />{progress === 0 ? "Start test" : "Next test"}</Button>
+                  <Button variant="outline" onClick={pause} disabled={isExecuting} className="gap-2"><Pause className="h-4 w-4" />Pause</Button>
+                </>
+              )}
+              <Button variant="outline" onClick={stop} disabled={["completed", "failed", "interrupted"].includes(session.state)} className="gap-2"><Square className="h-4 w-4" />Stop</Button>
             </>
           ) : (
             <>
@@ -347,7 +354,7 @@ const DeveloperDiagnostics = () => {
               ) : (
                 <Button onClick={pause} className="gap-2"><Pause className="h-4 w-4" />Pause</Button>
               )}
-              <Button variant="outline" onClick={stop} disabled={!isExecuting && !isPaused} className="gap-2"><Square className="h-4 w-4" />Stop</Button>
+              <Button variant="outline" onClick={stop} disabled={["completed", "failed", "interrupted"].includes(session.state)} className="gap-2"><Square className="h-4 w-4" />Stop</Button>
             </>
           )}
           {session && <Button variant="ghost" onClick={reset} disabled={isExecuting} className="gap-2"><RotateCcw className="h-4 w-4" />Reset session</Button>}
