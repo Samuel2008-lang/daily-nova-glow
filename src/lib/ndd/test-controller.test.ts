@@ -111,6 +111,21 @@ describe("NDD execution controller", () => {
     expect(finished.stopReason).toBe("user");
   });
 
+  test("stopping between manual steps preserves completed work and skips the rest", async () => {
+    const controller = new NddExecutionController(createNddSession("manual"), [
+      makeTest("already-ran"),
+      makeTest("not-run"),
+    ]);
+
+    await controller.runNext();
+    const stopped = controller.stop();
+
+    expect(stopped.state).toBe("completed");
+    expect(stopped.results.map((result) => result.outcome)).toEqual(["PASS", "SKIPPED"]);
+    expect(stopped.nextTestIndex).toBe(2);
+    expect(stopped.stopReason).toBe("user");
+  });
+
   test("a timed-out test does not poison the rest of the session", async () => {
     const slowTest: NddTestDefinition = {
       ...makeTest("slow"),
