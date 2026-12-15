@@ -168,7 +168,7 @@ test("browser speech permission denial is reported to the user", async ({ page }
   const disclosure = await dialogPromise;
   await disclosure.accept();
   await clickPromise;
-  await expect(page.getByText("Microphone denied")).toBeVisible();
+  await expect(page.getByText("Microphone denied", { exact: true })).toBeVisible();
 });
 
 test("unsupported browsers do not expose an unusable voice input control", async ({ page }) => {
