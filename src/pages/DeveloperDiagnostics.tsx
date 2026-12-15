@@ -218,6 +218,7 @@ const DeveloperDiagnostics = () => {
     controllerRef.current = null;
     setSession(null);
     clearNddSession();
+    clearNddReminderFixtures();
   };
 
   const exportReport = () => {
