@@ -232,35 +232,43 @@ export class NddExecutionController {
     let outcome: NddOutcome = "FAIL";
     let errorCode: string | undefined;
     const timeoutMs = Math.max(1, Math.min(test.timeoutMs, MAX_TIMEOUT_MS));
+    const testAbortController = new AbortController();
+    const abortActiveTest = () => testAbortController.abort();
     let timeoutId: number | undefined;
     let timeoutTriggered = false;
+    let sessionAbortListener: (() => void) | undefined;
 
     try {
+      if (this.abortController.signal.aborted) {
+        testAbortController.abort();
+      } else {
+        sessionAbortListener = abortActiveTest;
+        this.abortController.signal.addEventListener("abort", sessionAbortListener, { once: true });
+      }
+
       const timeout = new Promise<never>((_, reject) => {
         timeoutId = window.setTimeout(() => {
           timeoutTriggered = true;
+          testAbortController.abort();
           reject(new Error("NDD_TEST_TIMEOUT"));
-          this.abortController.abort();
         }, timeoutMs);
       });
       const stopped = new Promise<never>((_, reject) => {
         const rejectOnStop = () => reject(new Error("NDD_TEST_STOPPED"));
-        if (this.abortController.signal.aborted && !timeoutTriggered) rejectOnStop();
-        else this.abortController.signal.addEventListener("abort", () => {
-          if (!timeoutTriggered) rejectOnStop();
-        }, { once: true });
+        if (this.abortController.signal.aborted) rejectOnStop();
+        else this.abortController.signal.addEventListener("abort", rejectOnStop, { once: true });
       });
       const result = await Promise.race([
         test.run({
           sessionId: this.session.sessionId,
           testId: test.id,
-          signal: this.abortController.signal,
+          signal: testAbortController.signal,
           recordEvidence: (message) => {
             if (typeof message === "string" && message.trim()) evidence.push(message.trim().slice(0, 240));
           },
           waitIfResumed: () => this.waitIfResumed(),
           waitUntil: (expectedAt, gracePeriodMs) =>
-            waitForNddDeadline(expectedAt, gracePeriodMs, this.abortController.signal),
+            waitForNddDeadline(expectedAt, gracePeriodMs, testAbortController.signal),
         }),
         timeout,
         stopped,
@@ -275,13 +283,18 @@ export class NddExecutionController {
         outcome = "STOPPED_BY_USER";
         errorCode = "SESSION_STOPPED";
         evidence.push("Test was cancelled because the user stopped the session.");
+      } else if (timeoutTriggered || error instanceof Error && error.message === "NDD_TEST_TIMEOUT") {
+        outcome = "FAIL";
+        errorCode = "NDD_TEST_TIMEOUT";
+        evidence.push("Test exceeded its configured timeout.");
       } else {
         errorCode = error instanceof Error ? error.message.slice(0, 80) : "UNKNOWN_TEST_ERROR";
         outcome = "FAIL";
-        evidence.push(errorCode === "NDD_TEST_TIMEOUT" ? "Test exceeded its configured timeout." : "Test execution threw an error.");
+        evidence.push("Test execution threw an error.");
       }
     } finally {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      if (sessionAbortListener) this.abortController.signal.removeEventListener("abort", sessionAbortListener);
       this.running = false;
     }
 
