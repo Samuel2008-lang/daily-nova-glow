@@ -114,8 +114,8 @@ const Journal = () => {
           )}
         </div>
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
-          <Input placeholder="Optional tag (e.g. Ideas, Goals, Learning)" value={currentTag} onChange={(e) => setCurrentTag(e.target.value)} className="mb-3 bg-background/50" />
-          <Textarea ref={journalEditorRef} placeholder="What's on your mind? Write freely..." value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
+          <Input aria-label="Journal tag" placeholder="Optional tag (e.g. Ideas, Goals, Learning)" value={currentTag} onChange={(e) => setCurrentTag(e.target.value)} className="mb-3 bg-background/50" />
+          <Textarea ref={journalEditorRef} aria-label="Journal entry" placeholder="What's on your mind? Write freely..." value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 shrink-0">
             <span>{currentEntry.length} characters</span>
             {isListening && <span className="text-secondary font-medium">Recording… tap mic to stop</span>}
