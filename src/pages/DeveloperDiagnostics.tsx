@@ -18,6 +18,7 @@ import {
   loadNddSession,
   markNddSessionInterrupted,
   saveNddSession,
+  NDD_SESSION_CHANGE_EVENT,
   type NddOutcome,
   type NddSession,
 } from "@/lib/ndd/session-store";
@@ -229,6 +230,18 @@ const DeveloperDiagnostics = () => {
   const [isExecuting, setIsExecuting] = useState(false);
   const [runtimeEvents, setRuntimeEvents] = useState<Array<{ type: string; at: string }>>([]);
   const controllerRef = useRef<NddExecutionController | null>(null);
+
+  // Keep visible progress synchronized with the persisted NDD session after
+  // feature-route navigation temporarily unmounts this diagnostics page.
+  useEffect(() => {
+    const syncSession = () => setSession(loadNddSession());
+    window.addEventListener(NDD_SESSION_CHANGE_EVENT, syncSession);
+    window.addEventListener("storage", syncSession);
+    return () => {
+      window.removeEventListener(NDD_SESSION_CHANGE_EVENT, syncSession);
+      window.removeEventListener("storage", syncSession);
+    };
+  }, []);
 
   useEffect(() => {
     const publishToCurrentPage = (next: NddSession) => {
