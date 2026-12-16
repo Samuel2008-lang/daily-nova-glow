@@ -11,6 +11,12 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await page.goto("/__developer/diagnostics");
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
 
+  // The previous session's saved mode must not override a fresh selection.
+  await page.getByRole("button", { name: "Continuous", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Continuous", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Step-by-step", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Step-by-step", exact: true })).toHaveAttribute("aria-pressed", "true");
+
   await Promise.all([
     page.waitForURL(/__developer\/habits-sandbox$/),
     page.getByRole("button", { name: "Start tests" }).click(),
