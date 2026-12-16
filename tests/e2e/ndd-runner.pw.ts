@@ -59,7 +59,18 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   };
 
   expect(report.results).toHaveLength(7);
+  expect(report.results.map((result) => result.testId).sort()).toEqual([
+    "ANDROID-001",
+    "ANDROID-002",
+    "WEB-DIARY-UI-001",
+    "WEB-HABITS-UI-001",
+    "WEB-JOURNAL-UI-001",
+    "WEB-NOTES-UI-001",
+    "WEB-TASKS-UI-001",
+  ]);
   expect(report.results.filter((result) => result.outcome === "NEEDS_DEVICE_TEST")).toHaveLength(2);
+  expect(report.results.filter((result) => result.testId.startsWith("WEB-") && result.outcome !== "PASS")).toHaveLength(0);
+  expect(report.results.filter((result) => result.outcome === "FAIL")).toHaveLength(0);
   expect(report.privacy).toContain("No personal notes");
   expect(JSON.stringify(report)).not.toContain("dailynova_tasks");
   expect(report.events.length).toBeGreaterThan(0);
