@@ -22,9 +22,9 @@ import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
 
 const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const loadHabits = () => nddSandbox ? nddHabitsStore.get() : storage.getHabits();
-  const persistHabits = (items: Habit[]) => nddSandbox ? nddHabitsStore.save(items) : storage.saveHabits(items);
+  const persistHabits = (items: Habit[]) => nddSandbox ? nddHabitsStore.save(items) : persistHabits(items);
   const loadTrash = () => nddSandbox ? nddHabitsStore.getTrash() : habitTrash.get();
-  const persistTrash = (items: DeletedHabit[]) => nddSandbox ? nddHabitsStore.saveTrash(items) : habitTrash.save(items);
+  const persistTrash = (items: DeletedHabit[]) => nddSandbox ? nddHabitsStore.saveTrash(items) : persistTrash(items);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [newHabit, setNewHabit] = useState("");
   const [newHabitTag, setNewHabitTag] = useState("");
@@ -76,7 +76,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const addHabit = () => {
     if (!newHabit.trim()) return;
     if (!nddSandbox) void learnCorrections(newHabit);
-    haptics.success();
+    if (!nddSandbox) haptics.success();
     const habit: Habit = {
       id: Date.now().toString(),
       name: newHabit,
@@ -112,10 +112,10 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       }
     });
     setHabits(updatedHabits);
-    storage.saveHabits(updatedHabits);
+    persistHabits(updatedHabits);
     const habit = updatedHabits.find((h) => h.id === id);
     const isNowCompleted = habit?.completedDates.includes(today);
-    if (!nddSandbox) { if (isNowCompleted) haptics.success(); else haptics.light(); }
+    if (!nddSandbox) { if (isNowCompleted) if (!nddSandbox) haptics.success(); else if (!nddSandbox) haptics.light(); }
     toast({
       title: isNowCompleted ? "Great job!" : "Unmarked",
       description: isNowCompleted ? `Keep building your streak! Current: ${habit?.streak || 0} days` : "Habit unmarked for today.",
@@ -123,13 +123,13 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   };
 
   const deleteHabit = async (id: string) => {
-    if (!nddSandbox) await notificationService.cancelHabitReminder(id);
+    if (!nddSandbox) await if (!nddSandbox) notificationService.cancelHabitReminder(id);
     const r = softDelete(habits, trash, id);
     setHabits(r.active);
     setTrash(r.trash);
-    storage.saveHabits(r.active);
+    persistHabits(r.active);
     persistTrash(r.trash);
-    if (!nddSandbox) haptics.warning();
+    if (!nddSandbox) if (!nddSandbox) haptics.warning();
     toast({ title: "Moved to Recently Deleted", description: "You can restore it anytime." });
   };
 
@@ -137,12 +137,12 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     const r = restore(habits, trash, id);
     setHabits(r.active);
     setTrash(r.trash);
-    storage.saveHabits(r.active);
-    habitTrash.save(r.trash);
+    persistHabits(r.active);
+    persistTrash(r.trash);
     if (!nddSandbox && r.restored?.reminderEnabled) {
-      await notificationService.scheduleHabitReminder(r.restored.id, r.restored.name, r.restored.reminderHour ?? 8, r.restored.reminderMinute ?? 0);
+      await if (!nddSandbox) notificationService.scheduleHabitReminder(r.restored.id, r.restored.name, r.restored.reminderHour ?? 8, r.restored.reminderMinute ?? 0);
     }
-    haptics.success();
+    if (!nddSandbox) haptics.success();
     toast({ title: "Habit restored" });
   };
 
@@ -152,7 +152,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     setTrash(next);
     persistTrash(next);
     setPurgeId(null);
-    haptics.warning();
+    if (!nddSandbox) haptics.warning();
     toast({ title: "Habit permanently deleted" });
   };
 
@@ -161,15 +161,15 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       if (h.id !== id) return h;
       const updated = { ...h, reminderEnabled: enabled, reminderHour: h.reminderHour ?? 8, reminderMinute: h.reminderMinute ?? 0 };
       if (enabled) {
-        notificationService.scheduleHabitReminder(id, h.name, updated.reminderHour!, updated.reminderMinute!);
+        if (!nddSandbox) notificationService.scheduleHabitReminder(id, h.name, updated.reminderHour!, updated.reminderMinute!);
       } else {
-        notificationService.cancelHabitReminder(id);
+        if (!nddSandbox) notificationService.cancelHabitReminder(id);
       }
       return updated;
     });
     setHabits(updatedHabits);
-    storage.saveHabits(updatedHabits);
-    if (!nddSandbox) { if (enabled) haptics.success(); else haptics.light(); }
+    persistHabits(updatedHabits);
+    if (!nddSandbox) { if (enabled) if (!nddSandbox) haptics.success(); else if (!nddSandbox) haptics.light(); }
   };
 
   const updateHabitReminderTime = async (id: string, hour: number, minute: number) => {
@@ -177,13 +177,13 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       if (h.id !== id) return h;
       const updated = { ...h, reminderHour: hour, reminderMinute: minute };
       if (h.reminderEnabled) {
-        notificationService.scheduleHabitReminder(id, h.name, hour, minute);
+        if (!nddSandbox) notificationService.scheduleHabitReminder(id, h.name, hour, minute);
       }
       return updated;
     });
     setHabits(updatedHabits);
-    storage.saveHabits(updatedHabits);
-    haptics.success();
+    persistHabits(updatedHabits);
+    if (!nddSandbox) haptics.success();
   };
 
   const today = getLocalDateString();
