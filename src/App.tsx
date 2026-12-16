@@ -134,9 +134,21 @@ const NotificationRouter = () => {
   return null;
 };
 
+const NDD_RETURN_TO_RUNNER_EVENT = "dailynova:ndd-return-to-runner";
+
 const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   const navigate = useNavigate();
   const location = useLocation();
+
+  // The NDD controller can finish a feature workflow after Diagnostics has
+  // unmounted. Keep navigation inside React Router by listening here, in the
+  // app-level component that remains mounted throughout the workflow.
+  useEffect(() => {
+    const returnToRunner = () => navigate("/__developer/diagnostics", { replace: true });
+    window.addEventListener(NDD_RETURN_TO_RUNNER_EVENT, returnToRunner);
+    return () => window.removeEventListener(NDD_RETURN_TO_RUNNER_EVENT, returnToRunner);
+  }, [navigate]);
+
   useEffect(() => {
     if (active && !["/__developer/diagnostics", "/__developer/habits-sandbox", "/__developer/tasks-sandbox", "/__developer/notes-sandbox", "/__developer/diary-sandbox", "/__developer/journal-sandbox"].includes(location.pathname)) {
       navigate("/__developer/diagnostics", { replace: true });
