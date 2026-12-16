@@ -398,7 +398,7 @@ test("NDD manual runner, exclusive route guard, pause release and private report
 
   await page.getByRole("button", { name: "Start tests" }).click();
   await expect(page.getByText(/1\/8 tests recorded/)).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText("Passed", { exact: true })).toBeVisible();
+  await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /Export NDD report/ }).click();
