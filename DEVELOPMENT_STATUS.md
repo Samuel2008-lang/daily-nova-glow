@@ -11,24 +11,31 @@ The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, 
 **If the user says only “continue”, inspect the live branch head and workflow runs, then resume the first unfinished item below. Do not ask the user to repeat project context or decisions.** GitHub is the source of truth; this status may lag the latest commit.
 
 ## Current state
-NDD contains five visible web feature workflows: Habits, Tasks, Notes, Diary and Journal. They are designed to navigate to the actual feature screen, visibly enter synthetic data, interact with controls, verify saved state in a dedicated NDD namespace, clean up and return to diagnostics. Two Android checks remain labelled `NEEDS_DEVICE_TEST`.
+NDD contains five visible web feature workflows: Habits, Tasks, Notes, Diary and Journal. Each workflow must navigate through React Router to the actual feature screen, visibly enter synthetic data, interact with controls, verify saved state in a dedicated NDD namespace, clean up and return to diagnostics. Two Android checks remain labelled `NEEDS_DEVICE_TEST`.
 
-Last fully inspected CI run `49685396066`: browser smoke tests failed (52 passed, 10 failed; five test cases in desktop and mobile Chromium). Failures included:
-- Tasks sandbox pause assertion expected exact visible text `Paused`.
-- NDD runner and recovery tests could not see the expected progress count after visible feature navigation.
-The pipeline skipped unit tests, standalone FSIE build, ESLint and final web build after the browser test failure. A prior preview deployment is not proof that the latest branch head is deployed.
+The most recent inspected full CI failure was run #771 (`49874019219`) on commit `fdc82ee7bf740ce4e0272c0cc9b46f57a08864b7`: 54 browser tests passed and 8 failed across desktop/mobile Chromium. The failures all involved NDD runner/recovery progress not appearing after a route change. Root cause: the NDD UI driver used raw `history.pushState` / `popstate` calls, which changed the address but did not reliably drive React Router's rendered route.
+
+Fix committed on `setup/development-workspaces`:
+- `src/App.tsx`: app-level NDD route event bridge uses React Router `navigate` and allow-lists only the approved diagnostics/sandbox routes.
+- `src/lib/ndd/ui-driver.ts`: visible NDD workflows request route changes through that bridge instead of mutating browser history directly.
+- `tests/e2e/ndd-runner.pw.ts` and `tests/e2e/ndd-recovery.pw.ts`: wait for the actual Habits sandbox route and rendered screen before checking the return route and persisted progress.
+- The existing return-to-runner event also remains routed through React Router.
+
+Current head: `37d592ddc9592de729908bc39ac7b471cbcd3f32`. Full CI runs #779 (`49875762756`) and #780 (`49875785739`) are still running their browser smoke tests; unit tests, FSIE build, ESLint and final CI web build have not yet been confirmed on this head. Separate web-build run #320 (`49875785783`) succeeded, and preview deployment run #290 (`49875762557`) succeeded at https://setup-development-workspaces.daily-nova-glow.pages.dev. Preview deployment success is not a substitute for inspecting the rendered UI.
 
 ## Latest changes
 - Root `AI_HANDOFF.md` added as the canonical new-chat/AI continuation guide. It says to read project docs and continue when the user says “continue”, without asking them to repeat context.
 - User-required methodology wording **CDD, CDD and BDD** is explicitly preserved in project documentation.
-- A session synchronization fix is being prepared for `src/pages/DeveloperDiagnostics.tsx`: subscribe to the NDD session-change event and reload persisted session state after feature-route navigation unmounts/remounts diagnostics.
-- The Tasks pause E2E is being strengthened to assert the accessible switch state and the Paused filter, rather than relying only on exact-text matching.
-- These corrections are not verified until a new full CI run passes.
+- Diagnostics session synchronization now reloads the persisted NDD session across feature-route unmount/remount.
+- The Tasks pause E2E asserts the accessible switch state and Paused filter.
+- The latest navigation correction replaces raw history manipulation with the app-level React Router event bridge; see the failure analysis above.
+- All changes remain unverified until the current full CI run passes.
 
 ## NDD implementation map
 - `src/lib/ndd/session-store.ts`: NDD-only session persistence and bounded events/results.
 - `src/lib/ndd/test-controller.ts`: manual/continuous execution, pause/resume/stop, timeouts and outcomes.
-- `src/lib/ndd/ui-driver.ts`: visible route navigation, character-by-character typing, rich-text entry, button clicks and bounded waits.
+- `src/lib/ndd/ui-driver.ts`: allow-listed React Router event navigation, character-by-character typing, rich-text entry, button clicks and bounded waits.
+- `src/App.tsx`: app-level NDD navigation event bridge and exclusive route guard.
 - `src/lib/ndd/habits-adapter.ts`: NDD-only Habits and Recently Deleted storage.
 - `src/lib/ndd/tasks-adapter.ts`: NDD-only Tasks storage.
 - `src/lib/ndd/content-adapter.ts`: NDD-only Notes, Diary and Journal storage.
@@ -54,10 +61,10 @@ For meaningful changes: read current code/specs; define acceptance criteria; add
 ## Verification gates
 
 ### Stage A — Web preview
-- [ ] Fix NDD runner progress/session synchronization.
-- [ ] Fix Tasks pause workflow and all remaining browser failures.
-- [ ] Full CI passes: browser tests, unit tests, FSIE build, ESLint and web build.
-- [ ] Deploy current branch preview and inspect it manually.
+- [x] Fix NDD runner progress/session synchronization and route handoff in source.
+- [x] Fix Tasks pause workflow assertions and recovery-test route synchronization.
+- [ ] Verify the latest navigation fix with full CI: browser tests, unit tests, FSIE build, ESLint and web build.
+- [x] Deploy current branch preview; [ ] inspect the rendered preview manually.
 - [ ] Verify all five visible feature workflows, fixture cleanup, exclusive mode, pause/resume/stop, report export and recovery.
 - [ ] Only then mark Stage A complete.
 
