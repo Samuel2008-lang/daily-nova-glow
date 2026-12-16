@@ -11,25 +11,22 @@ The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, 
 **If the user says only “continue”, inspect the live branch head and workflow runs, then resume the first unfinished item below. Do not ask the user to repeat project context or decisions.** GitHub is the source of truth; this status may lag the latest commit.
 
 ## Current state
-NDD contains five visible web feature workflows: Habits, Tasks, Notes, Diary and Journal. Each workflow must navigate through React Router to the actual feature screen, visibly enter synthetic data, interact with controls, verify saved state in a dedicated NDD namespace, clean up and return to diagnostics. Two Android checks remain labelled `NEEDS_DEVICE_TEST`.
+NDD currently defines five visible web feature workflows: Habits, Tasks, Notes, Diary and Journal, plus two Android-only checks. The web workflows must interact with the actual feature UI using synthetic data in dedicated `dailynova_ndd_*` namespaces, verify the saved sandbox state, clean up, and return to Diagnostics. Android checks must remain `NEEDS_DEVICE_TEST` in web preview.
 
-The most recent inspected full CI failure was run #771 (`49874019219`) on commit `fdc82ee7bf740ce4e0272c0cc9b46f57a08864b7`: 54 browser tests passed and 8 failed across desktop/mobile Chromium. The failures all involved NDD runner/recovery progress not appearing after a route change. Root cause: the NDD UI driver used raw `history.pushState` / `popstate` calls, which changed the address but did not reliably drive React Router's rendered route.
+Latest verified branch head before documentation updates: `ab229e575bb00bc8c0047b916b674de0513dbfe0`.
 
-Fix committed on `setup/development-workspaces`:
-- `src/App.tsx`: app-level NDD route event bridge uses React Router `navigate` and allow-lists only the approved diagnostics/sandbox routes.
-- `src/lib/ndd/ui-driver.ts`: visible NDD workflows request route changes through that bridge instead of mutating browser history directly.
-- `tests/e2e/ndd-runner.pw.ts` and `tests/e2e/ndd-recovery.pw.ts`: wait for the actual Habits sandbox route and rendered screen before checking the return route and persisted progress.
-- The existing return-to-runner event also remains routed through React Router.
+Confirmed code changes on this head:
+- `DeveloperDiagnostics.tsx`: removed the 150 ms persisted-session sync that overwrote a freshly selected mode; direct React Router return navigation; mode buttons expose `aria-pressed`.
+- `App.tsx`: NDD diagnostics host has a separate Suspense boundary from lazy feature routes, intended to keep the controller mounted during sandbox navigation.
+- `tests/e2e/ndd-runner.pw.ts`: asserts Continuous → Step-by-step mode selection persists.
 
-Current head: `37d592ddc9592de729908bc39ac7b471cbcd3f32`. Full CI runs #779 (`49875762756`) and #780 (`49875785739`) are still running their browser smoke tests; unit tests, FSIE build, ESLint and final CI web build have not yet been confirmed on this head. Separate web-build run #320 (`49875785783`) succeeded, and preview deployment run #290 (`49875762557`) succeeded at https://setup-development-workspaces.daily-nova-glow.pages.dev. Preview deployment success is not a substitute for inspecting the rendered UI.
+Latest verification:
+- Full CI run #49934839575 failed. Browser smoke test summary: **49 passed, 12 failed, 1 flaky** across desktop and mobile Chromium. Failures include NDD runner/recovery progress not appearing after the first workflow, task creation not becoming visible, and a voice-disclosure test blocked by an overlay. This means the visible feature workflows and runner lifecycle are not yet verified.
+- Since browser smoke tests failed, the same CI run skipped unit tests, FSIE build, ESLint and the CI web build. Do not report those gates as passed.
+- Preview run #49934839553 succeeded. Preview alias: https://setup-development-workspaces.daily-nova-glow.pages.dev. Deployment URL: https://12ca3f7f.daily-nova-glow.pages.dev. Deployment success proves the preview bundle deployed, not that the browser workflows work.
+- Earlier CI run #49883333837 and stale run notes below are historical only; use the latest head and run IDs above for decisions.
 
-## Latest changes
-- Root `AI_HANDOFF.md` added as the canonical new-chat/AI continuation guide. It says to read project docs and continue when the user says “continue”, without asking them to repeat context.
-- User-required methodology wording **CDD, CDD and BDD** is explicitly preserved in project documentation.
-- Diagnostics session synchronization now reloads the persisted NDD session across feature-route unmount/remount.
-- The Tasks pause E2E asserts the accessible switch state and Paused filter.
-- The latest navigation correction replaces raw history manipulation with the app-level React Router event bridge; see the failure analysis above.
-- All changes remain unverified until the current full CI run passes.
+The latest remaining blocker is to diagnose why the runner's first visible workflow and some Tasks UI workflows do not consistently complete, then rerun the entire CI. Do not weaken assertions, delete failing coverage, or mark Stage A complete until all five web workflows pass and the runner controls/recovery/report checks pass.
 
 ## NDD implementation map
 - `src/lib/ndd/session-store.ts`: NDD-only session persistence and bounded events/results.
