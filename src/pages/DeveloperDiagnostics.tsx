@@ -315,8 +315,8 @@ const DeveloperDiagnostics = () => {
           ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
         ]);
         if (window.location.pathname !== "/__developer/diagnostics") {
-        navigate("/__developer/diagnostics", { replace: true });
-      }
+          navigate("/__developer/diagnostics", { replace: true });
+        }
       },
     });
     sharedNddController = runner;
