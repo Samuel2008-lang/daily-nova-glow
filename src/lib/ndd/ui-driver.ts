@@ -76,3 +76,27 @@ export async function nddWaitForText(text: string, signal?: AbortSignal, timeout
 export async function nddReturnToRunner(signal?: AbortSignal): Promise<void> {
   await nddNavigate("/__developer/diagnostics", signal);
 }
+
+export async function nddTypeIntoEditable(selector: string, value: string, signal?: AbortSignal): Promise<void> {
+  const element = await nddWaitFor<HTMLElement>(selector, signal);
+  if (!element.isContentEditable) throw new Error("NDD_ELEMENT_NOT_EDITABLE");
+  element.focus();
+  element.textContent = "";
+  element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+  for (const character of value) {
+    if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
+    element.textContent = (element.textContent || "") + character;
+    element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: character }));
+    await wait(28, signal);
+  }
+}
+
+export async function nddClickButtonText(label: string, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
+  const button = Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
+    .find((item) => item.innerText.trim() === label);
+  if (!button) throw new Error(`NDD_BUTTON_NOT_FOUND:${label}`);
+  if (button.disabled) throw new Error("NDD_BUTTON_DISABLED");
+  button.click();
+  await wait(180, signal);
+}
