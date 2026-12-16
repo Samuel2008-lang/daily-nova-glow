@@ -21,6 +21,8 @@ Features include Dashboard, separate Notes/Diary/Journal, Tasks/reminders, Habit
 ## Current milestone
 Product roadmap Phase 5 is Task Reminder System Upgrade. Engineering Stage 5 closed within its original scope. Current work is **Engineering Stage 5 Part B — Nova Developer Diagnostics (NDD)**, not Stage 6.
 
+The latest NDD browser failure was traced to raw History API navigation bypassing React Router. The app now exposes an allow-listed NDD navigation event bridge handled by `NddExclusiveRouteGuard`; `ui-driver.ts` uses it to navigate to actual feature screens. Runner and recovery E2E tests now wait for the rendered feature route before asserting progress. Latest code head: `37d592ddc9592de729908bc39ac7b471cbcd3f32`. Full CI runs #779 and #780 are still in browser smoke tests; the separate web build and Cloudflare preview deployment succeeded. See `DEVELOPMENT_STATUS.md` for exact run IDs and verification gates.
+
 Read `DEVELOPMENT_STATUS.md` for current branch state, verification, failures and next actions. Read `docs/NDD_IMPLEMENTATION_PLAN.md` for approved NDD architecture and acceptance criteria.
 
 ## NDD requirements and privacy invariants
