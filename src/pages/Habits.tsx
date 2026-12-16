@@ -115,7 +115,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     persistHabits(updatedHabits);
     const habit = updatedHabits.find((h) => h.id === id);
     const isNowCompleted = habit?.completedDates.includes(today);
-    if (!nddSandbox) { if (isNowCompleted) if (!nddSandbox) haptics.success(); else if (!nddSandbox) haptics.light(); }
+    if (!nddSandbox) { if (isNowCompleted) haptics.success(); else haptics.light(); }
     toast({
       title: isNowCompleted ? "Great job!" : "Unmarked",
       description: isNowCompleted ? `Keep building your streak! Current: ${habit?.streak || 0} days` : "Habit unmarked for today.",
@@ -123,13 +123,13 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   };
 
   const deleteHabit = async (id: string) => {
-    if (!nddSandbox) await if (!nddSandbox) notificationService.cancelHabitReminder(id);
+    if (!nddSandbox) await notificationService.cancelHabitReminder(id);
     const r = softDelete(habits, trash, id);
     setHabits(r.active);
     setTrash(r.trash);
     persistHabits(r.active);
     persistTrash(r.trash);
-    if (!nddSandbox) if (!nddSandbox) haptics.warning();
+    if (!nddSandbox) haptics.warning();
     toast({ title: "Moved to Recently Deleted", description: "You can restore it anytime." });
   };
 
@@ -140,7 +140,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     persistHabits(r.active);
     persistTrash(r.trash);
     if (!nddSandbox && r.restored?.reminderEnabled) {
-      await if (!nddSandbox) notificationService.scheduleHabitReminder(r.restored.id, r.restored.name, r.restored.reminderHour ?? 8, r.restored.reminderMinute ?? 0);
+      await notificationService.scheduleHabitReminder(r.restored.id, r.restored.name, r.restored.reminderHour ?? 8, r.restored.reminderMinute ?? 0);
     }
     if (!nddSandbox) haptics.success();
     toast({ title: "Habit restored" });
@@ -169,7 +169,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     });
     setHabits(updatedHabits);
     persistHabits(updatedHabits);
-    if (!nddSandbox) { if (enabled) if (!nddSandbox) haptics.success(); else if (!nddSandbox) haptics.light(); }
+    if (!nddSandbox) { if (enabled) haptics.success(); else haptics.light(); }
   };
 
   const updateHabitReminderTime = async (id: string, hour: number, minute: number) => {
