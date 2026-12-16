@@ -17,6 +17,14 @@ test("paused NDD session reattaches after in-app navigation without losing progr
 
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
   await page.getByRole("button", { name: "Start tests" }).click();
+  await page.waitForURL(/__developer\/diagnostics$/);
+  await expect.poll(
+    () => page.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null");
+      return session?.nextTestIndex ?? 0;
+    }),
+    { timeout: 25_000 },
+  ).toBe(1);
   await expect(page.getByText("1/7 tests recorded")).toBeVisible();
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText(/Session paused/)).toBeVisible();
