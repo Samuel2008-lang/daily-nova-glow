@@ -364,8 +364,8 @@ const App = () => {
         <BrowserRouter>
           <NddExclusiveRouteGuard active={nddExclusive} />
           <AppChrome nddExclusive={nddExclusive} />
+          <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
           <NddDiagnosticsHost />
-           <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
            <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/notes" element={<Notes />} />
