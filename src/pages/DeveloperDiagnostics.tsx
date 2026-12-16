@@ -236,19 +236,34 @@ const DeveloperDiagnostics = () => {
   useEffect(() => {
     // The in-memory controller is authoritative while a visible feature workflow
     // temporarily unmounts this page. Fall back to persisted state after reload.
-    const syncSession = () => setSession(sharedNddController?.getSnapshot() ?? loadNddSession());
+    const syncSession = () => {
+      // The persisted snapshot is the cross-route source of truth. The controller
+      // can outlive this page and its snapshot may lag during navigation/remount.
+      const persisted = loadNddSession();
+      setSession(persisted ?? sharedNddController?.getSnapshot() ?? null);
+      if (persisted) setMode(persisted.mode);
+      setIsExecuting(Boolean(persisted && ["preparing", "running", "stopping"].includes(persisted.state)));
+    };
+    syncSession();
     window.addEventListener(NDD_SESSION_CHANGE_EVENT, syncSession);
     window.addEventListener("storage", syncSession);
+    window.addEventListener("pageshow", syncSession);
+    window.addEventListener("focus", syncSession);
     return () => {
       window.removeEventListener(NDD_SESSION_CHANGE_EVENT, syncSession);
       window.removeEventListener("storage", syncSession);
+      window.removeEventListener("pageshow", syncSession);
+      window.removeEventListener("focus", syncSession);
     };
   }, []);
 
   useEffect(() => {
     const publishToCurrentPage = (next: NddSession) => {
-      setSession(next);
-      if (["completed", "failed", "interrupted"].includes(next.state)) setIsExecuting(false);
+      // Read the just-persisted snapshot so remounted pages never display an
+      // older in-memory value after a visible feature workflow returns.
+      const current = loadNddSession() ?? next;
+      setSession(current);
+      if (["completed", "failed", "interrupted", "paused"].includes(current.state)) setIsExecuting(false);
     };
     const onTestStart = (test: NddTestDefinition) => setRuntimeEvents((items) => [
       ...items.slice(-29), { type: `test-started:${test.id}`, at: new Date().toISOString() },
@@ -261,8 +276,8 @@ const DeveloperDiagnostics = () => {
       sharedNddController.setOptions({ onSessionChange: publishToCurrentPage, onTestStart, onTestFinish });
       setMode(sharedNddController.getSnapshot().mode);
       controllerRef.current = sharedNddController;
-      setSession(sharedNddController.getSnapshot());
-      setIsExecuting(Boolean(sharedContinuousRun));
+      setSession(loadNddSession() ?? sharedNddController.getSnapshot());
+      setIsExecuting(Boolean(sharedContinuousRun) || ["preparing", "running", "stopping"].includes(loadNddSession()?.state ?? ""));
       return;
     }
 
