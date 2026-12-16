@@ -138,7 +138,7 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => {
-    if (active && location.pathname !== "/__developer/diagnostics") {
+    if (active && !["/__developer/diagnostics", "/__developer/habits-sandbox", "/__developer/tasks-sandbox"].includes(location.pathname)) {
       navigate("/__developer/diagnostics", { replace: true });
     }
   }, [active, location.pathname, navigate]);
