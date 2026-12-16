@@ -359,12 +359,13 @@ test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes r
 
   const pauseButton = page.getByRole("switch", { name: "Pause reminder" });
   await pauseButton.click();
-  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
-
+  const enableButton = page.getByRole("switch", { name: "Enable reminder" });
+  await expect(enableButton).toHaveAttribute("aria-checked", "false");
   await page.getByRole("tab", { name: /Attention/ }).click();
   await page.getByRole("button", { name: /^Paused/ }).click();
   await expect(page.getByText("NDD edited reminder")).toBeVisible();
-  await page.getByRole("switch", { name: "Enable reminder" }).click();
+
+  await enableButton.click();
   await page.getByRole("tab", { name: /Today/ }).click();
 
   const card = page.locator(".glass").filter({ hasText: "NDD edited reminder" }).first();
