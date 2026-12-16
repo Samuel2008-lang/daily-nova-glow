@@ -384,6 +384,7 @@ const App = () => {
             <Route path="/tags" element={<Tags />} />
             <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            {import.meta.env.MODE === "development" && <Route path="/__developer/diagnostics" element={null} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
            </Suspense>
