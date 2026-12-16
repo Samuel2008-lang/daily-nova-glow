@@ -1,0 +1,78 @@
+const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal?.aborted) return reject(new Error("NDD_TEST_STOPPED"));
+  const timer = window.setTimeout(() => {
+    signal?.removeEventListener("abort", abort);
+    resolve();
+  }, ms);
+  const abort = () => {
+    window.clearTimeout(timer);
+    reject(new Error("NDD_TEST_STOPPED"));
+  };
+  signal?.addEventListener("abort", abort, { once: true });
+});
+
+export async function nddNavigate(path: string, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
+  window.history.pushState({ ndd: true }, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await wait(350, signal);
+}
+
+export async function nddWaitFor<T extends Element>(
+  selector: string,
+  signal?: AbortSignal,
+  timeoutMs = 5000,
+): Promise<T> {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
+    const element = document.querySelector<T>(selector);
+    if (element) return element;
+    await wait(80, signal);
+  }
+  throw new Error(`NDD_UI_ELEMENT_NOT_FOUND:${selector}`);
+}
+
+export async function nddTypeInto(
+  selector: string,
+  value: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const element = await nddWaitFor<HTMLInputElement | HTMLTextAreaElement>(selector, signal);
+  element.focus();
+  const prototype = element instanceof HTMLTextAreaElement
+    ? HTMLTextAreaElement.prototype
+    : HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+  if (!setter) throw new Error("NDD_INPUT_SETTER_UNAVAILABLE");
+  setter.call(element, "");
+  element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+  for (const character of value) {
+    if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
+    setter.call(element, element.value + character);
+    element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: character }));
+    await wait(28, signal);
+  }
+  element.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+export async function nddClick(selector: string, signal?: AbortSignal): Promise<void> {
+  const element = await nddWaitFor<HTMLElement>(selector, signal);
+  if (element instanceof HTMLButtonElement && element.disabled) throw new Error("NDD_BUTTON_DISABLED");
+  element.click();
+  await wait(180, signal);
+}
+
+export async function nddWaitForText(text: string, signal?: AbortSignal, timeoutMs = 5000): Promise<void> {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
+    if (document.body.innerText.includes(text)) return;
+    await wait(80, signal);
+  }
+  throw new Error(`NDD_TEXT_NOT_FOUND:${text}`);
+}
+
+export async function nddReturnToRunner(signal?: AbortSignal): Promise<void> {
+  await nddNavigate("/__developer/diagnostics", signal);
+}
