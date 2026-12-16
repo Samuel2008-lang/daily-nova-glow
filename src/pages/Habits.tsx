@@ -18,12 +18,17 @@ import { HabitStreakCalendar } from "@/components/HabitStreakCalendar";
 import { calculateHabitStreak, getLocalDateString } from "@/lib/habit-streak";
 import { ensureTagExists } from "@/lib/tags";
 import { insertSpeechAtRange } from "@/lib/speech-insertion";
+import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
 
-const Habits = () => {
+const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
+  const loadHabits = () => nddSandbox ? nddHabitsStore.get() : storage.getHabits();
+  const persistHabits = (items: Habit[]) => nddSandbox ? nddHabitsStore.save(items) : storage.saveHabits(items);
+  const loadTrash = () => nddSandbox ? nddHabitsStore.getTrash() : habitTrash.get();
+  const persistTrash = (items: DeletedHabit[]) => nddSandbox ? nddHabitsStore.saveTrash(items) : habitTrash.save(items);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [newHabit, setNewHabit] = useState("");
   const [newHabitTag, setNewHabitTag] = useState("");
-  const [trash, setTrash] = useState<DeletedHabit[]>(() => habitTrash.get());
+  const [trash, setTrash] = useState<DeletedHabit[]>(() => loadTrash());
   const [showTrash, setShowTrash] = useState(false);
   const [purgeId, setPurgeId] = useState<string | null>(null);
   const [highlightedHabitId, setHighlightedHabitId] = useState<string | null>(null);
@@ -42,7 +47,7 @@ const Habits = () => {
   });
 
   useEffect(() => {
-    const raw = storage.getHabits();
+    const raw = loadHabits();
     const normalized = raw.map(h => ({
       ...h,
       completedDates: h.completedDates.map(d => {
@@ -55,7 +60,7 @@ const Habits = () => {
     // Newest habits first (most recently created on top)
     normalized.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     setHabits(normalized);
-    storage.saveHabits(normalized);
+    persistHabits(normalized);
   }, []);
 
   useEffect(() => {
@@ -70,7 +75,7 @@ const Habits = () => {
 
   const addHabit = () => {
     if (!newHabit.trim()) return;
-    void learnCorrections(newHabit);
+    if (!nddSandbox) void learnCorrections(newHabit);
     haptics.success();
     const habit: Habit = {
       id: Date.now().toString(),
@@ -84,8 +89,8 @@ const Habits = () => {
     // Prepend so the newest habit is on top
     const updatedHabits = [habit, ...habits];
     setHabits(updatedHabits);
-    storage.saveHabits(updatedHabits);
-    if (newHabitTag.trim()) ensureTagExists(newHabitTag);
+    persistHabits(updatedHabits);
+    if (newHabitTag.trim() && !nddSandbox) ensureTagExists(newHabitTag);
     setNewHabit("");
     setNewHabitTag("");
     toast({ title: "Habit added", description: "Start building your streak!" });
@@ -110,7 +115,7 @@ const Habits = () => {
     storage.saveHabits(updatedHabits);
     const habit = updatedHabits.find((h) => h.id === id);
     const isNowCompleted = habit?.completedDates.includes(today);
-    if (isNowCompleted) haptics.success(); else haptics.light();
+    if (!nddSandbox) { if (isNowCompleted) haptics.success(); else haptics.light(); }
     toast({
       title: isNowCompleted ? "Great job!" : "Unmarked",
       description: isNowCompleted ? `Keep building your streak! Current: ${habit?.streak || 0} days` : "Habit unmarked for today.",
@@ -118,13 +123,13 @@ const Habits = () => {
   };
 
   const deleteHabit = async (id: string) => {
-    await notificationService.cancelHabitReminder(id);
+    if (!nddSandbox) await notificationService.cancelHabitReminder(id);
     const r = softDelete(habits, trash, id);
     setHabits(r.active);
     setTrash(r.trash);
     storage.saveHabits(r.active);
-    habitTrash.save(r.trash);
-    haptics.warning();
+    persistTrash(r.trash);
+    if (!nddSandbox) haptics.warning();
     toast({ title: "Moved to Recently Deleted", description: "You can restore it anytime." });
   };
 
@@ -134,7 +139,7 @@ const Habits = () => {
     setTrash(r.trash);
     storage.saveHabits(r.active);
     habitTrash.save(r.trash);
-    if (r.restored?.reminderEnabled) {
+    if (!nddSandbox && r.restored?.reminderEnabled) {
       await notificationService.scheduleHabitReminder(r.restored.id, r.restored.name, r.restored.reminderHour ?? 8, r.restored.reminderMinute ?? 0);
     }
     haptics.success();
@@ -145,7 +150,7 @@ const Habits = () => {
     if (!purgeId) return;
     const next = purge(trash, purgeId);
     setTrash(next);
-    habitTrash.save(next);
+    persistTrash(next);
     setPurgeId(null);
     haptics.warning();
     toast({ title: "Habit permanently deleted" });
@@ -164,7 +169,7 @@ const Habits = () => {
     });
     setHabits(updatedHabits);
     storage.saveHabits(updatedHabits);
-    if (enabled) haptics.success(); else haptics.light();
+    if (!nddSandbox) { if (enabled) haptics.success(); else haptics.light(); }
   };
 
   const updateHabitReminderTime = async (id: string, hour: number, minute: number) => {
