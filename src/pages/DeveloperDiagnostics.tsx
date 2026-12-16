@@ -28,8 +28,47 @@ import {
 import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
 import type { Task } from "@/lib/storage";
 import { buildNddReport } from "@/lib/ndd/report";
+import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
+import { nddNavigate, nddTypeInto, nddWaitFor, nddClick, nddWaitForText } from "@/lib/ndd/ui-driver";
+import { getLocalDateString } from "@/lib/habit-streak";
 
 const tests: NddTestDefinition[] = [
+  {
+    id: "WEB-HABITS-UI-001",
+    label: "Create and complete a habit through the visible Habits screen",
+    timeoutMs: 20000,
+    run: async ({ signal, recordEvidence }) => {
+      nddHabitsStore.clear();
+      nddHabitsStore.clearTrash();
+      try {
+        await nddNavigate("/__developer/habits-sandbox", signal);
+        await nddWaitFor('input[aria-label="New habit"]', signal);
+        await nddTypeInto('input[aria-label="New habit"]', "NDD visible habit", signal);
+        await nddClick('button[aria-label="Add habit"]', signal);
+        await nddWaitForText("NDD visible habit", signal);
+        const card = document.querySelector<HTMLElement>("[data-habit-id]");
+        if (!card) return { outcome: "FAIL", errorCode: "HABIT_CARD_NOT_RENDERED" };
+        const habitId = card.dataset.habitId;
+        if (!habitId) return { outcome: "FAIL", errorCode: "HABIT_ID_MISSING" };
+        await nddClick(`[data-habit-id="${habitId}"] button[aria-label="Mark as done today"]`, signal);
+        await nddWaitForText("Done today", signal);
+        const saved = nddHabitsStore.get().find((habit) =>
+          habit.id === habitId && habit.name === "NDD visible habit"
+          && habit.completedDates.includes(getLocalDateString()));
+        const passed = Boolean(saved);
+        recordEvidence(passed
+          ? "The NDD runner navigated to Habits, typed into the real form, clicked Add habit, marked it done, and verified the saved sandbox record."
+          : "The habit appeared in the UI, but its completed state was not verified in NDD-only storage.");
+        return { outcome: passed ? "PASS" : "FAIL", errorCode: passed ? undefined : "HABIT_SAVE_NOT_VERIFIED" };
+      } catch (error) {
+        return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "HABIT_UI_TEST_ERROR" };
+      } finally {
+        nddHabitsStore.clear();
+        nddHabitsStore.clearTrash();
+        await nddNavigate("/__developer/diagnostics");
+      }
+    },
+  },
   {
     id: "WEB-SBX-001",
     label: "Create and read an isolated reminder fixture",
@@ -365,7 +404,7 @@ const DeveloperDiagnostics = () => {
           <p className="font-semibold">NDD test runner</p>
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
-          Web preview tests use a separate NDD-only reminder sandbox. They do not create, edit or delete your real reminders.
+          The runner opens the real feature screen and interacts with visible controls using isolated NDD test data. Your personal records are not used.
         </p>
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="sm" variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
@@ -420,7 +459,7 @@ const DeveloperDiagnostics = () => {
       </Card>
 
       <Card className="glass mb-4 p-4">
-        <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-primary" /><h2 className="font-semibold">Web preview test suite</h2></div>
+        <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-primary" /><h2 className="font-semibold">Web preview feature and logic test suite</h2></div>
         <div className="space-y-3">
           {tests.map((test) => {
             const result = results.find((item) => item.testId === test.id);
