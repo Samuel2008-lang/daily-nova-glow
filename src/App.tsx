@@ -146,9 +146,7 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
 };
 
 const AppChrome = ({ nddExclusive }: { nddExclusive: boolean }) => {
-  const location = useLocation();
-  const isDeveloperRoute = location.pathname.startsWith("/__developer/");
-  if (nddExclusive || isDeveloperRoute) return null;
+  if (nddExclusive) return null;
 
   return (
     <>
