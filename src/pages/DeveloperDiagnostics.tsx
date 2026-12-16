@@ -107,7 +107,6 @@ const tests: NddTestDefinition[] = [
     },
   },
   {
-  {
     id: "WEB-NOTES-UI-001",
     label: "Create a note through the visible Notes screen",
     timeoutMs: 20000,
@@ -182,6 +181,7 @@ const tests: NddTestDefinition[] = [
       }
     },
   },
+  {
     id: "ANDROID-001",
     label: "Native Android notification delivery",
     timeoutMs: 1000,
