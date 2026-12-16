@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-15
 Branch: setup/development-workspaces
-Status: approved architecture; implementation pending.
+Status: architecture approved; Stage A implementation exists but remains under active verification. Do not mark complete while full CI browser tests fail.
 
 ## 1. Design principles
 - NDD must execute observable tests and report evidence, not merely inspect API availability.
@@ -117,3 +117,18 @@ Status: approved architecture; implementation pending.
 - Keep development on setup/development-workspaces.
 - No cloud sync or automatic diagnostics upload.
 - Never read personal notes, tasks, habits, diary entries, journal entries, or attachments.
+
+
+## 9. Latest Stage A verification record (2026-12-17)
+Branch: `setup/development-workspaces`
+Last verified code head before documentation updates: `ab229e575bb00bc8c0047b916b674de0513dbfe0`.
+
+- Mode persistence fix: the diagnostics reconciliation loop no longer reapplies the previously persisted mode over a fresh idle selection. The mode controls expose `aria-pressed`, and the E2E runner test checks switching Continuous → Step-by-step.
+- Runner lifecycle change: the NDD diagnostics host was separated from the lazy feature-route Suspense boundary so a feature screen's lazy load should not suspend the controller host. Return navigation uses React Router.
+- CI run #49934839575: **failed**. Browser smoke tests reported 49 passed, 12 failed, and 1 flaky across desktop/mobile Chromium. Failures include NDD runner/recovery progress assertions and Tasks visible create/save workflows. The CI job skipped unit tests, FSIE build, ESLint and CI web build after the browser smoke step failed.
+- Preview run #49934839553: **succeeded**. Alias: https://setup-development-workspaces.daily-nova-glow.pages.dev. Deployment: https://12ca3f7f.daily-nova-glow.pages.dev.
+- The successful preview deployment does not establish that the NDD UI works. Stage A acceptance criteria remain open.
+
+Next required work: diagnose the remaining browser failures from the exact failing test traces/error contexts, fix underlying product/test-driver causes without weakening assertions, and rerun full CI. Keep all five WEB outcomes at PASS, both Android checks at NEEDS_DEVICE_TEST, and preserve privacy/cleanup assertions. Stage B remains excluded and requires separate explicit APK approval.
+
+Required methodology wording remains **CDD, CDD and BDD**.
