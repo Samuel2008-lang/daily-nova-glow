@@ -199,8 +199,7 @@ const tests: NddTestDefinition[] = [
 
 const returnToNddRunner = () => {
   if (window.location.pathname === "/__developer/diagnostics") return;
-  window.history.pushState({ ndd: true }, "", "/__developer/diagnostics");
-  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.dispatchEvent(new Event("dailynova:ndd-return-to-runner"));
 };
 
 let sharedNddController: NddExecutionController | null = null;
