@@ -13,8 +13,13 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, r
 
 export async function nddNavigate(path: string, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
-  window.history.pushState({ ndd: true }, "", path);
-  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.dispatchEvent(new CustomEvent("dailynova:ndd-navigate", { detail: { path } }));
+  const started = Date.now();
+  while (window.location.pathname !== path && Date.now() - started < 5000) {
+    if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
+    await wait(40, signal);
+  }
+  if (window.location.pathname !== path) throw new Error(`NDD_NAVIGATION_TIMEOUT:${path}`);
   await wait(350, signal);
 }
 
