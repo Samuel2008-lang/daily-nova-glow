@@ -10,7 +10,7 @@ Stage 5 Part B — Nova Developer Diagnostics (NDD)
 Current status: NDD now has visible, route-based Habits and Tasks workflows in its manual/continuous runner. The runner navigates to each isolated feature screen, types into the real UI, clicks controls, verifies saved sandbox state, cleans up fixtures, and returns to diagnostics. The latest changes have not yet passed a complete CI run or a fresh preview deployment, so Stage A remains incomplete.
 
 ## Latest implementation
-Latest implementation commit: e1aaf44509830b3ebeb2986aafa937219162a6fc
+Latest implementation commit: 5f41552ca694dd893e2494349ba0bb11f71bd00b
 
 - src/lib/ndd/test-controller.ts: session-scoped manual/continuous execution, pause/resume, stop, timeouts, evidence and result persistence.
 - src/lib/ndd/session-store.ts: dedicated NDD session key, bounded reports/events and interrupted-session recovery.
@@ -38,6 +38,7 @@ These workflows use only dailynova_ndd_habits, dailynova_ndd_habits_trash and da
 ### Additional browser E2E coverage
 - Existing Tasks sandbox E2E: Today/Upcoming/Attention/Done, Attention filters, create/edit, pause/resume, complete/reopen and delete.
 - NDD runner navigation to the visible Habits sandbox, session pause/resume/stop, route guard, report export and interrupted-session recovery.
+- Tasks E2E now waits for the reminder editor overlay to close before interacting with underlying task-card controls, addressing the previously observed intercepted-click failure.
 - Existing application route, accessibility, mobile layout, Notes/Diary/Journal editor and voice-disclosure smoke tests.
 
 Important: browser preview cannot prove native Android notification delivery, exact alarms, full-screen alarm presentation, native vibration or background/closed-app delivery.
@@ -46,7 +47,8 @@ Important: browser preview cannot prove native Android notification delivery, ex
 - Latest implementation commit: e1aaf44509830b3ebeb2986aafa937219162a6fc.
 - Earlier Cloudflare Pages Preview run 49647104394 succeeded, but predates the current visible Habits/Tasks runner changes and is not evidence that the latest code is deployed.
 - Full CI run 49647104411 failed on the earlier NDD/Tasks E2E suite (8 browser-test failures). Identified issues included strict-mode ambiguity in a Passed label, route-navigation expectations conflicting with hidden app chrome, stale test progress assertions, and a Tasks delete flow blocked by an open overlay.
-- Subsequent CI run 49683860678 was cancelled before dependency installation; paired Web CI run 49683860587 was still building at the last check. These runs were associated with an intermediate commit, not the latest implementation commit.
+- CI run 49684029917 was cancelled before dependency installation; preview run 49684029571 was cancelled during dependency installation after a newer branch update.
+- CI run 49684114404 and preview run 49684114344 were queued for an intermediate implementation commit (a887401c97d155623304167fb7ff914c2ba4e01a). The final test-only commits that added explicit editor-dismissal waits came afterward; no completed CI or preview result has been verified for the latest implementation commit.
 - No completed CI result has yet been verified for the latest implementation commit.
 - No fresh preview deployment or human inspection of the latest NDD route has been verified.
 - No physical-device validation has been performed.
