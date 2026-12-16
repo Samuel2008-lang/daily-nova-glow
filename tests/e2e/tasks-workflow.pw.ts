@@ -58,6 +58,8 @@ test("Tasks screen creates, edits and deletes a reminder through its visible UI"
   await page.locator('[contenteditable="true"][role="textbox"]').fill("E2E edited reminder");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("E2E edited reminder", { exact: true })).toBeVisible();
+  await expect(page.locator('[contenteditable="true"][role="textbox"]')).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Edit reminder" })).toHaveCount(0);
   await expect(page.getByText("E2E created reminder", { exact: true })).toHaveCount(0);
 
   const reminderCard = page.locator(".glass").filter({ hasText: "E2E edited reminder" }).first();
