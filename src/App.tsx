@@ -335,7 +335,7 @@ const App = () => {
             <Route path="/" element={<Dashboard />} />
             <Route path="/notes" element={<Notes />} />
             <Route path="/tasks" element={<Tasks />} />
-            {import.meta.env.MODE === "development" && <Route path="/__developer/tasks-sandbox" element={<Tasks nddSandbox />} />}
+            {import.meta.env.MODE === "development" && <Route path="/__developer/tasks-sandbox" element={<Tasks nddSandbox />} />}\n            {import.meta.env.MODE === "development" && <Route path="/__developer/habits-sandbox" element={<Habits nddSandbox />} />}
             <Route path="/habits" element={<Habits />} />
             <Route path="/timeline" element={<Timeline />} />
             <Route path="/diary" element={<PinGate storageKey="dailynova_diary_lock" pinKey="dailynova_diary_pin" title="Unlock Diary"><Diary /></PinGate>} />
