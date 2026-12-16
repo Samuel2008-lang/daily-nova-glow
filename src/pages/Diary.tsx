@@ -13,10 +13,11 @@ import { DiaryNotificationBell } from "@/components/DiaryNotificationBell";
 import { haptics } from "@/lib/haptics";
 import { ensureTagExists } from "@/lib/tags";
 import { insertSpeechAtRange } from "@/lib/speech-insertion";
+import { nddContentStore } from "@/lib/ndd/content-adapter";
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-const Diary = () => {
+const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [currentEntry, setCurrentEntry] = useState("");
@@ -36,7 +37,12 @@ const Diary = () => {
     onResultAtRange: (transcript, range) => setCurrentEntry((prev) => insertSpeechAtRange(prev, transcript, range)),
   });
 
-  useEffect(() => setEntries(storage.getDiaryEntries()), []);
+  useEffect(() => setEntries(nddSandbox ? nddContentStore.getDiaryEntries() : storage.getDiaryEntries()), [nddSandbox]);
+
+  const persistEntries = (items: DiaryEntry[]) => {
+    if (nddSandbox) nddContentStore.saveDiaryEntries(items);
+    else storage.saveDiaryEntries(items);
+  };
 
   useEffect(() => {
     const entryId = new URLSearchParams(window.location.search).get("entry");
@@ -57,16 +63,15 @@ const Diary = () => {
 
   const saveEntry = () => {
     if (!currentEntry.trim()) return;
-    void learnCorrections(currentEntry);
-    haptics.success();
+    if (!nddSandbox) { void learnCorrections(currentEntry); haptics.success(); }
     const existing = entries.find((e) => sameDay(new Date(e.date), currentDate));
     const now = new Date().toISOString();
     const updated = existing
       ? entries.map((e) => e.id === existing.id ? { ...e, content: currentEntry, category: currentTag.trim() || undefined, updatedAt: now } : e)
       : [...entries, { id: Date.now().toString(), date: currentDate.toISOString(), content: currentEntry, category: currentTag.trim() || undefined, createdAt: now, updatedAt: now }];
-    if (currentTag.trim()) ensureTagExists(currentTag);
+    if (currentTag.trim() && !nddSandbox) ensureTagExists(currentTag);
     setEntries(updated);
-    storage.saveDiaryEntries(updated);
+    persistEntries(updated);
     toast({ title: "Entry saved", description: "Your diary entry has been saved." });
   };
 
@@ -134,7 +139,7 @@ const Diary = () => {
       <div className="max-w-4xl mx-auto animate-fade-in">
         <div className="flex items-center justify-between mb-8">
           <h1 className="text-4xl font-bold text-success">Daily Diary</h1>
-          <DiaryNotificationBell />
+          {!nddSandbox && <DiaryNotificationBell />}
         </div>
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="glass p-6">
