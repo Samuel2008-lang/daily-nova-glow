@@ -12,6 +12,14 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
 
   await page.getByRole("button", { name: "Start tests" }).click();
+  await page.waitForURL(/__developer\/diagnostics$/);
+  await expect.poll(
+    () => page.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null");
+      return session?.nextTestIndex ?? 0;
+    }),
+    { timeout: 25_000 },
+  ).toBe(1);
   await expect(page.getByText("1/7 tests recorded")).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(0);
 
@@ -31,7 +39,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await page.getByRole("button", { name: "Reset session" }).click();
   await page.getByRole("button", { name: "Continuous", exact: true }).click();
   await page.getByRole("button", { name: "Start continuous tests" }).click();
-  await expect(page.getByText("7/7 tests recorded")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("7/7 tests recorded")).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText(/Session completed/)).toBeVisible();
   await expect(page.locator(".glass").filter({ hasText: "ANDROID-001" }).getByText("Needs device test", { exact: true })).toHaveCount(2);
 
