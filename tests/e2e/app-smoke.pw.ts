@@ -407,7 +407,14 @@ test("NDD manual runner, exclusive route guard, pause release and private report
   ]);
   await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
   await page.waitForURL(/__developer\/diagnostics$/);
-  await expect(page.getByText(/1\/7 tests recorded/)).toBeVisible({ timeout: 10_000 });
+  await expect.poll(
+    () => page.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null");
+      return session?.nextTestIndex ?? 0;
+    }),
+    { timeout: 25_000 },
+  ).toBe(1);
+  await expect(page.getByText(/1\/7 tests recorded/)).toBeVisible();
   await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
