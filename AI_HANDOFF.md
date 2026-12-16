@@ -21,7 +21,13 @@ Features include Dashboard, separate Notes/Diary/Journal, Tasks/reminders, Habit
 ## Current milestone
 Product roadmap Phase 5 is Task Reminder System Upgrade. Engineering Stage 5 closed within its original scope. Current work is **Engineering Stage 5 Part B — Nova Developer Diagnostics (NDD)**, not Stage 6.
 
-The latest NDD browser failure was traced to raw History API navigation bypassing React Router. The app now exposes an allow-listed NDD navigation event bridge handled by `NddExclusiveRouteGuard`; `ui-driver.ts` uses it to navigate to actual feature screens. Runner and recovery E2E tests now wait for the rendered feature route before asserting progress. Latest code head: `37d592ddc9592de729908bc39ac7b471cbcd3f32`. Full CI runs #779 and #780 are still in browser smoke tests; the separate web build and Cloudflare preview deployment succeeded. See `DEVELOPMENT_STATUS.md` for exact run IDs and verification gates.
+Latest verified branch head at the time of this update: `ab229e575bb00bc8c0047b916b674de0513dbfe0`.
+
+The latest changes address two confirmed issues: (1) the diagnostics page's 150 ms session reconciliation loop was overwriting a newly selected test mode with the persisted mode; and (2) lazy feature routes and the diagnostics host shared a Suspense boundary, which could hide the runner while a feature route loaded. The mode overwrite was removed, mode buttons expose `aria-pressed`, the runner has its own Suspense boundary, and runner return navigation uses React Router. A browser assertion now switches Continuous → Step-by-step and verifies the selected state.
+
+**Do not treat Stage A as complete.** Full CI run #49934839575 failed: 49 browser tests passed, 12 failed across desktop/mobile Chromium, and one test was reported flaky. Failures include NDD progress/recovery assertions and task creation/visible UI workflows. Because browser smoke tests failed, unit tests, FSIE build, ESLint and the CI web build were skipped in that run. Preview deployment run #49934839553 succeeded and deployed to https://setup-development-workspaces.daily-nova-glow.pages.dev (deployment: https://12ca3f7f.daily-nova-glow.pages.dev). A successful preview build is not proof that NDD works.
+
+Next action: diagnose the remaining browser failures from the current branch source and test evidence, add regression coverage, then rerun full CI. Do not weaken tests or claim completion until all five web workflows pass, Android checks remain `NEEDS_DEVICE_TEST`, and CI completes. The mode-switch test must remain. Update this handoff and `DEVELOPMENT_STATUS.md` after each verified change.
 
 Read `DEVELOPMENT_STATUS.md` for current branch state, verification, failures and next actions. Read `docs/NDD_IMPLEMENTATION_PLAN.md` for approved NDD architecture and acceptance criteria.
 
