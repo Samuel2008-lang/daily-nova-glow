@@ -234,7 +234,9 @@ const DeveloperDiagnostics = () => {
   // Keep visible progress synchronized with the persisted NDD session after
   // feature-route navigation temporarily unmounts this diagnostics page.
   useEffect(() => {
-    const syncSession = () => setSession(loadNddSession());
+    // The in-memory controller is authoritative while a visible feature workflow
+    // temporarily unmounts this page. Fall back to persisted state after reload.
+    const syncSession = () => setSession(sharedNddController?.getSnapshot() ?? loadNddSession());
     window.addEventListener(NDD_SESSION_CHANGE_EVENT, syncSession);
     window.addEventListener("storage", syncSession);
     return () => {
@@ -255,7 +257,7 @@ const DeveloperDiagnostics = () => {
       ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
     ]);
 
-    if (sharedNddController && session?.sessionId === sharedNddController.getSnapshot().sessionId) {
+    if (sharedNddController) {
       sharedNddController.setOptions({ onSessionChange: publishToCurrentPage, onTestStart, onTestFinish });
       setMode(sharedNddController.getSnapshot().mode);
       controllerRef.current = sharedNddController;
