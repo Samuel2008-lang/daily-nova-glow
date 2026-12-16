@@ -197,13 +197,6 @@ const tests: NddTestDefinition[] = [
   },
 ];
 
-const returnToNddRunner = () => {
-  if (window.location.pathname === "/__developer/diagnostics") return;
-  window.dispatchEvent(new CustomEvent("dailynova:ndd-navigate", {
-    detail: { path: "/__developer/diagnostics" },
-  }));
-};
-
 let sharedNddController: NddExecutionController | null = null;
 let sharedContinuousRun: Promise<NddSession> | null = null;
 
@@ -243,7 +236,7 @@ const DeveloperDiagnostics = () => {
       // can outlive this page and its snapshot may lag during navigation/remount.
       const persisted = loadNddSession();
       setSession(persisted ?? sharedNddController?.getSnapshot() ?? null);
-      if (persisted) setMode(persisted.mode);
+      // A prior session's saved mode must not override a new idle selection.
       setIsExecuting(Boolean(sharedContinuousRun) || Boolean(persisted && (persisted.state === "preparing" || persisted.state === "stopping" || persisted.currentTestId)));
     };
     syncSession();
@@ -281,7 +274,9 @@ const DeveloperDiagnostics = () => {
       setRuntimeEvents((items) => [
         ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
       ]);
-      returnToNddRunner();
+      if (window.location.pathname !== "/__developer/diagnostics") {
+        navigate("/__developer/diagnostics", { replace: true });
+      }
     };
 
     if (sharedNddController) {
@@ -302,8 +297,7 @@ const DeveloperDiagnostics = () => {
       setRuntimeEvents((items) => [...items, { type: "previous-session-interrupted", at: new Date().toISOString() }]);
     }
   // A paused in-memory runner is deliberately reattached when returning to NDD.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [navigate]);
 
   const createRunner = (selectedMode: "manual" | "continuous") => {
     const nextSession = createNddSession(selectedMode);
@@ -320,7 +314,9 @@ const DeveloperDiagnostics = () => {
         setRuntimeEvents((items) => [
           ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
         ]);
-        returnToNddRunner();
+        if (window.location.pathname !== "/__developer/diagnostics") {
+        navigate("/__developer/diagnostics", { replace: true });
+      }
       },
     });
     sharedNddController = runner;
@@ -434,8 +430,8 @@ const DeveloperDiagnostics = () => {
           The runner navigates to each feature under test and interacts with its visible controls using isolated NDD test data. Your personal records are not used.
         </p>
         <div className="mb-4 flex flex-wrap gap-2">
-          <Button size="sm" variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
-          <Button size="sm" variant={mode === "continuous" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("continuous")}>Continuous</Button>
+          <Button size="sm" aria-pressed={mode === "manual"} variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
+          <Button size="sm" aria-pressed={mode === "continuous"} variant={mode === "continuous" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("continuous")}>Continuous</Button>
         </div>
         <div className="flex flex-wrap gap-2">
           {!session || isTerminal ? (
