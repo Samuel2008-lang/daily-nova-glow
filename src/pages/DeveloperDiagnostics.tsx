@@ -68,7 +68,6 @@ const tests: NddTestDefinition[] = [
       } finally {
         nddHabitsStore.clear();
         nddHabitsStore.clearTrash();
-        await nddNavigate("/__developer/diagnostics");
       }
     },
   },
@@ -103,7 +102,6 @@ const tests: NddTestDefinition[] = [
         return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "TASK_UI_TEST_ERROR" };
       } finally {
         clearNddTaskFixtures();
-        await nddNavigate("/__developer/diagnostics");
       }
     },
   },
@@ -130,7 +128,6 @@ const tests: NddTestDefinition[] = [
         return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "NOTE_UI_TEST_ERROR" };
       } finally {
         nddContentStore.clearNotes();
-        await nddNavigate("/__developer/diagnostics");
       }
     },
   },
@@ -154,7 +151,6 @@ const tests: NddTestDefinition[] = [
         return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "DIARY_UI_TEST_ERROR" };
       } finally {
         nddContentStore.clearDiaryEntries();
-        await nddNavigate("/__developer/diagnostics");
       }
     },
   },
@@ -178,7 +174,6 @@ const tests: NddTestDefinition[] = [
         return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "JOURNAL_UI_TEST_ERROR" };
       } finally {
         nddContentStore.clearJournalEntries();
-        await nddNavigate("/__developer/diagnostics");
       }
     },
   },
@@ -201,6 +196,12 @@ const tests: NddTestDefinition[] = [
     }),
   },
 ];
+
+const returnToNddRunner = () => {
+  if (window.location.pathname === "/__developer/diagnostics") return;
+  window.history.pushState({ ndd: true }, "", "/__developer/diagnostics");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+};
 
 let sharedNddController: NddExecutionController | null = null;
 let sharedContinuousRun: Promise<NddSession> | null = null;
@@ -242,7 +243,7 @@ const DeveloperDiagnostics = () => {
       const persisted = loadNddSession();
       setSession(persisted ?? sharedNddController?.getSnapshot() ?? null);
       if (persisted) setMode(persisted.mode);
-      setIsExecuting(Boolean(persisted && ["preparing", "running", "stopping"].includes(persisted.state)));
+      setIsExecuting(Boolean(sharedContinuousRun) || Boolean(persisted && (persisted.state === "preparing" || persisted.state === "stopping" || persisted.currentTestId)));
     };
     syncSession();
     window.addEventListener(NDD_SESSION_CHANGE_EVENT, syncSession);
@@ -275,16 +276,20 @@ const DeveloperDiagnostics = () => {
     const onTestStart = (test: NddTestDefinition) => setRuntimeEvents((items) => [
       ...items.slice(-29), { type: `test-started:${test.id}`, at: new Date().toISOString() },
     ]);
-    const onTestFinish = (result: NddSession["results"][number]) => setRuntimeEvents((items) => [
-      ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
-    ]);
+    const onTestFinish = (result: NddSession["results"][number]) => {
+      setRuntimeEvents((items) => [
+        ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
+      ]);
+      returnToNddRunner();
+    };
 
     if (sharedNddController) {
       sharedNddController.setOptions({ onSessionChange: publishToCurrentPage, onTestStart, onTestFinish });
       setMode(sharedNddController.getSnapshot().mode);
       controllerRef.current = sharedNddController;
       setSession(loadNddSession() ?? sharedNddController.getSnapshot());
-      setIsExecuting(Boolean(sharedContinuousRun) || ["preparing", "running", "stopping"].includes(loadNddSession()?.state ?? ""));
+      const persisted = loadNddSession();
+      setIsExecuting(Boolean(sharedContinuousRun) || Boolean(persisted && (persisted.state === "preparing" || persisted.state === "stopping" || persisted.currentTestId)));
       return;
     }
 
@@ -305,14 +310,17 @@ const DeveloperDiagnostics = () => {
     const runner = new NddExecutionController(nextSession, tests, {
       onSessionChange: (next) => {
         setSession(next);
-        if (["completed", "failed", "interrupted"].includes(next.state)) setIsExecuting(false);
+        setIsExecuting(Boolean(sharedContinuousRun) || Boolean(next.currentTestId) || ["preparing", "stopping"].includes(next.state));
       },
       onTestStart: (test) => setRuntimeEvents((items) => [
         ...items.slice(-29), { type: `test-started:${test.id}`, at: new Date().toISOString() },
       ]),
-      onTestFinish: (result) => setRuntimeEvents((items) => [
-        ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
-      ]),
+      onTestFinish: (result) => {
+        setRuntimeEvents((items) => [
+          ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
+        ]);
+        returnToNddRunner();
+      },
     });
     sharedNddController = runner;
     controllerRef.current = runner;
