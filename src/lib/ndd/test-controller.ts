@@ -316,8 +316,11 @@ export class NddExecutionController {
       testId: test.id,
       detail: `Test finished with outcome: ${outcome}.`,
     });
-    this.options.onTestFinish?.(result);
+    // Persist the completed result before notifying the UI. NDD can then
+    // return from a feature sandbox to Diagnostics with the new progress
+    // already available to the remounted page.
     publish(this.session, this.options);
+    this.options.onTestFinish?.(result);
 
     if (this.stopped) return this.finalizeStoppedSession();
     if (this.session.nextTestIndex >= this.tests.length) {
