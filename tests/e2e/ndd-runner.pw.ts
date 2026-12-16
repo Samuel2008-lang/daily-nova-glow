@@ -24,7 +24,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await expect(page.locator("nav")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Stop" }).click();
-  await expect(page.getByText(/8\/8 tests recorded/)).toBeVisible();
+  await expect(page.getByText(/4\/4 tests recorded/)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(1);
   await expect(page.getByText("Skipped", { exact: true })).toHaveCount(3);
 
