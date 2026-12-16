@@ -249,7 +249,14 @@ const DeveloperDiagnostics = () => {
     window.addEventListener("storage", syncSession);
     window.addEventListener("pageshow", syncSession);
     window.addEventListener("focus", syncSession);
+
+    // NDD workflows navigate away from this route while the controller keeps
+    // running. A route remount can miss a same-document event during that
+    // transition, so reconcile against the dedicated persisted session while
+    // the diagnostics screen is visible. This reads only the NDD namespace.
+    const reconciliationId = window.setInterval(syncSession, 150);
     return () => {
+      window.clearInterval(reconciliationId);
       window.removeEventListener(NDD_SESSION_CHANGE_EVENT, syncSession);
       window.removeEventListener("storage", syncSession);
       window.removeEventListener("pageshow", syncSession);
