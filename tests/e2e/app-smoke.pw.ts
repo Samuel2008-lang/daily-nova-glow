@@ -396,8 +396,13 @@ test("NDD manual runner, exclusive route guard, pause release and private report
   await page.goto("/__developer/diagnostics");
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Start tests" }).click();
-  await expect(page.getByText(/1\/8 tests recorded/)).toBeVisible({ timeout: 10_000 });
+  await Promise.all([
+    page.waitForURL(/__developer\/habits-sandbox$/),
+    page.getByRole("button", { name: "Start tests" }).click(),
+  ]);
+  await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
+  await page.waitForURL(/__developer\/diagnostics$/);
+  await expect(page.getByText(/1\/9 tests recorded/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
