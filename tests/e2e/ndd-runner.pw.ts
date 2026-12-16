@@ -12,7 +12,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
 
   await page.getByRole("button", { name: "Start tests" }).click();
-  await expect(page.getByText("1/4 tests recorded")).toBeVisible();
+  await expect(page.getByText("1/7 tests recorded")).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Pause" }).click();
@@ -26,12 +26,12 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText(/4\/4 tests recorded/)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(1);
-  await expect(page.getByText("Skipped", { exact: true })).toHaveCount(3);
+  await expect(page.getByText("Skipped", { exact: true })).toHaveCount(6);
 
   await page.getByRole("button", { name: "Reset session" }).click();
   await page.getByRole("button", { name: "Continuous", exact: true }).click();
   await page.getByRole("button", { name: "Start continuous tests" }).click();
-  await expect(page.getByText("4/4 tests recorded")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("7/7 tests recorded")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Session completed/)).toBeVisible();
   await expect(page.locator(".glass").filter({ hasText: "ANDROID-001" }).getByText("Needs device test", { exact: true })).toHaveCount(2);
 
@@ -46,7 +46,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
     events: Array<{ type: string }>;
   };
 
-  expect(report.results).toHaveLength(4);
+  expect(report.results).toHaveLength(7);
   expect(report.results.filter((result) => result.outcome === "NEEDS_DEVICE_TEST")).toHaveLength(2);
   expect(report.privacy).toContain("No personal notes");
   expect(JSON.stringify(report)).not.toContain("dailynova_tasks");

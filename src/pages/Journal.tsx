@@ -13,11 +13,10 @@ import { JournalNotificationBell } from "@/components/JournalNotificationBell";
 import { haptics } from "@/lib/haptics";
 import { ensureTagExists } from "@/lib/tags";
 import { insertSpeechAtRange } from "@/lib/speech-insertion";
-import { nddContentStore } from "@/lib/ndd/content-adapter";
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
+const Journal = () => {
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [currentEntry, setCurrentEntry] = useState("");
@@ -37,12 +36,7 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     onResultAtRange: (transcript, range) => setCurrentEntry((prev) => insertSpeechAtRange(prev, transcript, range)),
   });
 
-  useEffect(() => setEntries(nddSandbox ? nddContentStore.getJournalEntries() : storage.getJournalEntries()), [nddSandbox]);
-
-  const persistEntries = (items: JournalEntry[]) => {
-    if (nddSandbox) nddContentStore.saveJournalEntries(items);
-    else storage.saveJournalEntries(items);
-  };
+  useEffect(() => setEntries(storage.getJournalEntries()), []);
 
   useEffect(() => {
     const entryId = new URLSearchParams(window.location.search).get("entry");
@@ -63,15 +57,16 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
 
   const saveEntry = () => {
     if (!currentEntry.trim()) return;
-    if (!nddSandbox) { void learnCorrections(currentEntry); haptics.success(); }
+    void learnCorrections(currentEntry);
+    haptics.success();
     const existing = entries.find((e) => sameDay(new Date(e.createdAt), currentDate));
     const now = new Date().toISOString();
     const updated = existing
       ? entries.map((e) => e.id === existing.id ? { ...e, content: currentEntry, category: currentTag.trim() || undefined, updatedAt: now } : e)
       : [...entries, { id: Date.now().toString(), content: currentEntry, category: currentTag.trim() || undefined, createdAt: currentDate.toISOString(), updatedAt: now }];
-    if (currentTag.trim() && !nddSandbox) ensureTagExists(currentTag);
+    if (currentTag.trim()) ensureTagExists(currentTag);
     setEntries(updated);
-    persistEntries(updated);
+    storage.saveJournalEntries(updated);
     toast({ title: "Entry saved", description: "Your journal entry has been saved." });
   };
 
@@ -139,7 +134,7 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       <div className="max-w-4xl mx-auto animate-fade-in">
         <div className="flex items-center justify-between mb-8">
           <h1 className="text-4xl font-bold text-secondary">Journal</h1>
-          {!nddSandbox && <JournalNotificationBell />}
+          <JournalNotificationBell />
         </div>
         <div className="grid gap-6 md:grid-cols-2">
           <Card className="glass p-6">

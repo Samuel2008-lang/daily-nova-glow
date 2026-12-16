@@ -17,7 +17,7 @@ test("paused NDD session reattaches after in-app navigation without losing progr
 
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
   await page.getByRole("button", { name: "Start tests" }).click();
-  await expect(page.getByText("1/4 tests recorded")).toBeVisible();
+  await expect(page.getByText("1/7 tests recorded")).toBeVisible();
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText(/Session paused/)).toBeVisible();
 
@@ -30,12 +30,12 @@ test("paused NDD session reattaches after in-app navigation without losing progr
   });
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume session" })).toBeVisible();
-  await expect(page.getByText("1/4 tests recorded")).toBeVisible();
+  await expect(page.getByText("1/7 tests recorded")).toBeVisible();
 
   await page.getByRole("button", { name: "Resume session" }).click();
   await expect(page.getByRole("button", { name: "Next test" })).toBeVisible();
   await page.getByRole("button", { name: "Next test" }).click();
-  await expect(page.getByText("2/4 tests recorded")).toBeVisible();
+  await expect(page.getByText("2/7 tests recorded")).toBeVisible();
 });
 
 test("NDD reload recovery marks an unfinished session interrupted without inventing results", async ({ page }) => {
@@ -49,11 +49,11 @@ test("NDD reload recovery marks an unfinished session interrupted without invent
   });
   await page.goto("/__developer/diagnostics");
   await page.getByRole("button", { name: "Start tests" }).click();
-  await expect(page.getByText("1/4 tests recorded")).toBeVisible();
+  await expect(page.getByText("1/7 tests recorded")).toBeVisible();
 
   await page.reload();
   await expect(page.getByText(/Session interrupted/)).toBeVisible();
-  await expect(page.getByText("1/4 tests recorded")).toBeVisible();
+  await expect(page.getByText("1/7 tests recorded")).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(1);
 
   const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null"));

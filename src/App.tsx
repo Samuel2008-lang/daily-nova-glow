@@ -138,7 +138,7 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => {
-    if (active && !["/__developer/diagnostics", "/__developer/habits-sandbox", "/__developer/tasks-sandbox", "/__developer/notes-sandbox", "/__developer/diary-sandbox", "/__developer/journal-sandbox"].includes(location.pathname)) {
+    if (active && !["/__developer/diagnostics", "/__developer/habits-sandbox", "/__developer/tasks-sandbox"].includes(location.pathname)) {
       navigate("/__developer/diagnostics", { replace: true });
     }
   }, [active, location.pathname, navigate]);
@@ -335,9 +335,6 @@ const App = () => {
             <Route path="/tasks" element={<Tasks />} />
             {import.meta.env.MODE === "development" && <Route path="/__developer/tasks-sandbox" element={<Tasks nddSandbox />} />}
             {import.meta.env.MODE === "development" && <Route path="/__developer/habits-sandbox" element={<Habits nddSandbox />} />}
-            {import.meta.env.MODE === "development" && <Route path="/__developer/notes-sandbox" element={<Notes nddSandbox />} />}
-            {import.meta.env.MODE === "development" && <Route path="/__developer/diary-sandbox" element={<Diary nddSandbox />} />}
-            {import.meta.env.MODE === "development" && <Route path="/__developer/journal-sandbox" element={<Journal nddSandbox />} />}
             <Route path="/habits" element={<Habits />} />
             <Route path="/timeline" element={<Timeline />} />
             <Route path="/diary" element={<PinGate storageKey="dailynova_diary_lock" pinKey="dailynova_diary_pin" title="Unlock Diary"><Diary /></PinGate>} />

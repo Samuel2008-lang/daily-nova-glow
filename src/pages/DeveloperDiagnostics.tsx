@@ -29,6 +29,7 @@ import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount
 import type { Task } from "@/lib/storage";
 import { buildNddReport } from "@/lib/ndd/report";
 import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
+import { nddContentStore } from "@/lib/ndd/content-adapter";
 import { nddNavigate, nddTypeInto, nddTypeIntoEditable, nddWaitFor, nddClick, nddClickButtonText, nddWaitForText } from "@/lib/ndd/ui-driver";
 import { clearNddTaskFixtures, readNddTaskFixtures } from "@/lib/ndd/tasks-adapter";
 import { getLocalDateString } from "@/lib/habit-streak";
@@ -106,6 +107,81 @@ const tests: NddTestDefinition[] = [
     },
   },
   {
+  {
+    id: "WEB-NOTES-UI-001",
+    label: "Create a note through the visible Notes screen",
+    timeoutMs: 20000,
+    run: async ({ signal, recordEvidence }) => {
+      nddContentStore.clearNotes();
+      try {
+        await nddNavigate("/__developer/notes-sandbox", signal);
+        await nddClickButtonText("New Note", signal);
+        await nddTypeInto('input[aria-label="Note topic"]', "NDD preview note", signal);
+        await nddTypeInto('textarea[aria-label="Note content"]', "Isolated note editor workflow.", signal);
+        await nddClickButtonText("Save Note", signal);
+        await nddWaitForText("NDD preview note", signal);
+        const saved = nddContentStore.getNotes().some((note) =>
+          note.topic === "NDD preview note" && note.content === "Isolated note editor workflow.");
+        recordEvidence(saved
+          ? "NDD navigated to Notes, typed into the visible topic and content fields, saved the note, and verified the isolated NDD record."
+          : "The note editor was used, but the saved NDD record did not match the expected state.");
+        return { outcome: saved ? "PASS" : "FAIL", errorCode: saved ? undefined : "NOTE_SAVE_NOT_VERIFIED" };
+      } catch (error) {
+        return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "NOTE_UI_TEST_ERROR" };
+      } finally {
+        nddContentStore.clearNotes();
+        await nddNavigate("/__developer/diagnostics");
+      }
+    },
+  },
+  {
+    id: "WEB-DIARY-UI-001",
+    label: "Create a diary entry through the visible Diary screen",
+    timeoutMs: 20000,
+    run: async ({ signal, recordEvidence }) => {
+      nddContentStore.clearDiaryEntries();
+      try {
+        await nddNavigate("/__developer/diary-sandbox", signal);
+        await nddClickButtonText("Open today", signal);
+        await nddTypeInto('textarea[aria-label="Diary entry"]', "Isolated diary editor workflow.", signal);
+        await nddClickButtonText("Save Entry", signal);
+        const saved = nddContentStore.getDiaryEntries().some((entry) => entry.content === "Isolated diary editor workflow.");
+        recordEvidence(saved
+          ? "NDD navigated to Diary, typed into the visible entry editor, saved it, and verified the isolated NDD record."
+          : "The diary editor was used, but the saved NDD record was not verified.");
+        return { outcome: saved ? "PASS" : "FAIL", errorCode: saved ? undefined : "DIARY_SAVE_NOT_VERIFIED" };
+      } catch (error) {
+        return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "DIARY_UI_TEST_ERROR" };
+      } finally {
+        nddContentStore.clearDiaryEntries();
+        await nddNavigate("/__developer/diagnostics");
+      }
+    },
+  },
+  {
+    id: "WEB-JOURNAL-UI-001",
+    label: "Create a journal entry through the visible Journal screen",
+    timeoutMs: 20000,
+    run: async ({ signal, recordEvidence }) => {
+      nddContentStore.clearJournalEntries();
+      try {
+        await nddNavigate("/__developer/journal-sandbox", signal);
+        await nddClickButtonText("Open today", signal);
+        await nddTypeInto('textarea[aria-label="Journal entry"]', "Isolated journal editor workflow.", signal);
+        await nddClickButtonText("Save Entry", signal);
+        const saved = nddContentStore.getJournalEntries().some((entry) => entry.content === "Isolated journal editor workflow.");
+        recordEvidence(saved
+          ? "NDD navigated to Journal, typed into the visible entry editor, saved it, and verified the isolated NDD record."
+          : "The journal editor was used, but the saved NDD record was not verified.");
+        return { outcome: saved ? "PASS" : "FAIL", errorCode: saved ? undefined : "JOURNAL_SAVE_NOT_VERIFIED" };
+      } catch (error) {
+        return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "JOURNAL_UI_TEST_ERROR" };
+      } finally {
+        nddContentStore.clearJournalEntries();
+        await nddNavigate("/__developer/diagnostics");
+      }
+    },
+  },
     id: "ANDROID-001",
     label: "Native Android notification delivery",
     timeoutMs: 1000,

@@ -17,9 +17,8 @@ import { saveNoteFile, shareNoteFile, type NoteExportFormat } from "@/lib/note-e
 import { pickFormat } from "@/components/FormatPicker";
 import { ensureTagExists } from "@/lib/tags";
 import { insertSpeechAtRange } from "@/lib/speech-insertion";
-import { nddContentStore } from "@/lib/ndd/content-adapter";
 
-const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
+const Notes = () => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [noteTopic, setNoteTopic] = useState("");
   const [noteContent, setNoteContent] = useState("");
@@ -45,13 +44,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   });
 
   useEffect(() => {
-    setNotes(nddSandbox ? nddContentStore.getNotes() : storage.getNotes());
-  }, [nddSandbox]);
-
-  const persistNotes = (items: Note[]) => {
-    if (nddSandbox) nddContentStore.saveNotes(items);
-    else storage.saveNotes(items);
-  };
+    setNotes(storage.getNotes());
+  }, []);
 
   const dateKey = format(selectedDate, "yyyy-MM-dd");
   const notesForDate = notes.filter(note => {
@@ -66,7 +60,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
 
   const saveNote = () => {
     if (!noteContent.trim()) return;
-    if (!nddSandbox) { void learnCorrections(noteContent); haptics.success(); }
+    void learnCorrections(noteContent);
+    haptics.success();
 
     const topic = noteTopic.trim() || `Note - ${format(selectedDate, "MMM d, yyyy")}`;
     
@@ -78,7 +73,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           : note
       );
       setNotes(updatedNotes);
-      persistNotes(updatedNotes);
+      storage.saveNotes(updatedNotes);
     } else {
       // Create new note
       // If writing for "today", stamp with the real current time so the timeline
@@ -98,10 +93,10 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       };
       const updatedNotes = [note, ...notes];
       setNotes(updatedNotes);
-      persistNotes(updatedNotes);
+      storage.saveNotes(updatedNotes);
     }
 
-    if (noteTag.trim() && !nddSandbox) ensureTagExists(noteTag);
+    if (noteTag.trim()) ensureTagExists(noteTag);
 
     toast({
       title: "Note saved",
@@ -199,8 +194,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const deleteNote = (noteId: string) => {
     const updatedNotes = notes.filter(n => n.id !== noteId);
     setNotes(updatedNotes);
-    persistNotes(updatedNotes);
-    if (!nddSandbox) haptics.warning();
+    storage.saveNotes(updatedNotes);
+    haptics.warning();
     toast({ title: "Note deleted", description: "Your note has been removed." });
     if (selectedNote?.id === noteId) {
       setViewMode('closed');
