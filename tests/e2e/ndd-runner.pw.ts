@@ -11,7 +11,11 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await page.goto("/__developer/diagnostics");
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Start tests" }).click();
+  await Promise.all([
+    page.waitForURL(/__developer\/habits-sandbox$/),
+    page.getByRole("button", { name: "Start tests" }).click(),
+  ]);
+  await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
   await page.waitForURL(/__developer\/diagnostics$/);
   await expect.poll(
     () => page.evaluate(() => {
