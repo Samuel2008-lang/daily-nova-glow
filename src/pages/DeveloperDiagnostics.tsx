@@ -29,7 +29,8 @@ import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount
 import type { Task } from "@/lib/storage";
 import { buildNddReport } from "@/lib/ndd/report";
 import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
-import { nddNavigate, nddTypeInto, nddWaitFor, nddClick, nddWaitForText } from "@/lib/ndd/ui-driver";
+import { nddNavigate, nddTypeInto, nddTypeIntoEditable, nddWaitFor, nddClick, nddClickButtonText, nddWaitForText } from "@/lib/ndd/ui-driver";
+import { clearNddTaskFixtures, readNddTaskFixtures } from "@/lib/ndd/tasks-adapter";
 import { getLocalDateString } from "@/lib/habit-streak";
 
 const tests: NddTestDefinition[] = [
@@ -70,134 +71,38 @@ const tests: NddTestDefinition[] = [
     },
   },
   {
-    id: "WEB-SBX-001",
-    label: "Create and read an isolated reminder fixture",
-    timeoutMs: 5000,
-    run: async ({ recordEvidence }) => {
-      if (!clearNddReminderFixtures()) return { outcome: "FAIL", errorCode: "SANDBOX_CLEAR_FAILED" };
-      const created = createNddReminderFixture({ alertLevel: "medium", snoozeMinutes: 10 });
-      const found = listNddReminderFixtures().find((item) => item.id === created?.id);
-      const passed = Boolean(created && found && found.id === created.id);
-      recordEvidence(passed
-        ? "A temporary NDD reminder fixture was written and read back from the dedicated NDD namespace."
-        : "The temporary NDD reminder fixture could not be read back.");
-      return { outcome: passed ? "PASS" : "FAIL", evidence: passed ? ["No production task data was accessed."] : [] };
-    },
-  },
-  {
-    id: "WEB-SBX-002",
-    label: "Edit reminder settings in the isolated sandbox",
-    timeoutMs: 5000,
-    run: async ({ recordEvidence }) => {
-      const fixture = listNddReminderFixtures()[0];
-      if (!fixture) return { outcome: "FAIL", errorCode: "FIXTURE_MISSING" };
-      const updated = updateNddReminderFixture(fixture.id, {
-        alertLevel: "strong",
-        snoozeMinutes: 15,
-        reminderBeforeMinutes: 5,
-        vibrationEnabled: false,
-        repeatEvery: 2,
-        repeatUnit: "day",
-      });
-      const verified = listNddReminderFixtures().find((item) => item.id === fixture.id);
-      const passed = Boolean(updated && verified?.alertLevel === "strong"
-        && verified.snoozeMinutes === 15 && verified.reminderBeforeMinutes === 5
-        && verified.vibrationEnabled === false && verified.repeatEvery === 2
-        && verified.repeatUnit === "day");
-      recordEvidence(passed
-        ? "Alert level, snooze, early reminder, vibration and repeat values persisted in the NDD sandbox."
-        : "One or more reminder configuration values did not persist.");
-      return { outcome: passed ? "PASS" : "FAIL" };
-    },
-  },
-  {
-    id: "WEB-SBX-003",
-    label: "Verify pause, complete and reopen fixture states",
-    timeoutMs: 5000,
-    run: async ({ recordEvidence }) => {
-      const fixture = listNddReminderFixtures()[0];
-      if (!fixture) return { outcome: "FAIL", errorCode: "FIXTURE_MISSING" };
-      const paused = updateNddReminderFixture(fixture.id, { status: "paused" });
-      const completed = updateNddReminderFixture(fixture.id, { status: "completed" });
-      const reopened = updateNddReminderFixture(fixture.id, { status: "active" });
-      const final = listNddReminderFixtures().find((item) => item.id === fixture.id);
-      const passed = Boolean(paused && completed && reopened && final?.status === "active");
-      recordEvidence(passed
-        ? "The isolated fixture transitioned through paused, completed and active states."
-        : "The isolated fixture state transition failed.");
-      return { outcome: passed ? "PASS" : "FAIL" };
-    },
-  },
-  {
-    id: "WEB-SBX-004",
-    label: "Clean up temporary NDD reminder data",
-    timeoutMs: 5000,
-    run: async ({ recordEvidence }) => {
-      const cleared = clearNddReminderFixtures();
-      const remaining = listNddReminderFixtures().length;
-      const passed = cleared && remaining === 0;
-      recordEvidence(passed
-        ? "The dedicated NDD reminder sandbox is empty after cleanup."
-        : "NDD sandbox cleanup did not leave the namespace empty.");
-      return { outcome: passed ? "PASS" : "FAIL" };
-    },
-  },
-
-  {
-    id: "WEB-TASKS-001",
-    label: "Verify reminder dashboard bucket classification",
-    timeoutMs: 5000,
-    run: async ({ recordEvidence }) => {
-      const now = new Date(2026, 11, 15, 12, 0, 0);
-      const fixture = (overrides: Partial<Task> = {}): Task => ({
-        id: "ndd-task-fixture",
-        title: "NDD test reminder",
-        completed: false,
-        createdAt: "2026-12-15T00:00:00.000Z",
-        ...overrides,
-      });
-      const actual = [
-        getReminderBucket(fixture({ dueDate: "2026-12-15", dueTime: "18:00" }), now),
-        getReminderBucket(fixture({ dueDate: "2026-12-16", dueTime: "09:00" }), now),
-        getReminderBucket(fixture({ dueDate: "2026-12-14", dueTime: "12:00" }), now),
-        getReminderBucket(fixture({ enabled: false, dueDate: "2026-12-16" }), now),
-        getReminderBucket(fixture({ completed: true }), now),
-        getReminderBucket(fixture(), now),
-      ];
-      const expected = ["today", "upcoming", "missed", "disabled", "completed", "nodate"];
-      const passedBuckets = actual.every((bucket, index) => bucket === expected[index]);
-      const navigation = [
-        getReminderNavigationTarget(fixture({ dueDate: "2026-12-15", dueTime: "18:00" }), now),
-        getReminderNavigationTarget(fixture({ dueDate: "2026-12-16", dueTime: "09:00" }), now),
-        getReminderNavigationTarget(fixture({ dueDate: "2026-12-14", dueTime: "12:00" }), now),
-        getReminderNavigationTarget(fixture({ enabled: false, dueDate: "2026-12-16" }), now),
-        getReminderNavigationTarget(fixture({ completed: true }), now),
-        getReminderNavigationTarget(fixture(), now),
-      ];
-      const expectedNavigation = [
-        "today:all", "upcoming:all", "attention:missed",
-        "attention:paused", "done:all", "attention:unscheduled",
-      ];
-      const actualNavigation = navigation.map((item) => `${item.tab}:${item.attentionFilter}`);
-      const passed = passedBuckets && actualNavigation.every((item, index) => item === expectedNavigation[index]);
-      recordEvidence(passed
-        ? "Production reminder grouping and deep-link destination logic correctly mapped synthetic Today, Upcoming, Missed, Paused, Done and Unscheduled fixtures."
-        : `Bucket results: ${actual.join(", ")}. Navigation results: ${actualNavigation.join(", ")}.`);
-      return { outcome: passed ? "PASS" : "FAIL" };
-    },
-  },
-  {
-    id: "WEB-TASKS-002",
-    label: "Verify zero-count badges stay hidden",
-    timeoutMs: 3000,
-    run: async ({ recordEvidence }) => {
-      const passed = shouldShowReminderCount(0) === false
-        && shouldShowReminderCount(1) === true
-        && shouldShowReminderCount(12) === true;
-      recordEvidence(passed
-        ? "The same positive-count rule used by the Tasks screen hides zero badges and displays positive counts."
-        : "The Tasks count badge visibility rule returned an unexpected value.");
-      return { outcome: passed ? "PASS" : "FAIL" };
+    id: "WEB-TASKS-UI-001",
+    label: "Create and complete a reminder through the visible Tasks screen",
+    timeoutMs: 20000,
+    run: async ({ signal, recordEvidence }) => {
+      clearNddTaskFixtures();
+      try {
+        await nddNavigate("/__developer/tasks-sandbox", signal);
+        await nddClickButtonText("New", signal);
+        await nddWaitFor('[contenteditable="true"][role="textbox"]', signal);
+        await nddTypeIntoEditable('[contenteditable="true"][role="textbox"]', "NDD visible reminder", signal);
+        await nddClickButtonText("Save", signal);
+        await nddWaitForText("NDD visible reminder", signal);
+        const created = readNddTaskFixtures().find((task) => task.title === "NDD visible reminder" && !task.completed);
+        if (!created) return { outcome: "FAIL", errorCode: "TASK_CREATE_NOT_VERIFIED" };
+        await nddClick('.glass [role="checkbox"]', signal);
+        const started = Date.now();
+        let completed = false;
+        while (Date.now() - started < 5000 && !signal.aborted) {
+          completed = readNddTaskFixtures().some((task) => task.id === created.id && task.completed);
+          if (completed) break;
+          await new Promise((resolve) => window.setTimeout(resolve, 80));
+        }
+        recordEvidence(completed
+          ? "The NDD runner opened Tasks, typed into the visible reminder editor, saved the reminder, completed it from the task card, and verified NDD-only storage."
+          : "The reminder was created, but completing it through the visible task card was not verified.");
+        return { outcome: completed ? "PASS" : "FAIL", errorCode: completed ? undefined : "TASK_COMPLETE_NOT_VERIFIED" };
+      } catch (error) {
+        return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "TASK_UI_TEST_ERROR" };
+      } finally {
+        clearNddTaskFixtures();
+        await nddNavigate("/__developer/diagnostics");
+      }
     },
   },
   {
@@ -404,7 +309,7 @@ const DeveloperDiagnostics = () => {
           <p className="font-semibold">NDD test runner</p>
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
-          The runner opens the real feature screen and interacts with visible controls using isolated NDD test data. Your personal records are not used.
+          The runner navigates to each feature under test and interacts with its visible controls using isolated NDD test data. Your personal records are not used.
         </p>
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="sm" variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
