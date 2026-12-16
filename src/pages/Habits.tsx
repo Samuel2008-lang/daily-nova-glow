@@ -22,9 +22,9 @@ import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
 
 const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const loadHabits = () => nddSandbox ? nddHabitsStore.get() : storage.getHabits();
-  const persistHabits = (items: Habit[]) => nddSandbox ? nddHabitsStore.save(items) : persistHabits(items);
+  const persistHabits = (items: Habit[]) => nddSandbox ? nddHabitsStore.save(items) : storage.saveHabits(items);
   const loadTrash = () => nddSandbox ? nddHabitsStore.getTrash() : habitTrash.get();
-  const persistTrash = (items: DeletedHabit[]) => nddSandbox ? nddHabitsStore.saveTrash(items) : persistTrash(items);
+  const persistTrash = (items: DeletedHabit[]) => nddSandbox ? nddHabitsStore.saveTrash(items) : habitTrash.save(items);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [newHabit, setNewHabit] = useState("");
   const [newHabitTag, setNewHabitTag] = useState("");
