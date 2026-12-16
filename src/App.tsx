@@ -134,17 +134,13 @@ const NotificationRouter = () => {
   return null;
 };
 
-const NDD_RETURN_TO_RUNNER_EVENT = "dailynova:ndd-return-to-runner";
-
 const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // The NDD controller can finish a feature workflow after Diagnostics has
-  // unmounted. Keep navigation inside React Router by listening here, in the
-  // app-level component that remains mounted throughout the workflow.
+  // All NDD route changes use this single React Router bridge. This keeps
+  // forward navigation and the return to Diagnostics on the same code path.
   useEffect(() => {
-    const returnToRunner = () => navigate("/__developer/diagnostics", { replace: true });
     const navigateToNddRoute = (event: Event) => {
       const path = (event as CustomEvent<{ path?: string }>).detail?.path;
       const allowedRoutes = [
@@ -155,14 +151,12 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
         "/__developer/diary-sandbox",
         "/__developer/journal-sandbox",
       ];
-      if (typeof path === "string" && allowedRoutes.includes(path)) navigate(path);
+      if (typeof path === "string" && allowedRoutes.includes(path)) {
+        navigate(path, { replace: path === "/__developer/diagnostics" });
+      }
     };
-    window.addEventListener(NDD_RETURN_TO_RUNNER_EVENT, returnToRunner);
     window.addEventListener("dailynova:ndd-navigate", navigateToNddRoute);
-    return () => {
-      window.removeEventListener(NDD_RETURN_TO_RUNNER_EVENT, returnToRunner);
-      window.removeEventListener("dailynova:ndd-navigate", navigateToNddRoute);
-    };
+    return () => window.removeEventListener("dailynova:ndd-navigate", navigateToNddRoute);
   }, [navigate]);
 
   useEffect(() => {
@@ -171,6 +165,20 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
     }
   }, [active, location.pathname, navigate]);
   return null;
+};
+
+// Keep the diagnostics controller mounted while a test temporarily displays
+// a feature sandbox. Route changes must not destroy the runner that owns the
+// active test, its callbacks, or its manual/continuous execution state.
+const NddDiagnosticsHost = () => {
+  const location = useLocation();
+  if (import.meta.env.MODE !== "development") return null;
+  const visible = location.pathname === "/__developer/diagnostics";
+  return (
+    <div style={{ display: visible ? "contents" : "none" }} aria-hidden={!visible}>
+      <DeveloperDiagnostics />
+    </div>
+  );
 };
 
 const AppChrome = ({ nddExclusive }: { nddExclusive: boolean }) => {
@@ -356,6 +364,7 @@ const App = () => {
         <BrowserRouter>
           <NddExclusiveRouteGuard active={nddExclusive} />
           <AppChrome nddExclusive={nddExclusive} />
+          <NddDiagnosticsHost />
            <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
            <Routes>
             <Route path="/" element={<Dashboard />} />
@@ -375,7 +384,6 @@ const App = () => {
             <Route path="/tags" element={<Tags />} />
             <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-            {import.meta.env.MODE === "development" && <Route path="/__developer/diagnostics" element={<DeveloperDiagnostics />} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
            </Suspense>
