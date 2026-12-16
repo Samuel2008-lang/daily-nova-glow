@@ -145,8 +145,24 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   // app-level component that remains mounted throughout the workflow.
   useEffect(() => {
     const returnToRunner = () => navigate("/__developer/diagnostics", { replace: true });
+    const navigateToNddRoute = (event: Event) => {
+      const path = (event as CustomEvent<{ path?: string }>).detail?.path;
+      const allowedRoutes = [
+        "/__developer/diagnostics",
+        "/__developer/habits-sandbox",
+        "/__developer/tasks-sandbox",
+        "/__developer/notes-sandbox",
+        "/__developer/diary-sandbox",
+        "/__developer/journal-sandbox",
+      ];
+      if (typeof path === "string" && allowedRoutes.includes(path)) navigate(path);
+    };
     window.addEventListener(NDD_RETURN_TO_RUNNER_EVENT, returnToRunner);
-    return () => window.removeEventListener(NDD_RETURN_TO_RUNNER_EVENT, returnToRunner);
+    window.addEventListener("dailynova:ndd-navigate", navigateToNddRoute);
+    return () => {
+      window.removeEventListener(NDD_RETURN_TO_RUNNER_EVENT, returnToRunner);
+      window.removeEventListener("dailynova:ndd-navigate", navigateToNddRoute);
+    };
   }, [navigate]);
 
   useEffect(() => {
