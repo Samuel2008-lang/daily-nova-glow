@@ -91,7 +91,7 @@ const tests: NddTestDefinition[] = [
         while (Date.now() - started < 5000 && !signal.aborted) {
           completed = readNddTaskFixtures().some((task) => task.id === created.id && task.completed);
           if (completed) break;
-          await new Promise((resolve) => window.setTimeout(resolve, 80));
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 80));
         }
         recordEvidence(completed
           ? "The NDD runner opened Tasks, typed into the visible reminder editor, saved the reminder, completed it from the task card, and verified NDD-only storage."
