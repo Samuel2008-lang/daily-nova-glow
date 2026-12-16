@@ -16,7 +16,11 @@ test("paused NDD session reattaches after in-app navigation without losing progr
   });
 
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
-  await page.getByRole("button", { name: "Start tests" }).click();
+  await Promise.all([
+    page.waitForURL(/__developer\/habits-sandbox$/),
+    page.getByRole("button", { name: "Start tests" }).click(),
+  ]);
+  await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
   await page.waitForURL(/__developer\/diagnostics$/);
   await expect.poll(
     () => page.evaluate(() => {
@@ -56,7 +60,19 @@ test("NDD reload recovery marks an unfinished session interrupted without invent
     sessionStorage.setItem("dailynova_splash_shown", "true");
   });
   await page.goto("/__developer/diagnostics");
-  await page.getByRole("button", { name: "Start tests" }).click();
+  await Promise.all([
+    page.waitForURL(/__developer\/habits-sandbox$/),
+    page.getByRole("button", { name: "Start tests" }).click(),
+  ]);
+  await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
+  await page.waitForURL(/__developer\/diagnostics$/);
+  await expect.poll(
+    () => page.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null");
+      return session?.nextTestIndex ?? 0;
+    }),
+    { timeout: 25_000 },
+  ).toBe(1);
   await expect(page.getByText("1/7 tests recorded")).toBeVisible();
 
   await page.reload();
