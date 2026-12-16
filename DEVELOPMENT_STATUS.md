@@ -1,79 +1,81 @@
-# Daily Nova Development Status
+# Daily Nova — Development Status
 
 Last updated: 2026-12-16
 Repository: Samuel2008-lang/daily-nova-glow
-Active working branch: setup/development-workspaces
+Active branch: `setup/development-workspaces`
+Milestone: **Product Phase 5 / Engineering Stage 5 Part B — Nova Developer Diagnostics (NDD)**
 
-## Current milestone
-Stage 5 Part B — Nova Developer Diagnostics (NDD)
+## Read first / continuation
+The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, AI or developer. Read it, then this file, then `docs/NDD_IMPLEMENTATION_PLAN.md`.
 
-Current status: NDD now has visible, route-based Habits and Tasks workflows in its manual/continuous runner. The runner navigates to each isolated feature screen, types into the real UI, clicks controls, verifies saved sandbox state, cleans up fixtures, and returns to diagnostics. The latest changes have not yet passed a complete CI run or a fresh preview deployment, so Stage A remains incomplete.
+**If the user says only “continue”, inspect the live branch head and workflow runs, then resume the first unfinished item below. Do not ask the user to repeat project context or decisions.** GitHub is the source of truth; this status may lag the latest commit.
 
-## Latest implementation
-Latest implementation commit: 5f41552ca694dd893e2494349ba0bb11f71bd00b
+## Current state
+NDD contains five visible web feature workflows: Habits, Tasks, Notes, Diary and Journal. They are designed to navigate to the actual feature screen, visibly enter synthetic data, interact with controls, verify saved state in a dedicated NDD namespace, clean up and return to diagnostics. Two Android checks remain labelled `NEEDS_DEVICE_TEST`.
 
-- src/lib/ndd/test-controller.ts: session-scoped manual/continuous execution, pause/resume, stop, timeouts, evidence and result persistence.
-- src/lib/ndd/session-store.ts: dedicated NDD session key, bounded reports/events and interrupted-session recovery.
-- src/lib/ndd/reminder-sandbox.ts: isolated reminder fixture namespace.
-- src/lib/ndd/habits-adapter.ts: separate NDD-only Habits and Recently Deleted storage; production habit/trash storage is not read or modified.
-- src/lib/ndd/tasks-adapter.ts: separate dailynova_ndd_tasks storage; no production task-store access.
-- src/lib/ndd/ui-driver.ts: browser-preview driver for visible route changes, character-by-character input, rich-text entry, button clicks and UI assertions.
-- src/pages/Habits.tsx: optional NDD sandbox mode; sandbox persistence uses only the NDD adapter and suppresses production notifications, haptics and learned corrections.
-- src/pages/Tasks.tsx: isolated NDD sandbox mode; no production reminder scheduling/cancellation, widget/geofence synchronization, production task storage or correction learning.
-- src/App.tsx: development-only Tasks and Habits sandbox routes. Exclusive mode permits only diagnostics and approved NDD sandbox routes. Normal app navigation returns when paused/completed.
-- src/pages/DeveloperDiagnostics.tsx: two visible feature workflows and two Android items marked NEEDS_DEVICE_TEST.
-- src/lib/ndd/report.ts: allow-listed private report with bounded evidence and metadata.
+Last fully inspected CI run `49685396066`: browser smoke tests failed (52 passed, 10 failed; five test cases in desktop and mobile Chromium). Failures included:
+- Tasks sandbox pause assertion expected exact visible text `Paused`.
+- NDD runner and recovery tests could not see the expected progress count after visible feature navigation.
+The pipeline skipped unit tests, standalone FSIE build, ESLint and final web build after the browser test failure. A prior preview deployment is not proof that the latest branch head is deployed.
 
-## Current NDD test catalog
-### Visible web feature workflows
-1. WEB-HABITS-UI-001 — Navigate to isolated Habits, type a habit into the real input, add it, mark it done, verify the saved completion state, clean up NDD-only data, and return to diagnostics.
-2. WEB-TASKS-UI-001 — Navigate to isolated Tasks, type a reminder into the real rich-text editor, save it, complete it through the task card, verify the NDD-only record, clean up, and return to diagnostics.
+## Latest changes
+- Root `AI_HANDOFF.md` added as the canonical new-chat/AI continuation guide. It says to read project docs and continue when the user says “continue”, without asking them to repeat context.
+- User-required methodology wording **CDD, CDD and BDD** is explicitly preserved in project documentation.
+- A session synchronization fix is being prepared for `src/pages/DeveloperDiagnostics.tsx`: subscribe to the NDD session-change event and reload persisted session state after feature-route navigation unmounts/remounts diagnostics.
+- The Tasks pause E2E is being strengthened to assert the accessible switch state and the Paused filter, rather than relying only on exact-text matching.
+- These corrections are not verified until a new full CI run passes.
 
-These workflows use only dailynova_ndd_habits, dailynova_ndd_habits_trash and dailynova_ndd_tasks. They do not read or modify production Habits, Tasks, Notes, Diary or Journal records.
+## NDD implementation map
+- `src/lib/ndd/session-store.ts`: NDD-only session persistence and bounded events/results.
+- `src/lib/ndd/test-controller.ts`: manual/continuous execution, pause/resume/stop, timeouts and outcomes.
+- `src/lib/ndd/ui-driver.ts`: visible route navigation, character-by-character typing, rich-text entry, button clicks and bounded waits.
+- `src/lib/ndd/habits-adapter.ts`: NDD-only Habits and Recently Deleted storage.
+- `src/lib/ndd/tasks-adapter.ts`: NDD-only Tasks storage.
+- `src/lib/ndd/content-adapter.ts`: NDD-only Notes, Diary and Journal storage.
+- `src/lib/ndd/report.ts`: allow-listed bounded report data; no personal content.
+- `src/pages/DeveloperDiagnostics.tsx`: visible runner, five feature workflows, Android device-only checks and manual report export.
+- `src/App.tsx`: development-only sandbox routes and exclusive route guard.
+- Feature pages support NDD sandbox mode and must not read/write production personal data while sandboxed.
 
-### Device-only items
-- ANDROID-001 — Native Android notification delivery: NEEDS_DEVICE_TEST.
-- ANDROID-002 — Strong alarm, native vibration and background delivery: NEEDS_DEVICE_TEST.
+## Privacy and safety invariants
+- Never read, export, transmit or mutate production Notes, Tasks, Habits, Diary, Journal, location labels or attachments as part of NDD.
+- Fixtures use only dedicated `dailynova_ndd_*` keys.
+- No cloud sync or automatic report upload.
+- Reports are manually exported and contain test IDs, outcomes, timestamps and bounded technical evidence only.
+- No broad Accessibility Service or automated notification tapping.
+- Android force-stop, shutdown, revoked permissions and battery restrictions can interrupt background work.
+- Browser preview cannot verify native notifications, exact alarms, full-screen alarm presentation, vibration or background/closed-app delivery.
 
-### Additional browser E2E coverage
-- Existing Tasks sandbox E2E: Today/Upcoming/Attention/Done, Attention filters, create/edit, pause/resume, complete/reopen and delete.
-- NDD runner navigation to the visible Habits sandbox, session pause/resume/stop, route guard, report export and interrupted-session recovery.
-- Tasks E2E now waits for the reminder editor overlay to close before interacting with underlying task-card controls, addressing the previously observed intercepted-click failure.
-- Existing application route, accessibility, mobile layout, Notes/Diary/Journal editor and voice-disclosure smoke tests.
+## Required engineering workflow
+The user explicitly requires **CDD, CDD and BDD**. Preserve this exact wording. Follow the project's documented context/contract/component-driven practices and express user-visible behaviour with BDD scenarios and acceptance tests.
 
-Important: browser preview cannot prove native Android notification delivery, exact alarms, full-screen alarm presentation, native vibration or background/closed-app delivery.
+For meaningful changes: read current code/specs; define acceptance criteria; add/update unit and Playwright tests before or alongside implementation; implement the smallest safe change; run focused tests, full CI, lint and builds; inspect the preview; update both `DEVELOPMENT_STATUS.md` and `AI_HANDOFF.md`; commit only to `setup/development-workspaces`; verify GitHub Actions. Never weaken meaningful tests just to manufacture a green pipeline.
 
-## Verification status
-- Latest implementation commit: e1aaf44509830b3ebeb2986aafa937219162a6fc.
-- Earlier Cloudflare Pages Preview run 49647104394 succeeded, but predates the current visible Habits/Tasks runner changes and is not evidence that the latest code is deployed.
-- Full CI run 49647104411 failed on the earlier NDD/Tasks E2E suite (8 browser-test failures). Identified issues included strict-mode ambiguity in a Passed label, route-navigation expectations conflicting with hidden app chrome, stale test progress assertions, and a Tasks delete flow blocked by an open overlay.
-- CI run 49684029917 was cancelled before dependency installation; preview run 49684029571 was cancelled during dependency installation after a newer branch update.
-- CI run 49684114404 and preview run 49684114344 were queued for an intermediate implementation commit (a887401c97d155623304167fb7ff914c2ba4e01a). The final test-only commits that added explicit editor-dismissal waits came afterward; no completed CI or preview result has been verified for the latest implementation commit.
-- No completed CI result has yet been verified for the latest implementation commit.
-- No fresh preview deployment or human inspection of the latest NDD route has been verified.
-- No physical-device validation has been performed.
-- Stage A is not complete. Do not claim the visible workflows pass until current branch CI and preview have been checked.
+## Verification gates
 
-## Remaining work
-1. Run full current-branch CI; fix any TypeScript, unit, Playwright, lint or build failures.
-2. Fix the previously failing Tasks delete/overlay E2E test and verify the new visible Tasks workflow.
-3. Deploy and inspect the latest Cloudflare preview; verify manual and continuous runner behavior, navigation, report export and cleanup.
-4. Expand isolated visible workflows to Notes, Diary, Journal and other screens only after dedicated NDD storage adapters prevent production personal data from being read or changed.
-5. Stage A must pass before Android work.
-6. Stage B Android foreground-service/session notification controls and native instrumentation are not implemented. They require separate approval and physical-device testing.
-7. Obtain explicit approval before any APK build. No APK has been built.
+### Stage A — Web preview
+- [ ] Fix NDD runner progress/session synchronization.
+- [ ] Fix Tasks pause workflow and all remaining browser failures.
+- [ ] Full CI passes: browser tests, unit tests, FSIE build, ESLint and web build.
+- [ ] Deploy current branch preview and inspect it manually.
+- [ ] Verify all five visible feature workflows, fixture cleanup, exclusive mode, pause/resume/stop, report export and recovery.
+- [ ] Only then mark Stage A complete.
 
-## Project boundaries
-- Never build an APK without explicit approval at the time.
-- Never merge into main.
-- Never publish or release without explicit permission.
-- Keep development on setup/development-workspaces.
-- No cloud sync.
-- NDD must not read personal notes, tasks, habits, diary entries, journal entries, location labels or attachments.
-- NDD fixtures stay in dedicated dailynova_ndd_* namespaces.
-- No personal content in diagnostics or reports.
-- No automatic diagnostics upload; reports are exported manually.
-- No broad Accessibility Service permissions or automatic notification tapping.
+### Stage B — Android (excluded from current web completion)
+- [ ] Native foreground service/session notification controls.
+- [ ] Native test instrumentation.
+- [ ] Real-device tests for notification delivery, exact alarms, Strong alarm, vibration and background/closed-app behaviour.
+- [ ] **Never build an APK unless the user explicitly approves at that time.**
 
-## Reference documents
-- docs/NDD_IMPLEMENTATION_PLAN.md — approved architecture, self-test catalog, Stage A/B catalog and privacy rules.
+## Release boundaries
+- No APK builds without explicit current approval.
+- No merge to `main`.
+- No production deployment, publishing or release without explicit permission.
+- No production behaviour changes solely to satisfy NDD tests.
+- Continue only on `setup/development-workspaces`.
+
+## Links
+- Repository: https://github.com/Samuel2008-lang/daily-nova-glow
+- Branch: https://github.com/Samuel2008-lang/daily-nova-glow/tree/setup/development-workspaces
+- AI handoff: https://github.com/Samuel2008-lang/daily-nova-glow/blob/setup/development-workspaces/AI_HANDOFF.md
+- NDD plan: https://github.com/Samuel2008-lang/daily-nova-glow/blob/setup/development-workspaces/docs/NDD_IMPLEMENTATION_PLAN.md
