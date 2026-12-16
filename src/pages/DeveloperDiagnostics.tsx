@@ -199,7 +199,9 @@ const tests: NddTestDefinition[] = [
 
 const returnToNddRunner = () => {
   if (window.location.pathname === "/__developer/diagnostics") return;
-  window.dispatchEvent(new Event("dailynova:ndd-return-to-runner"));
+  window.dispatchEvent(new CustomEvent("dailynova:ndd-navigate", {
+    detail: { path: "/__developer/diagnostics" },
+  }));
 };
 
 let sharedNddController: NddExecutionController | null = null;
