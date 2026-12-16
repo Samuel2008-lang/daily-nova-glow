@@ -364,8 +364,12 @@ const App = () => {
         <BrowserRouter>
           <NddExclusiveRouteGuard active={nddExclusive} />
           <AppChrome nddExclusive={nddExclusive} />
+          {/* Keep the lazy-loaded diagnostics controller in its own Suspense
+              boundary so lazy feature routes cannot hide/unmount the runner. */}
+          <Suspense fallback={null}>
+            <NddDiagnosticsHost />
+          </Suspense>
           <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
-          <NddDiagnosticsHost />
            <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/notes" element={<Notes />} />
