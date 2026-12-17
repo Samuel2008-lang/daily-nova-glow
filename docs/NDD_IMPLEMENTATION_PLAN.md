@@ -144,3 +144,15 @@ Code commit: `d262576685414bfd7b0f1fd92172a2f0024aeeea` on `setup/development-wo
 - Verification status for these changes: **PENDING**. The prior CI result remains failed (49 passed, 12 failed, 1 flaky); a new successful full CI run is required before Stage A acceptance. Do not change expected outcomes or remove regression coverage to obtain a green run.
 
 Keep both Android checks as `NEEDS_DEVICE_TEST` in web preview. Keep the privacy boundary and exact methodology phrase **CDD, CDD and BDD**.
+
+
+
+### Follow-up automation result (2026-12-17)
+After the repair pass, GitHub Actions ran against the updated branch head:
+- Daily Nova CI push run #49937934818: **failure**.
+- Daily Nova CI pull-request run #49937938350: **failure**.
+- Cloudflare preview run #49937934895: **failure**.
+- The GitHub connector returned a missing-log-blob error for all three job-log downloads, so the new failure cause is not yet confirmed. Do not infer that the code changes caused a particular TypeScript/build/test error without logs.
+- The earlier CI #49934839575 log remains the last accessible detailed test trace: NDD progress did not refresh visibly after the first result; Tasks reminder creation was not visible after save; and a separate onboarding overlay intercepted a voice test.
+
+Stage A remains **BLOCKED / NOT VERIFIED**. Next action is to obtain the failed job logs or run the branch locally, diagnose the current failure, fix it, and rerun the full suite. No test assertions were removed or relaxed. Preserve **CDD, CDD and BDD**.
