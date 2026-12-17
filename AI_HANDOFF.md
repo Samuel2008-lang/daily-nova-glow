@@ -77,3 +77,15 @@ Recent changes after the failing CI #49934839575:
 The latest failed CI logs were retrieved. They show missing Diagnostics progress text after persisted progress reached one result, visible Tasks reminder creation failing, and a separate onboarding overlay blocking a voice test. The code changes above are a repair attempt; **no completed CI verification for commit `d262576...` has been observed yet**. Next: inspect the current branch head, trigger/locate full CI, examine traces and fix remaining causes without weakening coverage. Do not claim NDD complete until all web workflows and runner recovery pass.
 
 Required methodology wording remains **CDD, CDD and BDD**.
+
+
+
+### Follow-up automation result (2026-12-17)
+After the repair pass, GitHub Actions ran against the updated branch head:
+- Daily Nova CI push run #49937934818: **failure**.
+- Daily Nova CI pull-request run #49937938350: **failure**.
+- Cloudflare preview run #49937934895: **failure**.
+- The GitHub connector returned a missing-log-blob error for all three job-log downloads, so the new failure cause is not yet confirmed. Do not infer that the code changes caused a particular TypeScript/build/test error without logs.
+- The earlier CI #49934839575 log remains the last accessible detailed test trace: NDD progress did not refresh visibly after the first result; Tasks reminder creation was not visible after save; and a separate onboarding overlay intercepted a voice test.
+
+Stage A remains **BLOCKED / NOT VERIFIED**. Next action is to obtain the failed job logs or run the branch locally, diagnose the current failure, fix it, and rerun the full suite. No test assertions were removed or relaxed. Preserve **CDD, CDD and BDD**.
