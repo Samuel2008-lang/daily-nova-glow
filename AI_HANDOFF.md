@@ -107,3 +107,16 @@ Root cause: the last runner-backed CI ran close to midnight. The visible **In 1 
 Verification: these changes are **not yet runner-verified**. Push CI run #49948286432 and preview run #49948286448 both completed in 2–3 seconds with `runner_id: 0` and empty steps. Neither job reached a runner; no source/test conclusion can be drawn, and the preview must not be treated as updated. The latest detailed runner-backed test remains #49934839575 (49 passed, 12 failed, 1 flaky), which predates the return-to-runner and midnight-rollover repairs.
 
 Continue from current branch head `a9a487410cd5c3d6c606083baeb2529da157c628`. Obtain a real runner-backed execution before claiming the repairs pass. Preserve **CDD, CDD and BDD**. No APK, merge to main, or production deployment.
+
+
+### Confirmed GitHub Actions billing block (2026-12-17)
+The user opened the GitHub Actions annotation for the latest Daily Nova CI job and supplied its exact message:
+
+> The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings.
+
+This confirms the latest GitHub Actions failures are caused by an **account billing/spending restriction**, not by Daily Nova source code and not by an ordinary runner outage. Latest affected push workflows on head `a81f054cf3a604da60fa8ef10e1684ddb1102dcb`:
+- Daily Nova CI run #49948369689, job #153953724321.
+- Cloudflare Pages Preview run #49948369696, job #153953719851.
+Both jobs had `runner_id: 0`, empty steps, and 0 ms billable runner time. GitHub's annotation is the definitive reason they were not started.
+
+Next action for the account owner: open GitHub **Settings → Billing & plans** and inspect payment status and Actions usage/spending limits. Do not increase a spending limit, add/replace a payment method, or authorize a charge without the user's informed decision. Do not share card or bank details in chat. Once the account billing restriction is resolved, rerun both workflows and inspect the runner-backed test results. Until then, NDD Stage A remains **BLOCKED / NOT VERIFIED**; code fixes remain unverified. No APK, merge to `main`, or production release.
