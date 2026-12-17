@@ -10,6 +10,18 @@ async function stabilizeForAccessibility(page: Page) {
   });
 }
 
+async function openSavedReminderBucket(page: Page, storageKey: string, title: string) {
+  const isUpcoming = await page.evaluate(({ storageKey, title }) => {
+    const tasks = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    const task = tasks.find((item: { title?: string }) => item.title === title);
+    if (!task?.dueDate) return false;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return task.dueDate > today;
+  }, { storageKey, title });
+  await page.getByRole("tab", { name: isUpcoming ? /Upcoming/ : /Today/ }).click();
+}
+
 const routes = [
   "/",
   "/notes",
@@ -346,6 +358,7 @@ test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes r
   await editor.fill("NDD created reminder");
   await page.getByRole("button", { name: "In 1 hour", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await openSavedReminderBucket(page, "dailynova_ndd_tasks", "NDD created reminder");
   await expect(page.getByText("NDD created reminder")).toBeVisible();
   await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
 
@@ -375,7 +388,7 @@ test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes r
   await page.getByRole("tab", { name: /Done/ }).click();
   await expect(page.getByText("NDD edited reminder")).toBeVisible();
   await page.getByRole("button", { name: "Restore" }).click();
-  await page.getByRole("tab", { name: /Today/ }).click();
+  await openSavedReminderBucket(page, "dailynova_ndd_tasks", "NDD edited reminder");
   await expect(page.getByText("NDD edited reminder")).toBeVisible();
 
   await page.getByRole("button", { name: "Delete" }).click();
