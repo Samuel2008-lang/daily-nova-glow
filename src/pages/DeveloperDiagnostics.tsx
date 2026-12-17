@@ -31,7 +31,7 @@ import type { Task } from "@/lib/storage";
 import { buildNddReport } from "@/lib/ndd/report";
 import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
 import { nddContentStore } from "@/lib/ndd/content-adapter";
-import { nddNavigate, nddTypeInto, nddTypeIntoEditable, nddWaitFor, nddClick, nddClickButtonText, nddWaitForText } from "@/lib/ndd/ui-driver";
+import { nddNavigate, nddReturnToRunner, nddTypeInto, nddTypeIntoEditable, nddWaitFor, nddClick, nddClickButtonText, nddWaitForText } from "@/lib/ndd/ui-driver";
 import { clearNddTaskFixtures, readNddTaskFixtures } from "@/lib/ndd/tasks-adapter";
 import { getLocalDateString } from "@/lib/habit-streak";
 
@@ -68,6 +68,9 @@ const tests: NddTestDefinition[] = [
       } finally {
         nddHabitsStore.clear();
         nddHabitsStore.clearTrash();
+        // Return from the visible feature route before the controller publishes
+        // the result. This avoids relying on a callback owned by a hidden host.
+        await nddReturnToRunner();
       }
     },
   },
@@ -102,6 +105,7 @@ const tests: NddTestDefinition[] = [
         return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "TASK_UI_TEST_ERROR" };
       } finally {
         clearNddTaskFixtures();
+        await nddReturnToRunner();
       }
     },
   },
@@ -128,6 +132,7 @@ const tests: NddTestDefinition[] = [
         return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "NOTE_UI_TEST_ERROR" };
       } finally {
         nddContentStore.clearNotes();
+        await nddReturnToRunner();
       }
     },
   },
@@ -151,6 +156,7 @@ const tests: NddTestDefinition[] = [
         return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "DIARY_UI_TEST_ERROR" };
       } finally {
         nddContentStore.clearDiaryEntries();
+        await nddReturnToRunner();
       }
     },
   },
@@ -174,6 +180,7 @@ const tests: NddTestDefinition[] = [
         return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "JOURNAL_UI_TEST_ERROR" };
       } finally {
         nddContentStore.clearJournalEntries();
+        await nddReturnToRunner();
       }
     },
   },
