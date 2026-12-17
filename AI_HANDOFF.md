@@ -63,3 +63,17 @@ For each meaningful change: inspect source/specs; define acceptance criteria; ad
 3. Fetch workflow runs for the actual head; inspect failed job logs.
 4. Continue with the first incomplete verification gate without asking the user to repeat context.
 5. Respect no-APK/no-merge/no-release boundaries.
+
+
+
+## 2026-12-17 NDD repair continuation
+Latest code commit: `d262576685414bfd7b0f1fd92172a2f0024aeeea` on `setup/development-workspaces`.
+
+Recent changes after the failing CI #49934839575:
+- Each of the five visible NDD feature workflows returns to `/__developer/diagnostics` in its `finally` cleanup before returning its result to the execution controller. This is a deliberate fallback to the hidden host's route callback, not proof of success until browser tests pass.
+- The NDD Tasks test and related browser regression flows explicitly select the visible **In 1 hour** preset before saving a synthetic reminder, so the test exercises a fresh future time rather than depending on the editor's mount-time default.
+- Preserve the mode-selection regression test and all privacy assertions.
+
+The latest failed CI logs were retrieved. They show missing Diagnostics progress text after persisted progress reached one result, visible Tasks reminder creation failing, and a separate onboarding overlay blocking a voice test. The code changes above are a repair attempt; **no completed CI verification for commit `d262576...` has been observed yet**. Next: inspect the current branch head, trigger/locate full CI, examine traces and fix remaining causes without weakening coverage. Do not claim NDD complete until all web workflows and runner recovery pass.
+
+Required methodology wording remains **CDD, CDD and BDD**.
