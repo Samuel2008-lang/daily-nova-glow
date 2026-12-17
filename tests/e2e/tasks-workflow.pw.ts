@@ -14,6 +14,18 @@ const localDateTime = (offsetMinutes: number) => {
  * records below are synthetic test fixtures created only inside that isolated
  * browser profile; no real user's local app storage is connected or read.
  */
+async function openSavedReminderBucket(page: Page, storageKey: string, title: string) {
+  const isUpcoming = await page.evaluate(({ storageKey, title }) => {
+    const tasks = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    const task = tasks.find((item: { title?: string }) => item.title === title);
+    if (!task?.dueDate) return false;
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    return task.dueDate > today;
+  }, { storageKey, title });
+  await page.getByRole("tab", { name: isUpcoming ? /Upcoming/ : /Today/ }).click();
+}
+
 async function seedSyntheticTasks(page: Page) {
   const now = new Date();
   const today = { ...localDateTime(0), time: "23:59" };
@@ -52,6 +64,7 @@ test("Tasks screen creates, edits and deletes a reminder through its visible UI"
   await editor.fill("E2E created reminder");
   await page.getByRole("button", { name: "In 1 hour", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await openSavedReminderBucket(page, "dailynova_tasks", "E2E created reminder");
   await expect(page.getByText("E2E created reminder", { exact: true })).toBeVisible();
 
   await page.getByText("E2E created reminder", { exact: true }).click();
