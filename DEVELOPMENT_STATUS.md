@@ -124,3 +124,22 @@ Current code head: `a9a487410cd5c3d6c606083baeb2529da157c628` on `setup/developm
 - These are code/test repairs, **not verified passes**. The last detailed CI run (#49934839575) predates these changes and reported 49 passed, 12 failed, 1 flaky. The new CI run #49948286432 and preview run #49948286448 never received a GitHub runner (`runner_id: 0`, no steps); they provide no build/test result and do not update the preview.
 
 Stage A remains **BLOCKED / NOT VERIFIED**. Next: resolve the GitHub Actions runner-assignment blocker or run the current branch in a functioning local/remote runner; inspect all test outcomes and preview before acceptance. Preserve **CDD, CDD and BDD**. No APK, merge to `main`, or production release.
+
+
+
+## Confirmed current blocker — GitHub Actions billing restriction (2026-12-17)
+The user supplied the exact annotation from the latest failed Daily Nova CI job:
+
+> The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings.
+
+This confirms the current workflow block is an **account billing/spending restriction**, not a Daily Nova code failure and not an unexplained runner outage.
+
+Affected push runs on commit `a81f054cf3a604da60fa8ef10e1684ddb1102dcb`:
+- Daily Nova CI #49948369689, job #153953724321.
+- Cloudflare Pages Preview #49948369696, job #153953719851.
+
+Both jobs were never assigned a runner (`runner_id: 0`), had no execution steps, and recorded 0 ms billable runner time. The job annotation gives the reason: recent account payments failed **or** the Actions spending limit needs to be increased. The available evidence does not distinguish which of those account conditions applies.
+
+**Next action:** account owner checks GitHub Settings → Billing & plans for payment status and Actions usage/spending limits. Do not increase a limit, add/replace a payment method, or authorize a charge without an explicit informed decision. Do not share payment-card/bank details in chat. After the account restriction is resolved, rerun CI and preview workflows; only runner-backed results can verify the code repairs.
+
+Stage A remains **BLOCKED / NOT VERIFIED**. The latest detailed runner-backed test result is still #49934839575 (49 passed, 12 failed, 1 flaky), which predates later repairs. No APK, merge to `main`, or production release. Preserve **CDD, CDD and BDD**.
