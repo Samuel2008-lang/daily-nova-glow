@@ -88,9 +88,15 @@ const tests: NddTestDefinition[] = [
         // Choose a fresh, explicit future time through the visible editor control.
         await nddClickButtonText("In 1 hour", signal);
         await nddClickButtonText("Save", signal);
-        await nddWaitForText("NDD visible reminder", signal);
         const created = readNddTaskFixtures().find((task) => task.title === "NDD visible reminder" && !task.completed);
         if (!created) return { outcome: "FAIL", errorCode: "TASK_CREATE_NOT_VERIFIED" };
+        // "In 1 hour" can cross midnight in CI or on a user's device. Select
+        // the bucket that actually contains the saved reminder before asserting
+        // that its title is visible in the real Tasks UI.
+        if (created.dueDate && created.dueDate > getLocalDateString()) {
+          await nddClickButtonText("Upcoming", signal);
+        }
+        await nddWaitForText("NDD visible reminder", signal);
         await nddClick('.glass [role="checkbox"]', signal);
         const started = Date.now();
         let completed = false;
