@@ -156,3 +156,8 @@ After the repair pass, GitHub Actions ran against the updated branch head:
 - The earlier CI #49934839575 log remains the last accessible detailed test trace: NDD progress did not refresh visibly after the first result; Tasks reminder creation was not visible after save; and a separate onboarding overlay intercepted a voice test.
 
 Stage A remains **BLOCKED / NOT VERIFIED**. Next action is to obtain the failed job logs or run the branch locally, diagnose the current failure, fix it, and rerun the full suite. No test assertions were removed or relaxed. Preserve **CDD, CDD and BDD**.
+
+
+
+### CI execution clarification (2026-12-17)
+The apparent failures of runs #49937934818, #49937938350, and #49937934895 were rechecked against GitHub's Actions job metadata. Each job completed within 3–6 seconds with `runner_id: 0`, an empty `steps` array, and no runner assigned. Retrying the jobs produced the same result. These are **workflow jobs that never started on a runner**, not evidence of a source-code build or test failure. The connector also cannot retrieve the missing job-log blobs, so the exact GitHub-side reason is not available here. Do not describe these as failed NDD assertions or as a code regression. A real runner-backed CI execution is still required to verify the repair commit.
