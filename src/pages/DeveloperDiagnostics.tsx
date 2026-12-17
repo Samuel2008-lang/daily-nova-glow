@@ -85,6 +85,8 @@ const tests: NddTestDefinition[] = [
         await nddClickButtonText("New", signal);
         await nddWaitFor('[contenteditable="true"][role="textbox"]', signal);
         await nddTypeIntoEditable('[contenteditable="true"][role="textbox"]', "NDD visible reminder", signal);
+        // Choose a fresh, explicit future time through the visible editor control.
+        await nddClickButtonText("In 1 hour", signal);
         await nddClickButtonText("Save", signal);
         await nddWaitForText("NDD visible reminder", signal);
         const created = readNddTaskFixtures().find((task) => task.title === "NDD visible reminder" && !task.completed);
