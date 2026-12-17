@@ -161,3 +161,18 @@ Stage A remains **BLOCKED / NOT VERIFIED**. Next action is to obtain the failed 
 
 ### CI execution clarification (2026-12-17)
 The apparent failures of runs #49937934818, #49937938350, and #49937934895 were rechecked against GitHub's Actions job metadata. Each job completed within 3–6 seconds with `runner_id: 0`, an empty `steps` array, and no runner assigned. Retrying the jobs produced the same result. These are **workflow jobs that never started on a runner**, not evidence of a source-code build or test failure. The connector also cannot retrieve the missing job-log blobs, so the exact GitHub-side reason is not available here. Do not describe these as failed NDD assertions or as a code regression. A real runner-backed CI execution is still required to verify the repair commit.
+
+
+## 11. Midnight rollover repair and latest verification boundary (2026-12-17)
+Current code head: `a9a487410cd5c3d6c606083baeb2529da157c628` on `setup/development-workspaces`.
+
+The previous detailed CI run occurred close to midnight. Its Tasks tests selected the visible **In 1 hour** preset but asserted the reminder in the Today tab. When that preset crossed midnight, the app correctly classified the reminder as Upcoming; the test's fixed Today assumption caused a false visible-card failure. Repairs now:
+- Inspect the saved NDD-only task fixture after the visible editor saves.
+- Select Today or Upcoming according to the fixture's due date before checking the visible card.
+- Apply the same bucket-aware approach to the standalone Tasks browser test and after restoring a completed NDD reminder.
+
+No production data is read to choose the test tab. The test uses only its synthetic isolated task fixture.
+
+The new CI run #49948286432 and Cloudflare preview run #49948286448 completed without receiving a runner (`runner_id: 0`, empty steps). They are not test/build results and do not verify or deploy the latest changes. The last detailed runner-backed run #49934839575 (49 passed, 12 failed, 1 flaky) predates the latest return-navigation and midnight-rollover changes.
+
+Stage A remains **BLOCKED / NOT VERIFIED**. Do not weaken assertions or mark workflows passed without a real runner-backed test. Preserve **CDD, CDD and BDD**. Stage B remains excluded; no APK build, merge, or production release.
