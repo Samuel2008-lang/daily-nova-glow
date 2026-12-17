@@ -96,3 +96,15 @@ Current code changes are on `setup/development-workspaces`; the most recent code
 - These latest changes have **not yet been verified by a completed full CI run**. Do not mark Stage A complete. Re-run the full CI and inspect the exact new failures before further edits.
 
 Required methodology remains **CDD, CDD and BDD**. No APK, merge to `main`, or production release was made.
+
+
+
+### Follow-up automation result (2026-12-17)
+After the repair pass, GitHub Actions ran against the updated branch head:
+- Daily Nova CI push run #49937934818: **failure**.
+- Daily Nova CI pull-request run #49937938350: **failure**.
+- Cloudflare preview run #49937934895: **failure**.
+- The GitHub connector returned a missing-log-blob error for all three job-log downloads, so the new failure cause is not yet confirmed. Do not infer that the code changes caused a particular TypeScript/build/test error without logs.
+- The earlier CI #49934839575 log remains the last accessible detailed test trace: NDD progress did not refresh visibly after the first result; Tasks reminder creation was not visible after save; and a separate onboarding overlay intercepted a voice test.
+
+Stage A remains **BLOCKED / NOT VERIFIED**. Next action is to obtain the failed job logs or run the branch locally, diagnose the current failure, fix it, and rerun the full suite. No test assertions were removed or relaxed. Preserve **CDD, CDD and BDD**.
