@@ -132,3 +132,15 @@ Last verified code head before documentation updates: `ab229e575bb00bc8c0047b916
 Next required work: diagnose the remaining browser failures from the exact failing test traces/error contexts, fix underlying product/test-driver causes without weakening assertions, and rerun full CI. Keep all five WEB outcomes at PASS, both Android checks at NEEDS_DEVICE_TEST, and preserve privacy/cleanup assertions. Stage B remains excluded and requires separate explicit APK approval.
 
 Required methodology wording remains **CDD, CDD and BDD**.
+
+
+
+## 10. Repair pass after CI #49934839575 (2026-12-17)
+Code commit: `d262576685414bfd7b0f1fd92172a2f0024aeeea` on `setup/development-workspaces`.
+
+- All five visible feature workflow definitions now return to Diagnostics in `finally` cleanup before the controller finalizes/publishes each test result. This is intended to make route restoration deterministic even if the host callback is stale or unavailable.
+- NDD Tasks workflow and the associated browser UI workflows select the visible **In 1 hour** preset before saving, making future-time validation explicit.
+- The prior CI log confirms progress UI synchronization failures after a persisted result, failed visible Tasks creation, and a separate onboarding overlay interception in a voice test.
+- Verification status for these changes: **PENDING**. The prior CI result remains failed (49 passed, 12 failed, 1 flaky); a new successful full CI run is required before Stage A acceptance. Do not change expected outcomes or remove regression coverage to obtain a green run.
+
+Keep both Android checks as `NEEDS_DEVICE_TEST` in web preview. Keep the privacy boundary and exact methodology phrase **CDD, CDD and BDD**.
