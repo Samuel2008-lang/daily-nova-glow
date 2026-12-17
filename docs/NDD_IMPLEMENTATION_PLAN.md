@@ -176,3 +176,20 @@ No production data is read to choose the test tab. The test uses only its synthe
 The new CI run #49948286432 and Cloudflare preview run #49948286448 completed without receiving a runner (`runner_id: 0`, empty steps). They are not test/build results and do not verify or deploy the latest changes. The last detailed runner-backed run #49934839575 (49 passed, 12 failed, 1 flaky) predates the latest return-navigation and midnight-rollover changes.
 
 Stage A remains **BLOCKED / NOT VERIFIED**. Do not weaken assertions or mark workflows passed without a real runner-backed test. Preserve **CDD, CDD and BDD**. Stage B remains excluded; no APK build, merge, or production release.
+
+
+
+## 12. Confirmed CI infrastructure blocker — billing/spending restriction (2026-12-17)
+The user supplied the exact GitHub Actions annotation from Daily Nova CI:
+
+> The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings.
+
+Latest affected push workflows on branch `setup/development-workspaces`, commit `a81f054cf3a604da60fa8ef10e1684ddb1102dcb`:
+- Daily Nova CI run #49948369689, job #153953724321.
+- Cloudflare Pages Preview run #49948369696, job #153953719851.
+
+Both jobs had no assigned runner, no execution steps, and 0 ms billable time. The annotation confirms an account billing/spending restriction. It does not identify whether the specific cause is a failed recent payment or a spending-limit setting.
+
+This is not evidence of an NDD test failure or a source-code build error. The user/account owner must inspect GitHub Settings → Billing & plans. Do not change spending limits, payment methods, or authorize charges without informed user approval. After the restriction is resolved, rerun CI and preview workflows, then continue Stage A verification using real runner-backed evidence. Until then, Stage A remains **BLOCKED / NOT VERIFIED**.
+
+Preserve the exact methodology wording **CDD, CDD and BDD**. No APK, merge to main, or production release.
