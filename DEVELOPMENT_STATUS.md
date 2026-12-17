@@ -83,3 +83,16 @@ For meaningful changes: read current code/specs; define acceptance criteria; add
 - Branch: https://github.com/Samuel2008-lang/daily-nova-glow/tree/setup/development-workspaces
 - AI handoff: https://github.com/Samuel2008-lang/daily-nova-glow/blob/setup/development-workspaces/AI_HANDOFF.md
 - NDD plan: https://github.com/Samuel2008-lang/daily-nova-glow/blob/setup/development-workspaces/docs/NDD_IMPLEMENTATION_PLAN.md
+
+
+
+## Latest NDD repair pass (2026-12-17)
+Current code changes are on `setup/development-workspaces`; the most recent code commit before this status update is `d262576685414bfd7b0f1fd92172a2f0024aeeea`.
+
+- The five visible NDD feature workflows now explicitly navigate back to Diagnostics from each workflow's `finally` cleanup, before the controller publishes the result. This removes reliance on a route callback owned by a hidden host as the only return path; the controller callback remains a fallback.
+- The NDD Tasks workflow and its browser regression tests now select the visible **In 1 hour** preset before saving. This makes the test's future-time requirement explicit rather than depending on the editor's mount-time default.
+- The Continuous → Step-by-step `aria-pressed` regression assertion remains in place.
+- The previous full CI logs were retrieved and inspected. They confirm NDD progress UI did not reliably refresh after the first feature workflow, Tasks creation did not reliably produce a visible card, and a separate onboarding overlay intercepted a voice-disclosure test.
+- These latest changes have **not yet been verified by a completed full CI run**. Do not mark Stage A complete. Re-run the full CI and inspect the exact new failures before further edits.
+
+Required methodology remains **CDD, CDD and BDD**. No APK, merge to `main`, or production release was made.
