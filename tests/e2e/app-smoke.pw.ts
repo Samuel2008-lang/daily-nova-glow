@@ -344,6 +344,7 @@ test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes r
   const editor = page.locator('[contenteditable="true"]');
   await expect(editor).toBeVisible();
   await editor.fill("NDD created reminder");
+  await page.getByRole("button", { name: "In 1 hour", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("NDD created reminder")).toBeVisible();
   await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
