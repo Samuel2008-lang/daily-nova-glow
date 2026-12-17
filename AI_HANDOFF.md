@@ -94,3 +94,16 @@ Stage A remains **BLOCKED / NOT VERIFIED**. Next action is to obtain the failed 
 
 ### CI execution clarification (2026-12-17)
 The apparent failures of runs #49937934818, #49937938350, and #49937934895 were rechecked against GitHub's Actions job metadata. Each job completed within 3–6 seconds with `runner_id: 0`, an empty `steps` array, and no runner assigned. Retrying the jobs produced the same result. These are **workflow jobs that never started on a runner**, not evidence of a source-code build or test failure. The connector also cannot retrieve the missing job-log blobs, so the exact GitHub-side reason is not available here. Do not describe these as failed NDD assertions or as a code regression. A real runner-backed CI execution is still required to verify the repair commit.
+
+
+### Midnight rollover diagnosis and repair pass (2026-12-17)
+New code commits on `setup/development-workspaces`:
+- `f4d7a776607651d5869696b02bc1f615bd9b371b`: NDD Tasks workflow reads the saved NDD-only fixture after save, then selects Today or Upcoming based on the fixture's local due date before checking the visible card.
+- `479b08303c4f56cd7269dfff3d2c829bf05862b1`: NDD Tasks browser regression checks use the same saved-date-aware bucket selection, including after restoring a completed reminder.
+- `a9a487410cd5c3d6c606083baeb2529da157c628`: general Tasks UI regression checks select the bucket that contains the reminder after saving.
+
+Root cause: the last runner-backed CI ran close to midnight. The visible **In 1 hour** preset can legitimately schedule for the next calendar day, while tests had assumed the reminder would always appear in Today. The reminder could be saved but be correctly listed under Upcoming. Tests now inspect only their isolated synthetic task record to choose the correct visible tab; production data is not read.
+
+Verification: these changes are **not yet runner-verified**. Push CI run #49948286432 and preview run #49948286448 both completed in 2–3 seconds with `runner_id: 0` and empty steps. Neither job reached a runner; no source/test conclusion can be drawn, and the preview must not be treated as updated. The latest detailed runner-backed test remains #49934839575 (49 passed, 12 failed, 1 flaky), which predates the return-to-runner and midnight-rollover repairs.
+
+Continue from current branch head `a9a487410cd5c3d6c606083baeb2529da157c628`. Obtain a real runner-backed execution before claiming the repairs pass. Preserve **CDD, CDD and BDD**. No APK, merge to main, or production deployment.
