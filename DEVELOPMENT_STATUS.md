@@ -113,3 +113,14 @@ Stage A remains **BLOCKED / NOT VERIFIED**. Next action is to obtain the failed 
 
 ### CI execution clarification (2026-12-17)
 The apparent failures of runs #49937934818, #49937938350, and #49937934895 were rechecked against GitHub's Actions job metadata. Each job completed within 3–6 seconds with `runner_id: 0`, an empty `steps` array, and no runner assigned. Retrying the jobs produced the same result. These are **workflow jobs that never started on a runner**, not evidence of a source-code build or test failure. The connector also cannot retrieve the missing job-log blobs, so the exact GitHub-side reason is not available here. Do not describe these as failed NDD assertions or as a code regression. A real runner-backed CI execution is still required to verify the repair commit.
+
+
+## Latest continuation — midnight rollover and runner availability (2026-12-17)
+Current code head: `a9a487410cd5c3d6c606083baeb2529da157c628` on `setup/development-workspaces`.
+
+- NDD's Tasks workflow now checks the saved NDD fixture's due date and opens the matching visible Today/Upcoming tab before asserting the reminder card. This addresses the confirmed midnight rollover in the previous CI: the **In 1 hour** preset can cross into tomorrow, so Today was the wrong list.
+- NDD Tasks browser coverage now selects the correct bucket after save and after restoring a completed reminder.
+- The general Tasks UI creation test now selects Today or Upcoming from the saved synthetic task's due date.
+- These are code/test repairs, **not verified passes**. The last detailed CI run (#49934839575) predates these changes and reported 49 passed, 12 failed, 1 flaky. The new CI run #49948286432 and preview run #49948286448 never received a GitHub runner (`runner_id: 0`, no steps); they provide no build/test result and do not update the preview.
+
+Stage A remains **BLOCKED / NOT VERIFIED**. Next: resolve the GitHub Actions runner-assignment blocker or run the current branch in a functioning local/remote runner; inspect all test outcomes and preview before acceptance. Preserve **CDD, CDD and BDD**. No APK, merge to `main`, or production release.
