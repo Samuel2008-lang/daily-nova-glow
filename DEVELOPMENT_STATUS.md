@@ -143,3 +143,12 @@ Both jobs were never assigned a runner (`runner_id: 0`), had no execution steps,
 **Next action:** account owner checks GitHub Settings → Billing & plans for payment status and Actions usage/spending limits. Do not increase a limit, add/replace a payment method, or authorize a charge without an explicit informed decision. Do not share payment-card/bank details in chat. After the account restriction is resolved, rerun CI and preview workflows; only runner-backed results can verify the code repairs.
 
 Stage A remains **BLOCKED / NOT VERIFIED**. The latest detailed runner-backed test result is still #49934839575 (49 passed, 12 failed, 1 flaky), which predates later repairs. No APK, merge to `main`, or production release. Preserve **CDD, CDD and BDD**.
+
+
+## Guided NDD testing implementation (2026-12-18)
+
+Added `src/lib/ndd/guided-checks.ts` with 20 guided checks covering Tasks, Habits, Notes, Diary, Journal, voice input/formatting/corrections and unified search. Added a persistent in-app guided prompt overlay in `src/App.tsx`. The prompt names the current screen, provides numbered instructions and expected outcome, and collects It worked / It didn't work / Can't complete plus optional short feedback. The user remains in the web preview; no browser notification permission is requested automatically.
+
+The five existing visible UI workflows remain automated. The catalog now has 27 entries total: 5 automated visible workflows, 20 guided checks, 2 Android-only checks. User-confirmed outcomes are not independent browser proof. Updated Playwright runner coverage to exercise the guided prompt and mark the manual checks skipped in unattended CI.
+
+**Verification status: PENDING.** This change has not yet passed a runner-backed CI run or manual preview session. GitHub Actions may still be blocked by the previously confirmed account billing/spending restriction. Stage A remains BLOCKED / NOT VERIFIED. No APK, merge to main or production deployment.
