@@ -175,7 +175,7 @@ const NddDiagnosticsHost = () => {
   if (import.meta.env.MODE !== "development") return null;
   const visible = location.pathname === "/__developer/diagnostics";
   return (
-    <div style={{ display: visible ? "contents" : "none" }} aria-hidden={!visible}>
+    <div style={{ display: visible ? "block" : "none" }} aria-hidden={!visible}>
       <DeveloperDiagnostics />
     </div>
   );
