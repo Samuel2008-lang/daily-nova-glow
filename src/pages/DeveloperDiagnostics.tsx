@@ -34,6 +34,7 @@ import { nddContentStore } from "@/lib/ndd/content-adapter";
 import { nddNavigate, nddReturnToRunner, nddTypeInto, nddTypeIntoEditable, nddWaitFor, nddClick, nddClickButtonText, nddWaitForText } from "@/lib/ndd/ui-driver";
 import { clearNddTaskFixtures, readNddTaskFixtures } from "@/lib/ndd/tasks-adapter";
 import { getLocalDateString } from "@/lib/habit-streak";
+import { guidedNddTests } from "@/lib/ndd/guided-checks";
 
 const tests: NddTestDefinition[] = [
   {
@@ -192,6 +193,7 @@ const tests: NddTestDefinition[] = [
       }
     },
   },
+  ...guidedNddTests,
   {
     id: "ANDROID-001",
     label: "Native Android notification delivery",
