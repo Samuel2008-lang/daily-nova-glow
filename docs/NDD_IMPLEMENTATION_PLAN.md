@@ -193,3 +193,12 @@ Both jobs had no assigned runner, no execution steps, and 0 ms billable time. Th
 This is not evidence of an NDD test failure or a source-code build error. The user/account owner must inspect GitHub Settings → Billing & plans. Do not change spending limits, payment methods, or authorize charges without informed user approval. After the restriction is resolved, rerun CI and preview workflows, then continue Stage A verification using real runner-backed evidence. Until then, Stage A remains **BLOCKED / NOT VERIFIED**.
 
 Preserve the exact methodology wording **CDD, CDD and BDD**. No APK, merge to main, or production release.
+
+
+## 13. Guided in-app verification (2026-12-18)
+
+The first guided-check implementation is documented in [NDD_GUIDED_TESTING_SPEC.md](./NDD_GUIDED_TESTING_SPEC.md). It adds 20 human-guided checks across Tasks, Habits, Notes, Diary, Journal, voice input and unified search. The in-app panel remains visible over the current sandbox route, explains that the user is inside the web preview, gives instructions and expected results, and accepts It worked / It didn't work / Can't complete plus optional bounded feedback. The five original visible workflows remain automated; Android checks remain device-only.
+
+Guided outcomes are explicitly user-confirmed, not independent browser proof. Do not label them independently verified unless a browser assertion or isolated-store check establishes the result. Pending prompts must be cancelled when the session is stopped. The web runner catalog now contains 27 entries (5 automated visible workflows, 20 guided checks, 2 Android boundary checks).
+
+This is an initial guided-workflow foundation, not completion of Stage A. Full browser CI and manual preview validation remain required. Preserve CDD, CDD and BDD.
