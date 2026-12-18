@@ -120,3 +120,10 @@ This confirms the latest GitHub Actions failures are caused by an **account bill
 Both jobs had `runner_id: 0`, empty steps, and 0 ms billable runner time. GitHub's annotation is the definitive reason they were not started.
 
 Next action for the account owner: open GitHub **Settings → Billing & plans** and inspect payment status and Actions usage/spending limits. Do not increase a spending limit, add/replace a payment method, or authorize a charge without the user's informed decision. Do not share card or bank details in chat. Once the account billing restriction is resolved, rerun both workflows and inspect the runner-backed test results. Until then, NDD Stage A remains **BLOCKED / NOT VERIFIED**; code fixes remain unverified. No APK, merge to `main`, or production release.
+
+
+## Guided NDD workflow update (2026-12-18)
+
+The NDD runner now includes an initial in-app guided-check framework and 20 guided checks. When human action is needed, an overlay appears over the active sandbox screen with numbered steps, the expected result, an optional short feedback field, and It worked / It didn't work / Can't complete controls. The user stays inside the web preview. Existing five visible workflows remain automated; two Android checks remain NEEDS_DEVICE_TEST. Guided self-reports must be labelled user-confirmed rather than independent browser verification.
+
+See `docs/NDD_GUIDED_TESTING_SPEC.md`. Current implementation is pending CI and manual preview verification; do not mark Stage A complete. Continue only on `setup/development-workspaces`; no APK, merge to main or production release without explicit approval. Preserve **CDD, CDD and BDD**.
