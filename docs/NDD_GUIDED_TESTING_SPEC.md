@@ -1,0 +1,82 @@
+# NDD Guided Web Testing Specification
+
+Last updated: 2026-12-18
+Branch: `setup/development-workspaces`
+
+## Purpose
+
+NDD combines autonomous checks with in-app, user-guided checks. The runner must not pretend to observe behaviour that the browser cannot observe. Automated results and user-confirmed results are distinguished in evidence.
+
+## User experience
+
+- The user remains inside the Daily Nova web preview.
+- When a test needs a human action, a persistent in-app guided panel appears above the current feature screen.
+- The panel identifies the current test and feature screen, gives numbered instructions, states the expected result, and offers an optional bounded feedback field.
+- The user chooses **It worked**, **It didn't work**, or **Can't complete**.
+- The response is correlated to the active test using a request ID. Stale or duplicate responses are ignored.
+- Stopping the NDD session aborts the pending prompt.
+- The prompt is the primary notification. Browser/OS notifications are optional only; they must never be required for a web test.
+- The UI explicitly says the user is still inside the web preview. It must not claim an external notification or background notification was delivered.
+
+## Evidence semantics
+
+- Existing visible UI workflows continue to perform actions and verify isolated NDD storage automatically.
+- Guided checks record the user's selection as **user-confirmed** evidence, never as independent browser proof.
+- Optional feedback is limited to 180 characters and is included only in the NDD report as feature-test feedback. Users must use synthetic examples, not personal content.
+- If a result cannot be independently observed, NDD says so. It must not promote a self-report to an independently verified PASS.
+- A user who cannot perform a check records SKIPPED; a reported failure records FAIL.
+
+## Guided Stage A catalog
+
+| ID | Guided check | Feature |
+|---|---|---|
+| GUIDE-TASKS-TABS-001 | Today, Upcoming, Attention and Done tabs | Tasks |
+| GUIDE-TASKS-FILTERS-001 | Attention filters | Tasks |
+| GUIDE-TASKS-EDIT-001 | Create, edit, complete and reopen | Tasks |
+| GUIDE-TASKS-CONFIG-001 | Alert level, sound, vibration, snooze, early reminder and repeat settings | Tasks |
+| GUIDE-TASKS-SEARCH-001 | Search, filters and supported deep links | Tasks |
+| GUIDE-HABITS-EDIT-001 | Edit, completion/streak, Recently Deleted and restore | Habits |
+| GUIDE-NOTES-FORMAT-001 | Rich-text formatting and persistence | Notes |
+| GUIDE-NOTES-TAGS-001 | Tags and search | Notes |
+| GUIDE-DIARY-DATE-001 | Date and mood persistence | Diary |
+| GUIDE-DIARY-COUNT-001 | Word count and search/date navigation | Diary |
+| GUIDE-JOURNAL-TAGS-001 | Tags, editing and persistence | Journal |
+| GUIDE-JOURNAL-COUNT-001 | Word count and search/date navigation | Journal |
+| GUIDE-VOICE-NOTES-001 | Voice input in Notes | Voice |
+| GUIDE-VOICE-DIARY-001 | Voice input in Diary | Voice |
+| GUIDE-VOICE-JOURNAL-001 | Voice input in Journal | Voice |
+| GUIDE-VOICE-HABITS-001 | Voice input in Habits, where supported | Voice |
+| GUIDE-VOICE-PERMISSION-001 | Browser microphone permission behaviour | Voice |
+| GUIDE-VOICE-FORMAT-001 | Punctuation, capitalization and wording preservation | Voice |
+| GUIDE-VOICE-CORRECTION-001 | ForgeX spelling and correction reuse | Voice |
+| GUIDE-APP-SEARCH-001 | Unified search using a synthetic note | Search |
+
+## Current automated coverage
+
+The original five automated visible workflows remain:
+- WEB-HABITS-UI-001
+- WEB-TASKS-UI-001
+- WEB-NOTES-UI-001
+- WEB-DIARY-UI-001
+- WEB-JOURNAL-UI-001
+
+Two Android-only checks remain NEEDS_DEVICE_TEST in web preview.
+
+The runner catalog therefore contains 27 entries: five automated visible workflows, 20 guided checks, and two Android-boundary checks. (The 27 count includes all entries and is intentionally visible to the runner.)
+
+## Acceptance criteria
+
+1. Guided prompt appears while the actual feature sandbox remains visible.
+2. Prompt names the feature screen, provides actionable steps and expected outcome.
+3. User can submit PASS, FAIL or SKIPPED and optional feedback.
+4. The response resolves only the matching active request.
+5. Stop/abort cancels a pending guided prompt without hanging the controller.
+6. Reports distinguish user-confirmed evidence from independently observed evidence.
+7. Continuous mode waits for each required human response and then continues.
+8. Step-by-step mode completes the guided check and waits for the user's Next action.
+9. No browser notification permission is requested automatically.
+10. No personal production records are accessed; test examples use synthetic data and NDD sandbox routes.
+
+## Limitations and future work
+
+The current guided checks ask the user to report what they observed. Additional DOM assertions and NDD-store assertions should be added when the relevant feature controls and stable selectors are confirmed. Native notifications, exact alarms, vibration, background/closed-app behaviour and biometric authentication remain Android Stage B tests and cannot pass in browser preview.
