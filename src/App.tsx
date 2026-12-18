@@ -134,6 +134,60 @@ const NotificationRouter = () => {
   return null;
 };
 
+const NddGuidedCheckOverlay = () => {
+  const [prompt, setPrompt] = useState<NddGuidedPrompt | null>(null);
+  const [feedback, setFeedback] = useState("");
+
+  useEffect(() => {
+    const onRequest = (event: Event) => {
+      const next = (event as CustomEvent<NddGuidedPrompt>).detail;
+      if (!next?.requestId) return;
+      setFeedback("");
+      setPrompt(next);
+    };
+    window.addEventListener("dailynova:ndd-guided-request", onRequest);
+    return () => window.removeEventListener("dailynova:ndd-guided-request", onRequest);
+  }, []);
+
+  const submit = (outcome: NddGuidedResponse["outcome"]) => {
+    if (!prompt) return;
+    window.dispatchEvent(new CustomEvent<NddGuidedResponse>("dailynova:ndd-guided-response", {
+      detail: { requestId: prompt.requestId, outcome, feedback: feedback.trim().slice(0, 180) },
+    }));
+    setPrompt(null);
+    setFeedback("");
+  };
+
+  if (!prompt || import.meta.env.MODE !== "development") return null;
+  return (
+    <section role="dialog" aria-modal="true" aria-labelledby="ndd-guided-title"
+      className="fixed inset-x-3 bottom-3 z-[250] mx-auto max-h-[78dvh] max-w-xl overflow-y-auto rounded-2xl border border-primary/40 bg-background p-4 shadow-2xl">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-primary">NDD guided check · {prompt.testId}</span>
+        <span className="rounded-full bg-primary/10 px-2 py-1 text-xs">{prompt.screen}</span>
+      </div>
+      <h2 id="ndd-guided-title" className="text-lg font-semibold">{prompt.title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">You're still inside Daily Nova's web preview. Follow these steps, then report what happened.</p>
+      <ol className="my-3 list-decimal space-y-2 pl-5 text-sm">
+        {prompt.instructions.map((instruction, index) => <li key={index}>{instruction}</li>)}
+      </ol>
+      <div className="rounded-lg bg-muted/50 p-3 text-sm">
+        <strong>What NDD expects:</strong> {prompt.expected}
+      </div>
+      <label className="mt-3 block text-sm font-medium" htmlFor="ndd-guided-feedback">Your observation / feedback (optional)</label>
+      <textarea id="ndd-guided-feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)}
+        maxLength={180} rows={2} placeholder="Tell NDD what happened or what needs improvement…"
+        className="mt-1 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm" />
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <Button onClick={() => submit("PASS")}>It worked</Button>
+        <Button variant="destructive" onClick={() => submit("FAIL")}>It didn't work</Button>
+        <Button variant="outline" onClick={() => submit("SKIPPED")}>Can't complete</Button>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">A confirmation is recorded as user-reported evidence. NDD will only label it independently verified when it can observe the result itself.</p>
+    </section>
+  );
+};
+
 const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -369,6 +423,7 @@ const App = () => {
           <Suspense fallback={null}>
             <NddDiagnosticsHost />
           </Suspense>
+          <NddGuidedCheckOverlay />
           <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
            <Routes>
             <Route path="/" element={<Dashboard />} />
