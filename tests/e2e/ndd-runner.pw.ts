@@ -30,7 +30,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
     }),
     { timeout: 25_000 },
   ).toBe(1);
-  await expect(page.getByText("1/27 tests recorded")).toBeVisible();
+  await expect(page.getByText("1/29 tests recorded")).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Pause" }).click();
@@ -42,9 +42,9 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await expect(page.locator("nav")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Stop" }).click();
-  await expect(page.getByText(/7\/7 tests recorded/)).toBeVisible();
+  await expect(page.getByText(/29\/29 tests recorded/)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(1);
-  await expect(page.getByText("Skipped", { exact: true })).toHaveCount(26);
+  await expect(page.getByText("Skipped", { exact: true })).toHaveCount(28);
 
   await page.getByRole("button", { name: "Reset session" }).click();
   await page.getByRole("button", { name: "Continuous", exact: true }).click();
