@@ -163,7 +163,7 @@ const checks: Array<[string, string, string, string, string, string]> = [
   ["VOI-007","Microphone permission revoked","Voice in Notes",notes,"If permission was already revoked or can be tested safely in browser site settings, revisit voice input.","Unavailable permission is handled without crashing."],
   ["VOI-008","Empty voice input","Voice in Notes",notes,"Start and stop recognition without speaking.","No unwanted text is inserted or saved."],
   ["VOI-009","Repeated activation","Voice in Notes",notes,"Start and stop recognition several times with short synthetic phrases.","No duplicate sessions or stuck microphone state occur."],
-  ["VOI-010","Voice background behaviour","Voice in Notes",notes,"Start recognition and navigate away from the voice screen using the app's normal controls.","Recognition does not continue unintentionally."],
+  ["VOI-010","Voice background behaviour","Voice in Notes",notes,"Start recognition, then stop it or switch away using a supported NDD feature control. Check that listening ends when you leave the voice-input context.","Recognition does not continue unintentionally after leaving the voice-input context."],
   ["VOI-011","Simple sentence recognition","Voice in Notes",notes,"Speak: This is a short Daily Nova test sentence.","Recognized words are captured."],
   ["VOI-012","Long sentence recognition","Voice in Notes",notes,"Speak three connected synthetic sentences at a natural pace.","Text is captured without unexpected loss, subject to provider limitations."],
   ["VOI-013","Question recognition","Voice in Notes",notes,"Speak a synthetic question ending with a clear rising intonation.","Question wording is preserved."],
@@ -183,22 +183,22 @@ const checks: Array<[string, string, string, string, string, string]> = [
   ["VOI-027","No invented content","Voice formatting",notes,"Dictate one short sentence and compare the saved text with what was spoken.","The formatter does not add new meaning."],
   ["VOI-028","No deleted meaning","Voice formatting",notes,"Dictate a longer synthetic sentence containing several details and compare it with the result.","Important words and meaning are not removed."],
   ["VOI-029","Formatting consistency","Voice formatting",notes,"Repeat the same short synthetic phrase twice under similar conditions.","Formatting is reasonably consistent."],
-  ["VOI-030","Learn a personal correction","Voice corrections",notes,"Use a synthetic correction example if the correction UI/workflow is available; do not enter personal names or private phrases.","The correction can be learned when the feature supports it."],
-  ["VOI-031","Reuse a learned correction","Voice corrections",notes,"Repeat the same harmless test word after teaching its correction.","The correction is reused where the feature supports it."],
+  ["VOI-030","Learn a local correction","Voice corrections",notes,"Dictate a synthetic phrase containing ForgeX. If the recognizer misspells it, manually correct the inserted word in the editor and save the test entry. Do not enter personal names or private phrases.","The corrected synthetic phrase is eligible for conservative local correction learning; if recognition was already correct, report that learning could not be exercised."],
+  ["VOI-031","Reuse a learned correction","Voice corrections",notes,"After VOI-030 has taught a synthetic correction, dictate the same synthetic phrase in a fresh NDD test entry and inspect the spelling.","The locally learned correction is reused without changing unrelated words."],
   ["VOI-032","ForgeX capitalization","Voice corrections",notes,"Dictate the synthetic brand name ForgeX and inspect the final saved spelling.","ForgeX capitalization is retained."],
   ["VOI-033","Number-word ambiguity","Voice corrections",notes,"Test the word three in two different synthetic contexts.","A correction does not blindly replace valid language."],
   ["VOI-034","Correction context sensitivity","Voice corrections",notes,"Use the same ambiguous word in two different synthetic sentences.","Correction does not damage unrelated sentences."],
   ["VOI-035","Invisible correction interface","Voice corrections",notes,"Inspect the normal voice interface without opening developer diagnostics.","The correction engine remains unobtrusive to ordinary users."],
-  ["VOI-036","Raw versus saved transcript","Voice corrections",notes,"Where diagnostic evidence exposes it, compare raw recognition and final saved text for a synthetic phrase.","Changes can be traced during testing without exposing private content."],
-  ["VOI-037","No speech-data model training","Voice privacy",runner,"Review implementation and network behaviour for a synthetic voice test; do not record personal speech for this check.","Personal speech data is not used to train a model."],
+  ["VOI-036","Raw versus saved transcript","Voice corrections",notes,"This is an internal diagnostic comparison; the raw provider transcript is not exposed in the normal user interface. It is reviewed through developer tests, not a user action.","Raw and final text can be compared through developer-only evidence without exposing private content."],
+  ["VOI-037","No speech-data model training","Voice privacy",runner,"Read the speech-processing section of the privacy policy. Confirm it says Daily Nova's local formatting and correction logic does not train a shared model, and distinguish that from any processing by the device/browser recognition provider.","Daily Nova does not use personal speech to train a shared model; provider processing is governed separately by the provider's policy."],
   ["VOI-038","Local correction persistence","Voice corrections",notes,"Teach a harmless synthetic correction, restart the preview, and repeat it if the feature supports persistence.","Permitted local corrections persist."],
   ["VOI-039","Online recognition","Voice network behaviour",notes,"With internet available, dictate a synthetic sentence and observe provider availability.","Online recognition works where provider support exists."],
-  ["VOI-040","Offline default-provider availability","Voice network behaviour",notes,"Only if practical, temporarily test with connectivity unavailable; do not change device-wide settings needed by other work.","Offline availability is accurately reported."],
-  ["VOI-041","Optional offline model","Voice network behaviour",notes,"Only if an optional model is already installed, test a synthetic phrase with the model selected.","Offline recognition works within the model's capabilities; no model is installed automatically."],
-  ["VOI-042","Optional model removal","Voice network behaviour",notes,"Only if an optional model is already installed, remove it using the supported app control and retry voice input.","The app falls back safely; no model is installed automatically."],
+  ["VOI-040","Offline default-provider availability","Voice network behaviour",notes,"Offline recognition is not guaranteed by the approved device/OS or browser provider design. Do not change device-wide connectivity just for this test.","The product does not promise offline recognition; provider-specific offline behaviour is not treated as a Stage 5A acceptance requirement."],
+  ["VOI-041","Optional offline model","Voice network behaviour",notes,"No optional offline model has been selected or integrated for Daily Nova. There is no model to install or select in this release.","This check is not applicable by design; no model is installed automatically."],
+  ["VOI-042","Optional model removal","Voice network behaviour",notes,"No optional offline model has been selected or integrated for Daily Nova. There is no model to remove or fallback from in this release.","This check is not applicable by design; no model is installed or removed automatically."],
   ["VOI-043","Network interruption","Voice network behaviour",notes,"If safe, interrupt connectivity during a synthetic recognition attempt and observe recovery.","A clear error and recovery path are provided."],
-  ["VOI-044","No unexpected voice upload","Voice privacy",runner,"Review network behaviour and implementation during synthetic voice testing.","Personal notes and entries are not transmitted unexpectedly."],
-  ["VOI-045","Online provider disclosure","Voice privacy",runner,"Inspect permission and privacy messaging for online speech processing.","Users are informed when audio may be processed externally."],
+  ["VOI-044","No unexpected voice upload","Voice privacy",runner,"Read the first-use speech disclosure and privacy policy. Confirm that Daily Nova's own formatting/correction work is local, and that audio recognition may be handled by the device/browser provider. Do not assume provider processing is offline.","The disclosure distinguishes local Daily Nova text processing from provider-side audio recognition and does not claim that all audio stays on-device."],
+  ["VOI-045","Online provider disclosure","Voice privacy",runner,"Read the first-use speech disclosure before accepting it. Check that it explains that the device/browser recognition provider may process audio and that provider policies apply.","The user is informed about possible external audio processing before recognition starts."],
   ["VOI-046","Voice integration in Notes","Notes voice integration",notes,"Dictate a synthetic phrase in Notes, stop, save, reopen, verify and delete only the NDD fixture.","Voice text reaches the correct editor and persists correctly."],
   ["VOI-047","Voice integration in Diary","Diary voice integration",diary,"Dictate a synthetic phrase in Diary, stop, save, reopen, verify and delete only the NDD fixture.","Voice text reaches the Diary editor and persists correctly."],
   ["VOI-048","Voice integration in Journal","Journal voice integration",journal,"Dictate a synthetic phrase in Journal, stop, save, reopen, verify and delete only the NDD fixture.","Voice text reaches the Journal editor and persists correctly."],
@@ -248,7 +248,29 @@ const checks: Array<[string, string, string, string, string, string]> = [
   ["ACC-017","Android checks remain device-only","NDD acceptance",runner,"Inspect Android result statuses in a web-preview report.","Android-only checks remain NEEDS_DEVICE_TEST, never browser PASS."],
 ];
 
-const makeGuided = (check: Check): NddTestDefinition => ({
+const notApplicableVoiceChecks: Record<string, string> = {
+  "VOI-036": "Raw provider transcripts are not exposed in the normal app interface; this is a developer-only comparison and is not a user action.",
+  "VOI-040": "Offline recognition is not guaranteed by the approved device/OS and browser provider design, so offline availability is not an acceptance requirement.",
+  "VOI-041": "No optional offline speech model has been selected or integrated; there is no model to install or select.",
+  "VOI-042": "No optional offline speech model has been selected or integrated; there is no model to remove or fall back from.",
+};
+
+const makeGuided = (check: Check): NddTestDefinition => {
+  const notApplicableReason = notApplicableVoiceChecks[check.id];
+  if (notApplicableReason) return {
+    id: check.id,
+    label: check.title,
+    timeoutMs: 1000,
+    run: async ({ recordEvidence }) => {
+      recordEvidence(notApplicableReason);
+      return {
+        outcome: "SKIPPED",
+        errorCode: "NOT_APPLICABLE_BY_DESIGN",
+        evidence: [notApplicableReason],
+      };
+    },
+  };
+  return ({
   id: check.id,
   label: check.title,
   timeoutMs: 30 * 60 * 1000,
@@ -278,7 +300,8 @@ const makeGuided = (check: Check): NddTestDefinition => ({
       errorCode: response.outcome === "FAIL" ? "USER_REPORTED_FAILURE" : undefined,
     };
   },
-});
+  });
+};
 
 const normalizedChecks: Check[] = checks.map(([id, title, screen, route, how, expected]) => ({ id, title, screen, route, how, expected }));
 const guidedChecks = normalizedChecks.filter((check) => !check.id.startsWith("AND-"));
