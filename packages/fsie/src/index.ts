@@ -31,36 +31,99 @@ export interface FSIEResult {
   appliedCorrections: FSIEAppliedCorrection[];
 }
 
-function formatText(input: string): string {
+const SENTENCE_STARTERS = new Set([
+  "i", "we", "you", "he", "she", "it", "they", "this", "that", "these", "those",
+  "how", "what", "when", "where", "why", "who", "which", "can", "could", "would",
+  "should", "do", "does", "did", "is", "are", "was", "were", "then", "next",
+  "but", "and", "so", "however", "please", "tomorrow", "today",
+]);
+
+const NON_COMMAND_PREDECESSORS = new Set([
+  "a", "an", "the", "this", "that", "each", "every", "one", "another",
+  "long", "short", "whole", "certain", "specific", "historical", "same",
+  "in", "during", "for", "of", "after", "before", "over", "per",
+  "my", "your", "his", "her", "our", "their", "its", "large", "small",
+  "irritable", "sigmoid", "transverse",
+]);
+
+const NON_COMMAND_FOLLOWERS = new Set([
+  "of", "is", "was", "were", "means", "meaning", "symbol", "sign", "word",
+  "mark", "character", "separated", "separates", "cancer", "disease",
+  "screening", "oscopy", "drama", "point", "period",
+]);
+
+type PunctuationKind = "sentence" | "comma" | "separator";
+
+function shouldConvertPunctuation(
+  source: string,
+  offset: number,
+  phraseLength: number,
+  kind: PunctuationKind,
+): boolean {
+  const before = source.slice(0, offset).trimEnd();
+  const after = source.slice(offset + phraseLength).trimStart();
+  const previousWord = before.match(/[a-z]+(?:['’][a-z]+)?$/i)?.[0]?.toLowerCase();
+  const nextWord = after.match(/^[a-z]+(?:['’][a-z]+)?/i)?.[0]?.toLowerCase();
+
+  if (!previousWord || NON_COMMAND_PREDECESSORS.has(previousWord)) return false;
+  if (nextWord && NON_COMMAND_FOLLOWERS.has(nextWord)) return false;
+
+  if (kind === "comma") {
+    // A spoken comma normally separates two phrases. Do not turn a lone
+    // mention such as "the comma" or "comma separated values" into punctuation.
+    return !after || !!nextWord;
+  }
+
+  if (kind === "separator") {
+    // Colon and semicolon commands should have content on both sides, unless
+    // they clearly close the dictated sentence.
+    return !after || !!nextWord;
+  }
+
+  // "Period", "question mark", and "exclamation mark" are commands only at
+  // a clear sentence boundary. Ordinary noun phrases are preserved.
+  return !after || (!!nextWord && SENTENCE_STARTERS.has(nextWord));
+}
+
+function replaceSpokenPunctuation(
+  input: string,
+  pattern: RegExp,
+  punctuation: string,
+  kind: PunctuationKind,
+): string {
+  return input.replace(pattern, (match, offset: number, source: string) =>
+    shouldConvertPunctuation(source, offset, match.length, kind) ? punctuation : match
+  );
+}
+
+/** Format dictated text without paraphrasing or inventing content. */
+export function formatSpeechText(input: string): string {
   if (!input) return input;
   let text = input.trim();
   if (!text) return text;
 
-  // Convert spoken punctuation using word boundaries, without rephrasing.
-  text = text.replace(/\b(full stop|period)\b/gi, ".");
-  text = text.replace(/\bcomma\b/gi, ",");
-  text = text.replace(/\bquestion mark\b/gi, "?");
-  text = text.replace(/\bexclamation (mark|point)\b/gi, "!");
-  text = text.replace(/\bcolon\b/gi, ":");
-  text = text.replace(/\bsemicolon\b/gi, ";");
+  text = replaceSpokenPunctuation(text, /\b(full stop|period)\b/gi, ".", "sentence");
+  text = replaceSpokenPunctuation(text, /\bcomma\b/gi, ",", "comma");
+  text = replaceSpokenPunctuation(text, /\bquestion mark\b/gi, "?", "sentence");
+  text = replaceSpokenPunctuation(text, /\bexclamation (?:mark|point)\b/gi, "!", "sentence");
+  text = replaceSpokenPunctuation(text, /\bcolon\b/gi, ":", "separator");
+  text = replaceSpokenPunctuation(text, /\bsemicolon\b/gi, ";", "separator");
 
-  // Convert spoken layout commands.
+  // Convert explicit layout commands, not ordinary mentions of a new line.
   text = text.replace(/\bnew paragraph\b/gi, "\n\n");
   text = text.replace(/\b(new line|next line)\b/gi, "\n");
 
-  // Normalise spacing while preserving deliberate line breaks.
   text = text.replace(/[ \t]+/g, " ");
   text = text.replace(/\s+([,.!?;:])/g, "$1");
   text = text.replace(/([,.!?;:])(?=[^\s\n])/g, "$1 ");
   text = text.replace(/\n{3,}/g, "\n\n");
   text = text.split("\n").map((line) => line.trim()).join("\n").trim();
 
-  // Capitalise sentence starts and the standalone first-person pronoun.
   text = text.replace(/(^|[.!?]\s+|\n+)([a-z])/g, (_match, prefix: string, letter: string) => prefix + letter.toUpperCase());
   text = text.replace(/\bi\b/g, "I");
   text = text.replace(/\bi'(m|ve|ll|d|re)\b/gi, (_match, suffix: string) => "I'" + suffix.toLowerCase());
 
-  // A paragraph break ends the preceding sentence; a single line break does not.
+  // A paragraph break closes the preceding sentence.
   text = text.replace(/([A-Za-z0-9])\n\n/g, "$1.\n\n");
   if (/[A-Za-z0-9]$/.test(text)) text += ".";
   return text;
@@ -100,7 +163,7 @@ function applyExplicitCorrections(
  * provided correction mappings. Unrecognised or uncertain words are preserved.
  */
 export function processSpeechText(input: string, options: FSIEOptions = {}): FSIEResult {
-  const formatted = options.format === false ? input : formatText(input);
+  const formatted = options.format === false ? input : formatSpeechText(input);
   const corrected = applyExplicitCorrections(formatted, options.corrections ?? []);
   return { text: corrected.text, appliedCorrections: corrected.appliedCorrections };
 }

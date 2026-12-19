@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { storage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
+import { insertSpeechAtRange } from "@/lib/speech-insertion";
 import { recordCorrection, suggestFromLearning, type EntryType } from "@/lib/quick-capture-learning";
 import { haptics } from "@/lib/haptics";
 import { parseTaskReminder, scheduleTaskNotifications } from "@/lib/task-reminders";
@@ -72,7 +73,19 @@ const QuickCapture = () => {
     setText((prev) => (prev ? `${prev} ${transcript}` : transcript).trim());
     setAutoDetected(true);
   };
-  const speech = useSpeechRecognition({ onResult: handleSpeechResult, getCurrentText: () => text });
+  const speech = useSpeechRecognition({
+    onResult: handleSpeechResult,
+    getCurrentText: () => text,
+    getInsertionRange: () => {
+      const editor = textareaRef.current;
+      const length = text.length;
+      return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
+    },
+    onResultAtRange: (transcript, range) => {
+      setText((prev) => insertSpeechAtRange(prev, transcript, range));
+      setAutoDetected(true);
+    },
+  });
   const { learnCorrections } = speech;
 
   useEffect(() => {

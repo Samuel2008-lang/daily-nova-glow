@@ -3,21 +3,75 @@ export interface SpeechInsertionRange {
   end: number;
 }
 
-/** Insert dictated text at the caret or selection captured when recording began. */
-export function insertSpeechAtRange(
+export interface SpeechInsertion {
+  /** Complete editor value that the insertion helper would produce. */
+  value: string;
+  /** Exact range occupied by dictated text inside value. */
+  insertedStart: number;
+  insertedEnd: number;
+  /** Text outside the dictated range; both sides must remain intact to learn. */
+  prefix: string;
+  suffix: string;
+  transcript: string;
+}
+
+/** Build a safe insertion and retain its exact editor range for later correction learning. */
+export function buildSpeechInsertion(
   currentText: string,
   transcript: string,
   range: SpeechInsertionRange,
-): string {
+): SpeechInsertion {
   const spoken = transcript.trim();
-  if (!spoken) return currentText;
+  if (!spoken) {
+    return {
+      value: currentText,
+      insertedStart: 0,
+      insertedEnd: 0,
+      prefix: currentText,
+      suffix: "",
+      transcript: "",
+    };
+  }
 
   const start = Math.max(0, Math.min(currentText.length, Math.min(range.start, range.end)));
   const end = Math.max(start, Math.min(currentText.length, Math.max(range.start, range.end)));
   const before = currentText.slice(0, start);
   const after = currentText.slice(end);
   const needsLeadingSpace = before.length > 0 && !/\s$/.test(before) && /^[\p{L}\p{N}]/u.test(spoken);
-  const needsTrailingSpace = after.length > 0 && !/^\s/.test(after) && /[\p{L}\p{N}]$/u.test(spoken) && /^[\p{L}\p{N}]/u.test(after);
+  const needsTrailingSpace = after.length > 0 && !/^\s/.test(after) && !/\s$/.test(spoken) && /^[\p{L}\p{N}]/u.test(after);
+  const insertedStart = before.length + (needsLeadingSpace ? 1 : 0);
+  const insertedEnd = insertedStart + spoken.length;
+  const value = before + (needsLeadingSpace ? " " : "") + spoken + (needsTrailingSpace ? " " : "") + after;
 
-  return before + (needsLeadingSpace ? " " : "") + spoken + (needsTrailingSpace ? " " : "") + after;
+  return {
+    value,
+    insertedStart,
+    insertedEnd,
+    prefix: value.slice(0, insertedStart),
+    suffix: value.slice(insertedEnd),
+    transcript: spoken,
+  };
+}
+
+/**
+ * Extract only the dictated region from the final editor value.
+ * If text outside that region changed, return null and skip learning.
+ */
+export function extractSpeechInsertion(
+  finalText: string,
+  insertion: SpeechInsertion,
+): string | null {
+  if (!finalText.startsWith(insertion.prefix) || !finalText.endsWith(insertion.suffix)) return null;
+  const end = finalText.length - insertion.suffix.length;
+  if (end < insertion.prefix.length) return null;
+  return finalText.slice(insertion.prefix.length, end);
+}
+
+/** Insert dictated text at the caret or selection captured when recording began. */
+export function insertSpeechAtRange(
+  currentText: string,
+  transcript: string,
+  range: SpeechInsertionRange,
+): string {
+  return buildSpeechInsertion(currentText, transcript, range).value;
 }

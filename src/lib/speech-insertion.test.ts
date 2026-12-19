@@ -1,23 +1,70 @@
 import { describe, expect, it } from "bun:test";
-import { insertSpeechAtRange } from "./speech-insertion";
+import { isSafeSpeechCorrectionCandidate } from "./speech-corrections";
+import {
+  buildSpeechInsertion,
+  extractSpeechInsertion,
+  insertSpeechAtRange,
+} from "./speech-insertion";
 
 describe("insertSpeechAtRange", () => {
   it("inserts at the captured caret instead of appending", () => {
-    expect(insertSpeechAtRange("hello world", "beautiful", { start: 6, end: 6 })).toBe("hello beautiful world");
+    expect(insertSpeechAtRange("hello world", "beautiful", { start: 6, end: 6 }))
+      .toBe("hello beautiful world");
   });
-  it("replaces the selection captured when recording started", () => {
-    expect(insertSpeechAtRange("hello old world", "new", { start: 6, end: 9 })).toBe("hello new world");
+
+  it("replaces the selection captured when recording began", () => {
+    expect(insertSpeechAtRange("hello old world", "new", { start: 6, end: 9 }))
+      .toBe("hello new world");
   });
+
   it("adds a word boundary at the end of a word", () => {
-    expect(insertSpeechAtRange("hello", "world", { start: 5, end: 5 })).toBe("hello world");
+    expect(insertSpeechAtRange("hello", "world", { start: 5, end: 5 }))
+      .toBe("hello world");
   });
+
   it("does not add spaces around punctuation", () => {
-    expect(insertSpeechAtRange("Hello world", ",", { start: 5, end: 5 })).toBe("Hello, world");
+    expect(insertSpeechAtRange("Hello world", ",", { start: 5, end: 5 }))
+      .toBe("Hello, world");
   });
+
   it("clamps a stale selection safely when text length changes", () => {
     expect(insertSpeechAtRange("abc", "x", { start: 50, end: 70 })).toBe("abc x");
   });
+
   it("leaves the editor unchanged for an empty transcript", () => {
     expect(insertSpeechAtRange("hello", "  ", { start: 2, end: 2 })).toBe("hello");
+  });
+});
+
+describe("speech insertion correction boundaries", () => {
+  it("extracts edits from only the exact dictated range", () => {
+    const insertion = buildSpeechInsertion("Keep this text", "hello forgex today.", { start: 5, end: 5 });
+    expect(insertion.value).toBe("Keep hello forgex today. this text");
+    expect(extractSpeechInsertion("Keep Hello ForgeX today. this text", insertion))
+      .toBe("Hello ForgeX today.");
+  });
+
+  it("allows edits inside the dictated range while preserving surrounding anchors", () => {
+    const insertion = buildSpeechInsertion("before after", "hello forgex", { start: 7, end: 7 });
+    expect(extractSpeechInsertion("before Hello ForgeX after", insertion)).toBe("Hello ForgeX");
+  });
+
+  it("rejects learning when surrounding editor text changed", () => {
+    const insertion = buildSpeechInsertion("before after", "hello forgex", { start: 7, end: 7 });
+    expect(extractSpeechInsertion("changed Hello ForgeX after", insertion)).toBeNull();
+  });
+
+  it("rejects appended manual words through the conservative correction gate", () => {
+    const insertion = buildSpeechInsertion("", "hello forgex today.", { start: 0, end: 0 });
+    const edited = extractSpeechInsertion("Hello ForgeX today and extra words.", insertion);
+    expect(edited).toBe("Hello ForgeX today and extra words.");
+    expect(isSafeSpeechCorrectionCandidate("Hello forgex today.", edited ?? "", "")).toBe(false);
+  });
+
+  it("does not learn from a same-length rewrite without a stable word anchor", () => {
+    const insertion = buildSpeechInsertion("", "alpha beta gamma", { start: 0, end: 0 });
+    const edited = extractSpeechInsertion("one two three", insertion);
+    expect(edited).toBe("one two three");
+    expect(isSafeSpeechCorrectionCandidate("alpha beta gamma", edited ?? "", "")).toBe(false);
   });
 });

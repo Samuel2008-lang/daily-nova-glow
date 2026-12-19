@@ -4,6 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
 import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
+import { buildSpeechInsertion, extractSpeechInsertion, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 
 function confirmSpeechProcessingDisclosure(): boolean {
@@ -37,10 +38,23 @@ interface UseSpeechRecognitionProps {
   autoEnhance?: boolean;
   context?: string;
   getCurrentText?: () => string;
-  getInsertionRange?: () => { start: number; end: number };
-  onResultAtRange?: (transcript: string, range: { start: number; end: number }) => void;
+  getInsertionRange?: () => SpeechInsertionRange;
+  onResultAtRange?: (transcript: string, range: SpeechInsertionRange) => void;
 }
 
+interface PendingSpeechCorrection { transcript: string; insertion: SpeechInsertion; }
+function getCapturedRange(initialText: string, getRange?: () => SpeechInsertionRange): SpeechInsertionRange {
+  const length = initialText.length;
+  const range = getRange?.() ?? { start: length, end: length };
+  return { start: Math.max(0, Math.min(length, range.start)), end: Math.max(0, Math.min(length, range.end)) };
+}
+async function learnFromSavedInsertion(pending: PendingSpeechCorrection[], finalText: string): Promise<void> {
+  if (pending.length !== 1) return;
+  const item = pending[0];
+  const editedSegment = extractSpeechInsertion(finalText, item.insertion);
+  if (editedSegment === null || !isSafeSpeechCorrectionCandidate(item.transcript, editedSegment, "")) return;
+  for (const fix of extractCorrections(item.transcript, editedSegment)) await recordSpeechCorrection(fix.heard, fix.corrected);
+}
 type BrowserSpeechResult = { isFinal: boolean; 0: { transcript: string } };
 type BrowserSpeechEvent = { results: ArrayLike<BrowserSpeechResult> };
 type BrowserSpeechErrorEvent = { error: string };
@@ -65,12 +79,12 @@ type SpeechRecognitionWindow = Window & {
 /**
  * Native speech recognition using @capacitor-community/speech-recognition
  */
-const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => { start: number; end: number }, onResultAtRange?: (text: string, range: { start: number; end: number }) => void) => {
+const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => SpeechInsertionRange, onResultAtRange?: (text: string, range: SpeechInsertionRange) => void) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const { toast } = useToast();
   const accumulatedRef = useRef<string>("");
-  const emittedRef = useRef<string[]>([]);
+  const emittedRef = useRef<PendingSpeechCorrection[]>([]);
   const initialContentRef = useRef("");
   const getCurrentTextRef = useRef(getCurrentText);
   getCurrentTextRef.current = getCurrentText;
@@ -79,53 +93,58 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
   const listenerCleanupRef = useRef<(() => void) | null>(null);
   const stopFallbackRef = useRef<number | null>(null);
-  const stoppedRef = useRef(false);
   const finalizedRef = useRef(false);
 
-  // Compare what the mic produced with what the user finally saved, so the
-  // personal corrections dictionary learns their own names, slang and spelling.
   const learnCorrections = useCallback(async (finalText: string) => {
-    const segments = emittedRef.current;
+    const pending = emittedRef.current;
     emittedRef.current = [];
-    if (segments.length !== 1 || !isSafeSpeechCorrectionCandidate(segments[0], finalText, initialContentRef.current)) return;
-    for (const fix of extractCorrections(segments[0], finalText)) {
-      await recordSpeechCorrection(fix.heard, fix.corrected);
-    }
+    await learnFromSavedInsertion(pending, finalText);
   }, []);
 
   const finalize = useCallback(async () => {
     if (finalizedRef.current) return;
     finalizedRef.current = true;
-    if (stopFallbackRef.current) {
+    if (stopFallbackRef.current !== null) {
       window.clearTimeout(stopFallbackRef.current);
       stopFallbackRef.current = null;
     }
+    listenerCleanupRef.current?.();
+    listenerCleanupRef.current = null;
     const raw = accumulatedRef.current.trim();
     accumulatedRef.current = "";
     recordingState.set(false);
     if (raw) {
-      const processed = await processWithFSIE(raw);
-      emittedRef.current.push(processed);
-      const range = capturedInsertionRangeRef.current;
-      if (range && onResultAtRange) onResultAtRange(processed, range);
+      let processed = raw;
+      try {
+        processed = await processWithFSIE(raw);
+      } catch (error) {
+        console.error("Speech text processing failed:", error);
+        toast({ title: "Text formatting unavailable", description: "Your recognised words were kept without automatic formatting.", variant: "destructive" });
+      }
+      const initialText = initialContentRef.current;
+      const range = capturedInsertionRangeRef.current ?? { start: initialText.length, end: initialText.length };
+      const insertion = buildSpeechInsertion(initialText, processed, range);
+      emittedRef.current = [{ transcript: processed, insertion }];
+      if (onResultAtRange) onResultAtRange(processed, range);
       else onResult(processed);
-      capturedInsertionRangeRef.current = null;
     }
+    capturedInsertionRangeRef.current = null;
     setIsListening(false);
     setIsProcessing(false);
-  }, [onResult, onResultAtRange]);
+  }, [onResult, onResultAtRange, toast]);
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
+    if (isListening || isProcessing) return;
     if (!confirmSpeechProcessingDisclosure()) return;
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
-    const capturedRange = getInsertionRangeRef.current?.();
-    const contentLength = initialContentRef.current.length;
-    capturedInsertionRangeRef.current = capturedRange ? { start: Math.max(0, Math.min(contentLength, capturedRange.start)), end: Math.max(0, Math.min(contentLength, capturedRange.end)) } : { start: contentLength, end: contentLength };
+    capturedInsertionRangeRef.current = getCapturedRange(initialContentRef.current, getInsertionRangeRef.current);
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
 
       const { available } = await SpeechRecognition.available();
       if (!available) {
+        finalizedRef.current = true;
+        capturedInsertionRangeRef.current = null;
         toast({ title: "Not supported", description: "Speech recognition not available on this device.", variant: "destructive" });
         return;
       }
@@ -133,15 +152,16 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       const currentPerms = await SpeechRecognition.checkPermissions();
       if (currentPerms.speechRecognition !== "granted") {
         const perms = await SpeechRecognition.requestPermissions();
-        if (perms.speechRecognition === "denied") {
-          toast({ title: "Permission denied", description: "Please allow microphone access in your device settings.", variant: "destructive" });
+        if (perms.speechRecognition !== "granted") {
+          finalizedRef.current = true;
+          capturedInsertionRangeRef.current = null;
+          toast({ title: "Microphone permission unavailable", description: "Voice input cannot start without speech-recognition permission. Other app features remain available.", variant: "destructive" });
           return;
         }
       }
 
       accumulatedRef.current = "";
       emittedRef.current = [];
-      stoppedRef.current = false;
       finalizedRef.current = false;
       if (stopFallbackRef.current) window.clearTimeout(stopFallbackRef.current);
       setIsListening(true);
@@ -155,7 +175,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           if (text) accumulatedRef.current = text;
         });
         const stateListener = await SpeechRecognition.addListener("listeningState", (data: { status?: "started" | "stopped" }) => {
-          if (data.status === "stopped" && stoppedRef.current) finalize();
+          if (data.status === "stopped") void finalize();
         });
         listenerCleanupRef.current?.();
         listenerCleanupRef.current = () => {
@@ -164,40 +184,48 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
         };
         await SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false });
       } catch (err) {
-        if (!stoppedRef.current) console.error("Native speech error:", err);
+        listenerCleanupRef.current?.();
+        listenerCleanupRef.current = null;
+        finalizedRef.current = true;
+        recordingState.set(false);
+        setIsListening(false);
+        setIsProcessing(false);
+        console.error("Native speech start failed:", err);
+        toast({ title: "Could not start voice input", description: "The device speech-recognition service could not start. Please try again.", variant: "destructive" });
       }
     } catch (error) {
-      console.error("Native speech error:", error);
+      finalizedRef.current = true;
+      capturedInsertionRangeRef.current = null;
+      listenerCleanupRef.current?.();
+      listenerCleanupRef.current = null;
+      console.error("Native speech setup failed:", error);
       setIsListening(false);
       setIsProcessing(false);
       recordingState.set(false);
-      toast({ title: "Error", description: "Speech recognition failed.", variant: "destructive" });
+      toast({ title: "Voice input unavailable", description: "Daily Nova could not access the device speech-recognition service.", variant: "destructive" });
     }
-  }, [toast, finalize]);
+  }, [isListening, isProcessing, toast, finalize]);
 
   const stopListening = useCallback(async () => {
     if (finalizedRef.current) return;
-    stoppedRef.current = true;
     recordingState.set(false);
     setIsListening(false);
     setIsProcessing(true);
-    if (stopFallbackRef.current) window.clearTimeout(stopFallbackRef.current);
-    stopFallbackRef.current = window.setTimeout(() => finalize(), 900);
+    if (stopFallbackRef.current !== null) window.clearTimeout(stopFallbackRef.current);
+    // Wait for the native plugin's stopped event so its final partial result can arrive.
+    stopFallbackRef.current = window.setTimeout(() => void finalize(), 1600);
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
       await SpeechRecognition.stop();
-    } catch { /* Speech recognition may already be stopped or unavailable. */ }
-    window.setTimeout(() => {
-      listenerCleanupRef.current?.();
-      listenerCleanupRef.current = null;
-      finalize();
-    }, 120);
+    } catch (error) {
+      console.warn("Native speech stop reported an error; waiting for safe finalization.", error);
+    }
   }, [finalize]);
 
   useEffect(() => () => {
-    stoppedRef.current = true;
     recordingState.set(false);
-    if (stopFallbackRef.current) window.clearTimeout(stopFallbackRef.current);
+    finalizedRef.current = true;
+    if (stopFallbackRef.current !== null) window.clearTimeout(stopFallbackRef.current);
     listenerCleanupRef.current?.();
     listenerCleanupRef.current = null;
     (async () => {
@@ -211,7 +239,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   return { isListening, isProcessing, isSupported: true, startListening, stopListening, learnCorrections };
 };
 
-const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => { start: number; end: number }, onResultAtRange?: (text: string, range: { start: number; end: number }) => void) => {
+const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => SpeechInsertionRange, onResultAtRange?: (text: string, range: SpeechInsertionRange) => void) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSupported] = useState(() => {
@@ -221,13 +249,12 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   });
   const { toast } = useToast();
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
-  const stoppedByUserRef = useRef(false);
   const processedRef = useRef(false);
   const stopFallbackRef = useRef<number | null>(null);
   const fullTranscriptRef = useRef<string>("");
   const latestInterimRef = useRef<string>("");
   const capturedIndicesRef = useRef<Set<number>>(new Set());
-  const emittedRef = useRef<string[]>([]);
+  const emittedRef = useRef<PendingSpeechCorrection[]>([]);
   const initialContentRef = useRef("");
   const getCurrentTextRef = useRef(getCurrentText);
   getCurrentTextRef.current = getCurrentText;
@@ -235,21 +262,16 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   getInsertionRangeRef.current = getInsertionRange;
   const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
 
-  // Compare what the mic produced with what the user finally saved, so the
-  // personal corrections dictionary learns their own names, slang and spelling.
   const learnCorrections = useCallback(async (finalText: string) => {
-    const segments = emittedRef.current;
+    const pending = emittedRef.current;
     emittedRef.current = [];
-    if (segments.length !== 1 || !isSafeSpeechCorrectionCandidate(segments[0], finalText, initialContentRef.current)) return;
-    for (const fix of extractCorrections(segments[0], finalText)) {
-      await recordSpeechCorrection(fix.heard, fix.corrected);
-    }
+    await learnFromSavedInsertion(pending, finalText);
   }, []);
 
   const emitAndReset = useCallback(async () => {
     if (processedRef.current) return;
     processedRef.current = true;
-    if (stopFallbackRef.current) {
+    if (stopFallbackRef.current !== null) {
       window.clearTimeout(stopFallbackRef.current);
       stopFallbackRef.current = null;
     }
@@ -261,18 +283,31 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     recordingState.set(false);
     if (!text) {
       setIsProcessing(false);
+      capturedInsertionRangeRef.current = null;
+      recognitionRef.current = null;
       return;
     }
-    setIsProcessing(false);
-    const finalText = await processWithFSIE(text);
-    emittedRef.current.push(finalText);
-    const range = capturedInsertionRangeRef.current;
-    if (range && onResultAtRange) onResultAtRange(finalText, range);
+    recognitionRef.current = null;
+    setIsProcessing(true);
+    let finalText = text;
+    try {
+      finalText = await processWithFSIE(text);
+    } catch (error) {
+      console.error("Speech text processing failed:", error);
+      toast({ title: "Text formatting unavailable", description: "Your recognised words were kept without automatic formatting.", variant: "destructive" });
+    }
+    const initialText = initialContentRef.current;
+    const range = capturedInsertionRangeRef.current ?? { start: initialText.length, end: initialText.length };
+    const insertion = buildSpeechInsertion(initialText, finalText, range);
+    emittedRef.current = [{ transcript: finalText, insertion }];
+    if (onResultAtRange) onResultAtRange(finalText, range);
     else onResult(finalText);
     capturedInsertionRangeRef.current = null;
-  }, [onResult, onResultAtRange]);
+    setIsProcessing(false);
+  }, [onResult, onResultAtRange, toast]);
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
+    if (isListening || isProcessing) return;
     if (!isSupported) {
       toast({ title: "Not supported", description: "Speech recognition is not supported in your browser.", variant: "destructive" });
       return;
@@ -280,16 +315,13 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
 
     if (!confirmSpeechProcessingDisclosure()) return;
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
-    const capturedRange = getInsertionRangeRef.current?.();
-    const contentLength = initialContentRef.current.length;
-    capturedInsertionRangeRef.current = capturedRange ? { start: Math.max(0, Math.min(contentLength, capturedRange.start)), end: Math.max(0, Math.min(contentLength, capturedRange.end)) } : { start: contentLength, end: contentLength };
+    capturedInsertionRangeRef.current = getCapturedRange(initialContentRef.current, getInsertionRangeRef.current);
 
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
     capturedIndicesRef.current.clear();
     emittedRef.current = [];
     processedRef.current = false;
-    stoppedByUserRef.current = false;
 
     const speechWindow = window as SpeechRecognitionWindow;
     const SR = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
@@ -319,26 +351,27 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     };
 
     recognition.onend = () => {
-      if (stoppedByUserRef.current) emitAndReset();
+      // Providers can end automatically after silence or network interruption.
+      void emitAndReset();
     };
 
     recognition.onerror = (event: BrowserSpeechErrorEvent) => {
       if (event.error === "not-allowed") {
-        stoppedByUserRef.current = true;
         toast({ title: "Microphone denied", description: "Allow microphone access in browser settings.", variant: "destructive" });
         emitAndReset();
         return;
       }
-      
-      if (event.error === "no-speech" || event.error === "audio-capture" || event.error === "network") {
-        if (stoppedByUserRef.current) emitAndReset();
-        return;
-      }
-      
-      if (event.error !== "aborted") {
+      if (event.error === "no-speech") {
+        toast({ title: "No speech detected", description: "Try again and speak after the microphone starts." });
+      } else if (event.error === "audio-capture") {
+        toast({ title: "Microphone unavailable", description: "The browser could not access a microphone. Check its connection and permission.", variant: "destructive" });
+      } else if (event.error === "network") {
+        toast({ title: "Speech service unavailable", description: "The browser speech service could not connect. Try again when it is available.", variant: "destructive" });
+      } else if (event.error !== "aborted" && event.error !== "not-allowed") {
         console.error("Speech recognition error:", event.error);
+        toast({ title: "Voice input stopped", description: "The browser speech service ended unexpectedly. Please try again.", variant: "destructive" });
       }
-      emitAndReset();
+      void emitAndReset();
     };
 
     try {
@@ -347,14 +380,18 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       toast({ title: "Listening…", description: "Tap the mic again when you're done." });
     } catch (error) {
       console.error("Error starting recognition:", error);
+      processedRef.current = true;
+      recognitionRef.current = null;
+      capturedInsertionRangeRef.current = null;
       setIsListening(false);
-      toast({ title: "Error", description: "Failed to start speech recognition.", variant: "destructive" });
+      setIsProcessing(false);
+      recordingState.set(false);
+      toast({ title: "Could not start voice input", description: "The browser speech service could not start. Please try again.", variant: "destructive" });
     }
-  }, [isSupported, toast, emitAndReset]);
+  }, [isListening, isProcessing, isSupported, toast, emitAndReset]);
 
   const stopListening = useCallback(() => {
     if (processedRef.current) return;
-    stoppedByUserRef.current = true;
     recordingState.set(false);
     setIsListening(false);
     setIsProcessing(true);
@@ -363,20 +400,20 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       try { inst.stop(); } catch { /* The recognition engine may already have stopped. */ }
       // Hard fallback: if onend never fires (happens in some Android WebViews),
       // force-finalize after 600ms so the mic toggle is never stuck on "Listening…".
-      if (stopFallbackRef.current) window.clearTimeout(stopFallbackRef.current);
+      if (stopFallbackRef.current !== null) window.clearTimeout(stopFallbackRef.current);
       stopFallbackRef.current = window.setTimeout(() => {
         try { inst.abort(); } catch { /* The recognition engine may already have stopped. */ }
-        emitAndReset();
-      }, 900);
+        void emitAndReset();
+      }, 1600);
     } else {
       emitAndReset();
     }
   }, [emitAndReset]);
 
   useEffect(() => () => {
-    stoppedByUserRef.current = true;
+    processedRef.current = true;
     recordingState.set(false);
-    if (stopFallbackRef.current) window.clearTimeout(stopFallbackRef.current);
+    if (stopFallbackRef.current !== null) window.clearTimeout(stopFallbackRef.current);
     const inst = recognitionRef.current;
     if (inst) {
       try { inst.abort(); } catch { /* The recognition engine may already have stopped. */ }
