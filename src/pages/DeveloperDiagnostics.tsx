@@ -458,7 +458,13 @@ const DeveloperDiagnostics = () => {
 
   const startSuite = async (suiteId: NddSuiteId) => {
     if (isExecuting) return;
-    if (suiteId === "stage-5a-voice" && !phaseOnePassed) return;
+    if (suiteId === "stage-5a-voice") {
+      const priorSession = loadNddSession();
+      const priorResults = priorSession?.results.filter((result) => automatedVisibleWebTests.some((test) => test.id === result.testId)) ?? [];
+      const priorPhaseOnePassed = priorResults.length === automatedVisibleWebTests.length
+        && priorResults.every((result) => result.outcome === "PASS");
+      if (!priorPhaseOnePassed) return;
+    }
     controllerRef.current = null;
     const runner = createRunner(mode, suiteId);
     controllerRef.current = runner;
@@ -542,7 +548,7 @@ const DeveloperDiagnostics = () => {
   const isPaused = session?.state === "paused";
   const isTerminal = session && ["completed", "failed", "interrupted"].includes(session.state);
   const progress = Math.min(Math.max(results.length, session?.nextTestIndex ?? 0), activeTests.length);
-  const stage5aReady = phaseOnePassed && stage5aResults.length === 0;
+  const stage5aReady = phaseOnePassed && stage5aResults.length === 0 && activeSuiteId !== "stage-5a-voice";
   const phaseGroups = nddPhaseGroups.map((group) => ({
     ...group,
     status: group.id === "phase-1-automated-web"
