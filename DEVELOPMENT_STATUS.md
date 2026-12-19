@@ -185,3 +185,8 @@ The staged NDD UI and runner are on `setup/development-workspaces`, commit `571f
 Repair in progress: Phase 1 recognition now also checks the actual Phase 1 test IDs in persisted results/current test, not only the optional suite metadata. Progress is based on the filtered Phase 1 result count. The Playwright regression now separately asserts that the first Habit result was persisted before checking the visible counter. Recovery test coverage also verifies the first persisted result ID.
 
 The 231-entry catalogue remains grouped as 7 automated visible web checks, 20 original guided checks, 193 additional guided checks, and 11 Android-only checks. Only Phase 1 is active. Later phases remain deferred until the preceding phase is accepted. Stage A remains **BLOCKED / NOT VERIFIED** pending runner-backed CI and latest preview inspection. No APK, merge to `main`, or production release. Preserve **CDD, CDD and BDD**.
+
+### 2026-12-19 — Phase 1 progress rendering follow-up
+- The NDD Phase 1 progress indicator now uses the persisted Phase 1 session cursor as a lower bound alongside the count of Phase 1 result records, capped at the seven-test suite size. Result rows remain filtered by the Phase 1 test IDs.
+- The progress element exposes the stable `ndd-progress` test hook and polite live-region announcement. Playwright runner and recovery assertions now target that hook instead of relying on an unscoped text locator.
+- This is a regression repair, not a verification pass. Phase 1 remains blocked until the latest full CI run passes and the matching Cloudflare preview is inspected. No user testing is requested yet.
