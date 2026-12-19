@@ -1,6 +1,6 @@
 # Daily Nova — Development Status
 
-Last updated: 2026-12-16
+Last updated: 2026-12-19
 Repository: Samuel2008-lang/daily-nova-glow
 Active branch: `setup/development-workspaces`
 Milestone: **Product Phase 5 / Engineering Stage 5 Part B — Nova Developer Diagnostics (NDD)**
@@ -149,16 +149,16 @@ Stage A remains **BLOCKED / NOT VERIFIED**. The latest detailed runner-backed te
 
 Added `src/lib/ndd/guided-checks.ts` with 20 guided checks covering Tasks, Habits, Notes, Diary, Journal, voice input/formatting/corrections and unified search. Added a persistent in-app guided prompt overlay in `src/App.tsx`. The prompt names the current screen, provides numbered instructions and expected outcome, and collects It worked / It didn't work / Can't complete plus optional short feedback. The user remains in the web preview; no browser notification permission is requested automatically.
 
-The five existing visible UI workflows remain automated. The catalog now has 27 entries total: 5 automated visible workflows, 20 guided checks, 2 Android-only checks. User-confirmed outcomes are not independent browser proof. Updated Playwright runner coverage to exercise the guided prompt and mark the manual checks skipped in unattended CI.
+Historical checkpoint superseded on 2026-12-19: the complete user-supplied Parts 1–6 catalog is now integrated, with 231 entries. See docs/NDD_COMPLETE_TEST_CATALOG.md for the current catalogue and boundaries.
 
-**Verification status: PENDING.** This change has not yet passed a runner-backed CI run or manual preview session. GitHub Actions may still be blocked by the previously confirmed account billing/spending restriction. Stage A remains BLOCKED / NOT VERIFIED. No APK, merge to main or production deployment.
+Historical verification note superseded. Latest full-catalog CI and Cloudflare preview workflows have been triggered; inspect their current run status before claiming verification. Stage A remains BLOCKED / NOT VERIFIED until the latest runs pass and the preview is manually inspected.
 
 
 ## 2026-12-19 — Stage A Part 6 word-count checks
 
 Added two automated visible NDD workflows: `WEB-DIARY-WORDCOUNT-001` and `WEB-JOURNAL-WORDCOUNT-001`. Each checks an initial zero count and verifies that a synthetic four-word entry remains four words when separated by repeated spaces, a blank line and a tab. The tests inspect the visible stats value and matching NDD-only saved record, then clean the fixture in `finally`. Stable `data-testid` selectors were added to the two visible word-count values.
 
-The runner catalogue now contains 29 entries: 7 automated web checks, 20 guided checks and 2 Android-only checks. The latest branch build and Cloudflare preview deployment succeeded on code head `88f58c7e7a4c394699097e556651e75e91d96042`; the full CI browser smoke tests were still running at the time of this note. Stage A remains BLOCKED / NOT VERIFIED until full CI completes successfully and preview interaction is checked. Preserve **CDD, CDD and BDD**. No APK, merge to `main`, or production release.
+Historical 29-entry checkpoint superseded by the 231-entry catalog recorded below. The current full-catalog verification status is recorded in the latest section.
 
 
 ## 2026-12-19 — Full NDD checklist added
