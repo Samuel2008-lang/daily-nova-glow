@@ -482,7 +482,12 @@ const DeveloperDiagnostics = () => {
   const skipped = results.filter((item) => ["SKIPPED", "STOPPED_BY_USER", "INTERRUPTED"].includes(item.outcome)).length;
   const isPaused = session?.state === "paused";
   const isTerminal = session && ["completed", "failed", "interrupted"].includes(session.state);
-  const progress = Math.min(results.length, tests.length);
+  // The persisted cursor is authoritative for the active Phase 1 runner.
+  // Result rows remain separately filtered by Phase 1 test IDs so earlier
+  // suites cannot inflate this phase's progress.
+  const progress = isPhaseOneSession
+    ? Math.min(Math.max(results.length, session?.nextTestIndex ?? 0), tests.length)
+    : 0;
 
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8 pb-24 md:pt-24">
@@ -577,7 +582,7 @@ const DeveloperDiagnostics = () => {
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-background/70">
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(progress / tests.length) * 100}%` }} />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{progress}/{tests.length} tests recorded{session ? ` · Session ${session.state}` : ""}</p>
+        <p data-testid="ndd-progress" aria-live="polite" className="mt-2 text-xs text-muted-foreground">{progress}/{tests.length} tests recorded{session ? ` · Session ${session.state}` : ""}</p>
       </Card>
 
       <Card className="glass mb-4 p-4">
