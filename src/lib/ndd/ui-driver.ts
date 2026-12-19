@@ -1,7 +1,7 @@
 // Shared by both runner modes so visible automation remains observable.
-const NDD_CHARACTER_INTERVAL_MS = 70;
-const NDD_POST_CLICK_DELAY_MS = 450;
-const NDD_POST_NAVIGATION_DELAY_MS = 500;
+const NDD_CHARACTER_INTERVAL_MS = 80;
+const NDD_POST_CLICK_DELAY_MS = 500;
+const NDD_POST_NAVIGATION_DELAY_MS = 600;
 
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   if (signal?.aborted) return reject(new Error("NDD_TEST_STOPPED"));
