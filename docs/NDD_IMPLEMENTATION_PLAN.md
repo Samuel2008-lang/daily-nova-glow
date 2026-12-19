@@ -204,7 +204,7 @@ Preserve the exact methodology wording **CDD, CDD and BDD**. No APK, merge to ma
 
 The first guided-check implementation is documented in [NDD_GUIDED_TESTING_SPEC.md](./NDD_GUIDED_TESTING_SPEC.md). It adds 20 human-guided checks across Tasks, Habits, Notes, Diary, Journal, voice input and unified search. The in-app panel remains visible over the current sandbox route, explains that the user is inside the web preview, gives instructions and expected results, and accepts It worked / It didn't work / Can't complete plus optional bounded feedback. The five original visible workflows remain automated; Android checks remain device-only.
 
-Guided outcomes are explicitly user-confirmed, not independent browser proof. Do not label them independently verified unless a browser assertion or isolated-store check establishes the result. Pending prompts must be cancelled when the session is stopped. The web runner catalog now contains 29 entries (7 automated web checks, 20 guided checks, 2 Android boundary checks). Stage A Part 6 word-count coverage is automated for both Diary and Journal.
+Guided outcomes are explicitly user-confirmed, not independent browser proof. Do not label them independently verified unless a browser assertion or isolated-store check establishes the result. Pending prompts must be cancelled when the session is stopped. Historical 29-entry checkpoint superseded by the complete 231-entry Parts 1–6 catalog documented in docs/NDD_COMPLETE_TEST_CATALOG.md. Stage A Part 6 word-count coverage remains automated for both Diary and Journal.
 
 This is an initial guided-workflow foundation, not completion of Stage A. Full browser CI and manual preview validation remain required. Preserve CDD, CDD and BDD.
 
