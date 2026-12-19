@@ -119,7 +119,7 @@ This confirms the latest GitHub Actions failures are caused by an **account bill
 - Cloudflare Pages Preview run #49948369696, job #153953719851.
 Both jobs had `runner_id: 0`, empty steps, and 0 ms billable runner time. GitHub's annotation is the definitive reason they were not started.
 
-Next action for the account owner: open GitHub **Settings → Billing & plans** and inspect payment status and Actions usage/spending limits. Do not increase a spending limit, add/replace a payment method, or authorize a charge without the user's informed decision. Do not share card or bank details in chat. Once the account billing restriction is resolved, rerun both workflows and inspect the runner-backed test results. Until then, NDD Stage A remains **BLOCKED / NOT VERIFIED**; code fixes remain unverified. No APK, merge to `main`, or production release.
+Historical GitHub Actions billing/runner restriction note from an earlier stage; do not treat it as the current status or ask the user to change billing. The full Parts 1–6 catalog has since been committed and fresh CI/preview runs have been triggered. Check the latest workflow results before claiming verification. Stage A remains **BLOCKED / NOT VERIFIED** until CI and preview review are complete.
 
 
 ## Guided NDD workflow update (2026-12-18)
@@ -131,9 +131,7 @@ See `docs/NDD_GUIDED_TESTING_SPEC.md`. Current implementation is pending CI and 
 
 ## 2026-12-19 continuation — Stage A Part 6 word-count coverage
 
-The NDD catalogue has expanded to 29 entries: 7 automated web checks (five original visible workflows plus Diary and Journal word-count checks), 20 in-app guided checks, and 2 Android-only checks. The two new automated checks use synthetic entries in the isolated NDD content store, verify zero initial count and four-word counting across repeated spaces/newlines/tabs, assert the visible count and saved record, and clean up in `finally`. Stable test selectors were added to Diary and Journal stats.
-
-Latest code head for these changes: `88f58c7e7a4c394699097e556651e75e91d96042`. Web build and Cloudflare preview deployment succeeded; full CI browser smoke tests were still in progress when this handoff note was prepared. Stage A remains BLOCKED / NOT VERIFIED until full CI passes and the deployed preview is interactively reviewed. Exact earlier user-requested Stage A Parts 1–5 checklist headings were not recoverable from the available conversation records; do not invent or silently substitute a different checklist. Ask the user for the missing part names/details if they are not provided in the active conversation. Preserve **CDD, CDD and BDD**. No APK, merge to `main`, or production release.
+Historical 29-entry checkpoint; superseded by the complete Parts 1–6 catalog documented below. The user subsequently supplied the exact earlier checklist, which has been integrated. Preserve **CDD, CDD and BDD**. No APK, merge to `main`, or production release.
 
 
 ## 2026-12-19 — Complete Parts 1–6 NDD checklist integrated
