@@ -47,7 +47,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
     }),
     { timeout: 25_000 },
   ).toBe(1);
-  await expect(page.getByText("1/${TOTAL_TESTS} tests recorded")).toBeVisible();
+  await expect(page.getByText(`1/${TOTAL_TESTS} tests recorded`)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Pause" }).click();
@@ -59,7 +59,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await expect(page.locator("nav")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Stop" }).click();
-  await expect(page.getByText(/29\/29 tests recorded/)).toBeVisible();
+  await expect(page.getByText(`${TOTAL_TESTS}/${TOTAL_TESTS} tests recorded`)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(1);
   await expect(page.getByText("Skipped", { exact: true })).toHaveCount(TOTAL_TESTS - 1);
 
@@ -73,7 +73,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
     await guidedAction.waitFor({ state: "visible", timeout: 120_000 });
     await guidedAction.click();
   }
-  await expect(page.getByText("${TOTAL_TESTS}/${TOTAL_TESTS} tests recorded")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(`${TOTAL_TESTS}/${TOTAL_TESTS} tests recorded`)).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText(/Session completed/)).toBeVisible();
   await expect(page.getByText("Needs device test", { exact: true })).toHaveCount(11);
 
