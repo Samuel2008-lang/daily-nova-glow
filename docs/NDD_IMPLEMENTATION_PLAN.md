@@ -78,6 +78,11 @@ Status: architecture approved; Stage A implementation exists but remains under a
 - WEB-203: Never mark native Android notification delivery as passed in Stage A.
 - WEB-204: Mark exact alarms, Android full-screen alert, native vibration, background/closed-app delivery, and native notification actions as NEEDS_DEVICE_TEST.
 
+### Diary and Journal word-count checks (Stage A Part 6)
+- WEB-DIARY-WORDCOUNT-001: verify zero initial count, whitespace-aware counting (spaces, repeated spaces, newlines and tabs), and consistency with the isolated saved Diary entry.
+- WEB-JOURNAL-WORDCOUNT-001: verify the same behaviour for Journal.
+- Both workflows interact with the visible editor, assert the visible stats value and NDD-only saved content, and clear the synthetic fixture in `finally`.
+
 ## 5. Stage B Android test catalog (after explicit APK approval)
 - AND-001: Runtime notification permission state and request outcome.
 - AND-002: Schedule a uniquely identified NDD test notification and record scheduler acceptance.
@@ -199,6 +204,6 @@ Preserve the exact methodology wording **CDD, CDD and BDD**. No APK, merge to ma
 
 The first guided-check implementation is documented in [NDD_GUIDED_TESTING_SPEC.md](./NDD_GUIDED_TESTING_SPEC.md). It adds 20 human-guided checks across Tasks, Habits, Notes, Diary, Journal, voice input and unified search. The in-app panel remains visible over the current sandbox route, explains that the user is inside the web preview, gives instructions and expected results, and accepts It worked / It didn't work / Can't complete plus optional bounded feedback. The five original visible workflows remain automated; Android checks remain device-only.
 
-Guided outcomes are explicitly user-confirmed, not independent browser proof. Do not label them independently verified unless a browser assertion or isolated-store check establishes the result. Pending prompts must be cancelled when the session is stopped. The web runner catalog now contains 27 entries (5 automated visible workflows, 20 guided checks, 2 Android boundary checks).
+Guided outcomes are explicitly user-confirmed, not independent browser proof. Do not label them independently verified unless a browser assertion or isolated-store check establishes the result. Pending prompts must be cancelled when the session is stopped. The web runner catalog now contains 29 entries (7 automated web checks, 20 guided checks, 2 Android boundary checks). Stage A Part 6 word-count coverage is automated for both Diary and Journal.
 
 This is an initial guided-workflow foundation, not completion of Stage A. Full browser CI and manual preview validation remain required. Preserve CDD, CDD and BDD.
