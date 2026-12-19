@@ -99,3 +99,14 @@ The runner now contains 231 entries:
 - 11 Android-only checks, which return NEEDS_DEVICE_TEST in web preview.
 
 The NDD runner regression test now derives the expected catalogue size and IDs from the extended test catalog and exercises all 213 guided prompts in CI. The test timeout has been increased to accommodate the full run. This expanded test suite still requires CI verification. Stage A remains BLOCKED / NOT VERIFIED until all required CI checks pass and the latest preview is manually inspected. Part 3 features remain outside this Stage A catalog. Preserve **CDD, CDD and BDD**.
+
+## Sequential testing phases — 2026-12-19
+
+Guided checks are deliberately deferred until the seven automated visible web checks pass. The agreed sequence is:
+
+- Phase 1: 7 automated visible web checks.
+- Phase 2: 20 original guided checks.
+- Phase 3: 193 additional guided checks.
+- Phase 4: 11 Android-only checks.
+
+The NDD screen must show the group names and counts, but only the current phase may be executed. Phase 2 remains locked until all seven Phase 1 outcomes are PASS. Phase 3 remains locked until Phase 2 is complete. Android checks are not browser-preview passes. Guided responses must continue to be labelled user-confirmed rather than independently observed.

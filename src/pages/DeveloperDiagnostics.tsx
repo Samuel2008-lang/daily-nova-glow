@@ -470,15 +470,19 @@ const DeveloperDiagnostics = () => {
 
   if (import.meta.env.MODE !== "development") return null;
 
-  const isPhaseOneSession = session?.suiteId === "phase-1-automated-web";
-  const results = isPhaseOneSession ? session?.results ?? [] : [];
+  const phaseOneTestIds = new Set(automatedVisibleWebTests.map((test) => test.id));
+  const phaseOneResults = (session?.results ?? []).filter((result) => phaseOneTestIds.has(result.testId));
+  const isPhaseOneSession = session?.suiteId === "phase-1-automated-web"
+    || phaseOneResults.length > 0
+    || Boolean(session?.currentTestId && phaseOneTestIds.has(session.currentTestId));
+  const results = isPhaseOneSession ? phaseOneResults : [];
   const passed = results.filter((item) => item.outcome === "PASS").length;
   const failed = results.filter((item) => item.outcome === "FAIL").length;
   const deviceTests = results.filter((item) => item.outcome === "NEEDS_DEVICE_TEST").length;
   const skipped = results.filter((item) => ["SKIPPED", "STOPPED_BY_USER", "INTERRUPTED"].includes(item.outcome)).length;
   const isPaused = session?.state === "paused";
   const isTerminal = session && ["completed", "failed", "interrupted"].includes(session.state);
-  const progress = Math.min(isPhaseOneSession ? session?.nextTestIndex ?? 0 : 0, tests.length);
+  const progress = Math.min(results.length, tests.length);
 
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8 pb-24 md:pt-24">

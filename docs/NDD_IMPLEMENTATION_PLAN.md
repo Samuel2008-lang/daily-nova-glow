@@ -221,3 +221,16 @@ The user supplied the complete checklist for Parts 1–6. It is now represented 
 Total runner catalogue: **231 entries** (220 web/voice/methodology/acceptance entries plus 11 Android boundary entries). Part 3 remains a separate/deferred feature suite and is not included in Stage A acceptance. Guided responses remain user-confirmed evidence, not independent browser proof. Full verification is pending; Stage A remains BLOCKED / NOT VERIFIED until full CI passes and the latest preview is manually inspected. No APK, merge to `main`, or release.
 
 Preserve the exact methodology phrase **CDD, CDD and BDD**.
+
+## 14. Staged NDD execution — 2026-12-19
+
+The 231-entry catalogue is executed in four sequential phases, never as one combined run:
+
+1. **Phase 1 — Automated visible web checks (7):** active now. Run the five visible feature workflows plus Diary and Journal word-count checks. Phase 1 acceptance requires seven PASS results.
+2. **Phase 2 — Original guided checks (20):** do not start until Phase 1 is accepted. These are user-confirmed interactions, not independent browser proof.
+3. **Phase 3 — Additional guided checks (193):** do not start until Phase 2 is completed and reviewed.
+4. **Phase 4 — Android device checks (11):** device-only. They remain NEEDS_DEVICE_TEST in web preview and require separate approval before an Android test build.
+
+The NDD interface displays all four groups and their counts, while the active runner and progress denominator are scoped to Phase 1. Phase progress must be derived from the active suite and its result IDs; a legacy persisted session must not cause Phase 1 results to disappear. A Phase 1 stop, skip, interruption or failure is not acceptance. Do not claim Stage A complete until the required gates and preview review are satisfied.
+
+Preserve isolated NDD storage, synthetic fixtures, local-only reports and the exact methodology wording **CDD, CDD and BDD**.

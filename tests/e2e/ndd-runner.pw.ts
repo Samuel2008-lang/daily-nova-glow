@@ -39,6 +39,16 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
   ]);
   await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
   await page.waitForURL(/__developer\/diagnostics$/);
+  await expect.poll(
+    () => page.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null");
+      return {
+        nextTestIndex: session?.nextTestIndex ?? 0,
+        firstResultId: session?.results?.[0]?.testId ?? null,
+      };
+    }),
+    { timeout: 25_000 },
+  ).toEqual({ nextTestIndex: 1, firstResultId: "WEB-HABITS-UI-001" });
   await expect(page.getByText("1/7 tests recorded")).toBeVisible({ timeout: 25_000 });
 
   await Promise.all([

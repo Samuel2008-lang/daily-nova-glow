@@ -155,3 +155,11 @@ Latest pre-change runs on `5fbefb9aef96b4295c60029d80ab8e823c8cba99`:
 - The staged Phase 1 implementation is pending new CI and preview results. Stage A remains BLOCKED / NOT VERIFIED.
 
 Continue only on `setup/development-workspaces`. Keep `main` untouched. No APK, merge, release, or production deployment without explicit approval. Preserve privacy invariants and the exact methodology phrase **CDD, CDD and BDD**.
+
+## 2026-12-19 — Phase 1 progress rendering repair
+
+Current active branch: `setup/development-workspaces`. The NDD interface groups the full 231-entry catalogue into 7 automated visible web checks, 20 original guided checks, 193 additional guided checks, and 11 Android-only checks. Only Phase 1 may run until its seven checks pass. Do not run later phases early.
+
+Commit `571fa249ec1712cd1355aa61b2d43bb256d4ccb6` added the phase overview and limited the runner to seven tests. On that commit, web-only CI #50435570368 and Cloudflare preview #50435566102 passed, but full CI #50435570335 failed: 54 passed, 8 failed. The failures were repeated progress-display assertions after the first visible Habit workflow. Logs indicate the test result had been persisted, but the diagnostics page did not render the Phase 1 progress count. The current repair derives Phase 1 membership from the persisted Phase 1 test IDs as well as suite metadata and adds a Playwright assertion that the first result is stored before checking the counter.
+
+Next: inspect the new CI run on the repair commit. If browser tests pass, verify unit tests, FSIE build, lint and web build, then inspect the Cloudflare preview URL from its workflow output. Stage A remains BLOCKED / NOT VERIFIED until those checks pass and the latest preview is manually reviewed. Keep `main` untouched. No APK, merge, or release. Preserve privacy invariants and **CDD, CDD and BDD**.

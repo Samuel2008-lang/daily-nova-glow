@@ -177,3 +177,11 @@ Latest pre-change verification on commit `5fbefb9aef96b4295c60029d80ab8e823c8cba
 - Daily Nova CI #50434492947: failure. The browser job completed 53 tests and reported 9 failures. Desktop/mobile NDD runner/recovery failures were caused by stale assertions expecting 29 or 231 tests rather than the newly approved Phase 1 scope; the mobile-only Quotes route smoke check also failed and remains a separate item to inspect. Do not treat the successful web-only workflow as full CI acceptance.
 
 This change updates the NDD UI, session metadata, Phase 1 Playwright runner, recovery/smoke expectations, and NDD documentation. Verification for this staged implementation is pending new runner-backed CI and preview review. Stage A remains **BLOCKED / NOT VERIFIED** until required checks pass and the latest preview is manually inspected. No APK, merge to `main`, or production release. Preserve **CDD, CDD and BDD**.
+
+## 2026-12-19 — Phase 1 progress-display repair
+
+The staged NDD UI and runner are on `setup/development-workspaces`, commit `571fa249ec1712cd1355aa61b2d43bb256d4ccb6`. The latest full CI run #50435570335 failed in browser tests: 54 passed and 8 failed. The failures all involved the diagnostics progress text not showing the expected `1/7 tests recorded` after the first automated workflow. The separate web-only CI #50435570368 and Cloudflare Preview #50435566102 succeeded on the same commit. The first result was persisted in the NDD session, but the UI's Phase 1 result filter did not render it correctly.
+
+Repair in progress: Phase 1 recognition now also checks the actual Phase 1 test IDs in persisted results/current test, not only the optional suite metadata. Progress is based on the filtered Phase 1 result count. The Playwright regression now separately asserts that the first Habit result was persisted before checking the visible counter. Recovery test coverage also verifies the first persisted result ID.
+
+The 231-entry catalogue remains grouped as 7 automated visible web checks, 20 original guided checks, 193 additional guided checks, and 11 Android-only checks. Only Phase 1 is active. Later phases remain deferred until the preceding phase is accepted. Stage A remains **BLOCKED / NOT VERIFIED** pending runner-backed CI and latest preview inspection. No APK, merge to `main`, or production release. Preserve **CDD, CDD and BDD**.
