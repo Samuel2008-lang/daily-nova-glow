@@ -167,7 +167,7 @@ const NddGuidedCheckOverlay = () => {
         <span className="rounded-full bg-primary/10 px-2 py-1 text-xs">{prompt.screen}</span>
       </div>
       <h2 id="ndd-guided-title" className="text-lg font-semibold">{prompt.title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">You're still inside Daily Nova's web preview. Follow these steps, then report what happened.</p>
+      <p className="mt-1 text-sm text-muted-foreground">You're still inside Daily Nova's developer test session. Follow these steps, then report what happened.</p>
       <ol className="my-3 list-decimal space-y-2 pl-5 text-sm">
         {prompt.instructions.map((instruction, index) => <li key={index}>{instruction}</li>)}
       </ol>
