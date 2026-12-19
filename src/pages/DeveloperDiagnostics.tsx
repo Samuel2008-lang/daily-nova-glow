@@ -256,12 +256,25 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
   },
 ];
 
-const tests: NddTestDefinition[] = automatedVisibleWebTests;
+const stage5aVoiceTests = extendedGuidedNddTests.filter((test) => test.id.startsWith("VOI-"));
+const originalNonVoiceGuidedTests = guidedNddTests.filter((test) => !test.id.startsWith("GUIDE-VOICE-"));
+const additionalNonVoiceGuidedTests = extendedGuidedNddTests.filter((test) => !test.id.startsWith("VOI-"));
+type NddSuiteId = "phase-1-automated-web" | "stage-5a-voice";
+
+const getNddSuiteTests = (suiteId: NddSuiteId): NddTestDefinition[] =>
+  suiteId === "stage-5a-voice" ? stage5aVoiceTests : automatedVisibleWebTests;
+
+const getNddSuiteLabel = (suiteId: NddSuiteId): string =>
+  suiteId === "stage-5a-voice"
+    ? "Engineering Stage 5A — Voice and speech verification"
+    : "Phase 1 — Automated visible web checks";
+
 const nddPhaseGroups = [
-  { id: "phase-1-automated-web", title: "Phase 1 — Automated visible web checks", count: automatedVisibleWebTests.length, status: "ACTIVE", detail: "The only enabled group right now." },
-  { id: "phase-2-original-guided", title: "Phase 2 — Original guided checks", count: guidedNddTests.length, status: "LOCKED", detail: "Unlocks only after all seven Phase 1 checks pass." },
-  { id: "phase-3-additional-guided", title: "Phase 3 — Additional guided checks", count: extendedGuidedNddTests.length, status: "LOCKED", detail: "Begins after Phase 2 is completed successfully." },
-  { id: "phase-4-android-device", title: "Phase 4 — Android device checks", count: extendedDeviceNddTests.length, status: "DEVICE ONLY", detail: "Requires a separately approved Android test build and physical device." },
+  { id: "phase-1-automated-web", title: "Phase 1 — Automated visible web checks", count: automatedVisibleWebTests.length, detail: "Seven automated checks run first." },
+  { id: "stage-5a-voice", title: "Engineering Stage 5A — Voice and speech", count: stage5aVoiceTests.length, detail: "Unlocks after all seven Phase 1 checks pass; each manual check gives you instructions." },
+  { id: "phase-2-original-guided", title: "Phase 2 — Remaining original guided checks", count: originalNonVoiceGuidedTests.length, detail: "Separate NDD coverage, not required for Stage 5A sign-off." },
+  { id: "phase-3-additional-guided", title: "Phase 3 — Additional guided checks", count: additionalNonVoiceGuidedTests.length, detail: "Separate extended NDD coverage, not required for Stage 5A sign-off." },
+  { id: "phase-4-android-device", title: "Phase 4 — Android device checks", count: extendedDeviceNddTests.length, detail: "Requires a separately approved Android test build and physical device." },
 ] as const;
 const totalCatalogTests = nddPhaseGroups.reduce((total, group) => total + group.count, 0);
 
