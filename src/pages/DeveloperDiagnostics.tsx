@@ -204,7 +204,7 @@ const tests: NddTestDefinition[] = [
         await nddWaitFor('[data-testid="diary-word-count"]', signal);
         const initialCount = document.querySelector('[data-testid="diary-word-count"]')?.textContent?.trim();
         await nddClickButtonText("Open today", signal);
-        const content = "  alpha   beta\\n\\ngamma\\tdelta!  ";
+        const content = "  alpha   beta\n\ngamma\tdelta!  ";
         await nddTypeInto('textarea[aria-label="Diary entry"]', content, signal);
         await nddClickButtonText("Save Entry", signal);
         await nddWaitFor('[data-testid="diary-word-count"]', signal);
@@ -234,7 +234,7 @@ const tests: NddTestDefinition[] = [
         await nddWaitFor('[data-testid="journal-word-count"]', signal);
         const initialCount = document.querySelector('[data-testid="journal-word-count"]')?.textContent?.trim();
         await nddClickButtonText("Open today", signal);
-        const content = "  alpha   beta\\n\\ngamma\\tdelta!  ";
+        const content = "  alpha   beta\n\ngamma\tdelta!  ";
         await nddTypeInto('textarea[aria-label="Journal entry"]', content, signal);
         await nddClickButtonText("Save Entry", signal);
         await nddWaitFor('[data-testid="journal-word-count"]', signal);
