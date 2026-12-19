@@ -113,12 +113,25 @@ export async function nddClickButtonText(label: string, signal?: AbortSignal): P
 
 export async function nddClickTabText(label: string, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
-  const tab = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'))
-    .find((item) => {
-      const text = (item.innerText || item.getAttribute("aria-label") || "").trim();
-      return text === label || text.startsWith(label + " ") || text.startsWith(label + "\\n");
-    });
-  if (!tab) throw new Error(`NDD_TAB_NOT_FOUND:${label}`);
+  const candidates = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"], button, [data-value]'));
+  const normalized = (item: HTMLElement) => [
+    item.innerText,
+    item.textContent,
+    item.getAttribute("aria-label"),
+    item.getAttribute("data-value"),
+  ].filter((value): value is string => Boolean(value))
+    .join(" ")
+    .replace(/\\s+/g, " ")
+    .trim();
+  const tab = candidates.find((item) => {
+    const text = normalized(item);
+    return text === label || text.startsWith(label + " ");
+  });
+  if (!tab) {
+    const available = candidates.map(normalized).filter(Boolean).slice(0, 12).join("|");
+    throw new Error(`NDD_TAB_NOT_FOUND:${label}:AVAILABLE=${available || "none"}`);
+  }
+  if (tab instanceof HTMLButtonElement && tab.disabled) throw new Error("NDD_TAB_DISABLED");
   if (tab.getAttribute("aria-disabled") === "true") throw new Error("NDD_TAB_DISABLED");
   tab.click();
   await wait(NDD_POST_CLICK_DELAY_MS, signal);
