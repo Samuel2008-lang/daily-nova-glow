@@ -110,3 +110,8 @@ Guided checks are deliberately deferred until the seven automated visible web ch
 - Phase 4: 11 Android-only checks.
 
 The NDD screen must show the group names and counts, but only the current phase may be executed. Phase 2 remains locked until all seven Phase 1 outcomes are PASS. Phase 3 remains locked until Phase 2 is complete. Android checks are not browser-preview passes. Guided responses must continue to be labelled user-confirmed rather than independently observed.
+
+### 2026-12-19 — Phase 1 progress rendering follow-up
+- The NDD Phase 1 progress indicator now uses the persisted Phase 1 session cursor as a lower bound alongside the count of Phase 1 result records, capped at the seven-test suite size. Result rows remain filtered by the Phase 1 test IDs.
+- The progress element exposes the stable `ndd-progress` test hook and polite live-region announcement. Playwright runner and recovery assertions now target that hook instead of relying on an unscoped text locator.
+- This is a regression repair, not a verification pass. Phase 1 remains blocked until the latest full CI run passes and the matching Cloudflare preview is inspected. No user testing is requested yet.
