@@ -216,3 +216,14 @@ The previous App.tsx adjustment (commit `2f0f5bfa78767fb32bd274ddc1dff6a6a25f823
 No new application-code change was made during this investigation. The run has no uploaded workflow artifacts, so there is no Playwright trace/screenshot artifact to inspect from these runs. Next investigation should add failure-only Playwright trace/screenshot/DOM diagnostics as CI artifacts (without recording personal app data), and/or add focused browser assertions for pathname, host presence, lazy boundary state and the rendered diagnostics heading immediately after return navigation. Then isolate the actual condition preventing the host from displaying before implementing a fix.
 
 NDD Phase 1 remains **BLOCKED / NOT VERIFIED**. No merge, no main-branch change, no APK, no production release. Preserve **CDD, CDD and BDD**.
+
+
+## 2026-12-19 — Playwright failure-artifact capture added (verification pending)
+
+Follow-up on the CI investigation:
+- The latest branch head before this workflow-only change was `ae402ccc21204e284e25d949e38ea1b9fd9e3113`. Web-only CI #50480349124 passed and Cloudflare Pages Preview #50480346110 passed on that head.
+- Full CI #50480349207 was running at the time of inspection; a second full CI #50480346068 was also in progress. The prior completed full CI on the same head (#50480341175) was cancelled by the subsequent push, so no new NDD pass was established.
+- Inspecting the full CI log confirmed Playwright already creates `trace.zip` attachments for failed tests (configured as `trace: "retain-on-failure"` in `playwright.config.ts`). The missing piece was workflow artifact upload: CI printed the trace paths but did not preserve them as downloadable Actions artifacts.
+- Workflow-only commit `39a14292f4c536139e949f10b848410b7321b0f2` adds a failure-only `actions/upload-artifact@v4` step for `test-results/`, with a three-day retention period and warning (not another failure) if no files exist. This is diagnostic plumbing only; it does not change app behavior, test expectations, or test data.
+
+Next: allow the workflow triggered by this commit to finish; inspect its result and, if browser tests fail, download and inspect the Playwright trace artifact before changing application code. Root cause is still unproven. NDD Phase 1 remains **BLOCKED / NOT VERIFIED**. No merge, no main-branch change, no APK, no production release. Preserve **CDD, CDD and BDD**.
