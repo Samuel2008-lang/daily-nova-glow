@@ -102,7 +102,7 @@ export function formatSpeechText(input: string): string {
   let text = input.trim();
   if (!text) return text;
 
-  text = replaceSpokenPunctuation(text, /\b(full stop|period)\b/gi, ".", "sentence");
+  text = replaceSpokenPunctuation(text, /\b(?:full stop|period)\b/gi, ".", "sentence");
   text = replaceSpokenPunctuation(text, /\bcomma\b/gi, ",", "comma");
   text = replaceSpokenPunctuation(text, /\bquestion mark\b/gi, "?", "sentence");
   text = replaceSpokenPunctuation(text, /\bexclamation (?:mark|point)\b/gi, "!", "sentence");
