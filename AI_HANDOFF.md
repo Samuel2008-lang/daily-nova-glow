@@ -296,3 +296,27 @@ Intentionally deferred/not a Stage 5A blocker under current owner decisions:
 NDD catalogue boundary: the repository already contains 49 Stage 5A entries (`VOI-001`–`VOI-049`) in `src/lib/ndd/extended-checks.ts` and documents them in `docs/NDD_COMPLETE_TEST_CATALOG.md`. They are part of the deferred guided catalogue, not the active seven-check NDD Phase 1. Do not duplicate or activate them until the owner reviews and approves the Stage 5A test plan. The optional-model and offline expectations in that catalogue must be reconciled with the current device/browser-default decision before execution.
 
 Next: present a focused Stage 5A test plan to the owner. After approval, repair any agreed production-path gaps, run Stage 5A tests separately, report PASS/FAIL/NOT TESTED/NOT APPLICABLE with evidence, then update the existing VOI catalogue (not duplicate it) only with approval. No code change, NDD catalogue change, main-branch change, APK, merge or release was made during this audit.
+
+
+## 2026-12-19 — Stage 5A NDD runner setup (verification pending)
+
+Engineering Stage 5A's implementation follow-up repairs are present in the development branch (including the production FSIE formatter, exact insertion-range tracking and correction-learning boundary work). The earlier source-audit gap list above is superseded by those later implementation changes; acceptance still requires actual microphone/provider testing.
+
+NDD changes through commit `38b4cc2d6e6b1e416acfe9edde690a86da31b799`:
+- Added a dedicated **Engineering Stage 5A — Voice and speech** runner phase using the existing `VOI-001`–`VOI-049` entries. No duplicate VOI catalogue was created.
+- The runner sequence is seven automated visible web checks first. Stage 5A unlocks only when all seven Phase 1 checks pass.
+- Step-by-step mode runs one test and waits for Next. Continuous mode advances automatically but pauses at each guided prompt until the user records PASS, FAIL or SKIPPED.
+- Phase 1 results are carried forward into the Stage 5A session, so one exported report contains both phases.
+- 45 VOI checks require user observation. `VOI-036`, `VOI-040`, `VOI-041` and `VOI-042` automatically record `SKIPPED` with `NOT_APPLICABLE_BY_DESIGN`: raw transcripts are not exposed in the normal UI, offline recognition is not guaranteed, and no optional offline model is selected or integrated.
+- Seven older generic `GUIDE-VOICE-*` prompts are excluded from the remaining original guided phase to avoid duplicating the dedicated VOI suite. The remaining counts are 13 original non-voice guided checks and 144 additional non-voice guided checks.
+- The NDD catalogue now reports 224 unique scheduled entries: 7 automated web + 49 Stage 5A voice + 13 original non-voice guided + 144 additional non-voice guided + 11 Android-only. The 49 VOI checks are reclassified from the existing extended catalogue, not counted twice.
+- The other general guided phases remain catalogued but are not enabled by this focused Stage 5A setup. Android-only checks remain device-only.
+
+Verification boundary:
+- The earlier Stage 5A implementation code commit `683eda0dab3d707c118bbbed76659291a3c15a69` had a successful Full CI push run `50487402946` and Cloudflare preview run `50487402969`.
+- Documentation follow-up commit `09a4a296cd8b038a5affc3bf68d07ec2132b4b9e` had Cloudflare preview success `50487791542`. Its Full CI run `50487791600` failed at the Quotes-page browser accessibility smoke check (61 passed, 1 failed); the failure log identified the toast close button's missing accessible name and toast-list markup. The failed-job retry was cancelled by a later push.
+- The NDD runner changes listed above have not yet completed their own CI/build/browser verification. Do not call the NDD setup ready for user testing until the latest branch workflows pass and the matching development preview is inspected.
+- This is still a web-preview test setup. It does not verify Android native SpeechRecognizer behaviour. No APK has been built or approved.
+- No changes to `main`, no merge, no production deployment, and no release.
+
+Next: verify the latest development-branch CI and Cloudflare preview; fix any reproducible NDD setup failures without weakening tests; then provide the user with the preview and a guided Stage 5A test sequence. Record manual outcomes only from the user's actual observations.
