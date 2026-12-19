@@ -177,3 +177,20 @@ The previous route adjustment (commit `f0dbf0138488d7858f205d0a0d558d58156d4587`
 Inspection found that the app was switching between two separate `DeveloperDiagnostics` component instances: a hidden host instance on sandbox routes and a route-owned visible instance on the diagnostics route. That split lifecycle can detach the active runner's UI and callbacks during route transitions. The latest development-branch change keeps one `DeveloperDiagnostics` instance mounted across all `/__developer/*` routes, hiding it only while a feature sandbox is visible; the explicit diagnostics route no longer creates a second instance. This is the targeted lifecycle correction, not yet a proven fix.
 
 Latest change commit: `2f0f5bfa78767fb32bd274ddc1dff6a6a25f8232` on `setup/development-workspaces`. Next: inspect the new CI run and verify the four failing scenarios on desktop and mobile, then the remaining CI jobs and matching Cloudflare preview. Do not weaken tests. NDD Stage A remains **BLOCKED / NOT VERIFIED** until the full checks pass and the preview is inspected. No change to `main`, no APK, no merge, and no production release. Preserve **CDD, CDD and BDD**.
+
+
+## 2026-12-19 — Follow-up CI failure investigation (no verified fix yet)
+
+Latest workflows on branch `setup/development-workspaces`, head `8f12018d100db3b570d1b821836b9b5ba5550865`:
+- Full CI #50479717793: **failure**. Browser smoke tests: 54 passed, 8 failed.
+- Full CI #50479712585: **failure**. Browser smoke tests: 54 passed, 8 failed.
+- Web-only CI #50479717858: **success**.
+- Cloudflare Pages Preview #50479712571: **success**.
+
+Both failing CI jobs fail at the same assertion: Playwright cannot find `getByTestId("ndd-progress")` after the visible feature workflow returns to `/__developer/diagnostics`. This affects the Phase 1 runner, paused-session recovery, reload recovery and manual-runner smoke coverage, on desktop Chromium and mobile Chromium. It is not a dependency install, lint, TypeScript, build, Cloudflare, billing or runner-quota failure. The browser test stage is the failing stage; subsequent stages are skipped.
+
+The previous App.tsx adjustment (commit `2f0f5bfa78767fb32bd274ddc1dff6a6a25f8232`) kept one lazy-loaded `DeveloperDiagnostics` component in `NddDiagnosticsHost` and changed the explicit diagnostics route to render null. This did not resolve the failure. Source review confirms the host is outside `<Routes>` but inside `BrowserRouter`, uses a separate `Suspense fallback={null}`, and currently returns null whenever the pathname is not under `/__developer/`. The diagnostics component contains the `ndd-progress` element in its normal render output. Therefore the current evidence narrows the issue to route/host visibility or lazy-component rendering after navigation; it does **not** yet prove which mechanism is responsible. Do not repeat the prior lifecycle change or weaken tests.
+
+No new application-code change was made during this investigation. The run has no uploaded workflow artifacts, so there is no Playwright trace/screenshot artifact to inspect from these runs. Next investigation should add failure-only Playwright trace/screenshot/DOM diagnostics as CI artifacts (without recording personal app data), and/or add focused browser assertions for pathname, host presence, lazy boundary state and the rendered diagnostics heading immediately after return navigation. Then isolate the actual condition preventing the host from displaying before implementing a fix.
+
+NDD Phase 1 remains **BLOCKED / NOT VERIFIED**. No merge, no main-branch change, no APK, no production release. Preserve **CDD, CDD and BDD**.
