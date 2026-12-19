@@ -380,15 +380,31 @@ const DeveloperDiagnostics = () => {
   // A paused in-memory runner is deliberately reattached when returning to NDD.
   }, [navigate]);
 
-  const createRunner = (selectedMode: "manual" | "continuous") => {
+  const createRunner = (selectedMode: "manual" | "continuous", suiteId: NddSuiteId = "phase-1-automated-web") => {
+    const selectedTests = getNddSuiteTests(suiteId);
+    const previousSession = loadNddSession();
+    const baseSession = createNddSession(selectedMode);
+    const carryForwardPhaseOne = suiteId === "stage-5a-voice"
+      && previousSession?.suiteId === "phase-1-automated-web"
+      && previousSession.state === "completed";
     const nextSession: NddSession = {
-      ...createNddSession(selectedMode),
-      suiteId: "phase-1-automated-web",
-      suiteLabel: "Phase 1 — Automated visible web checks",
-      suiteTestCount: automatedVisibleWebTests.length,
+      ...baseSession,
+      ...(carryForwardPhaseOne && previousSession ? {
+        sessionId: previousSession.sessionId,
+        createdAt: previousSession.createdAt,
+        results: previousSession.results,
+        events: [...previousSession.events, {
+          type: "suite-started",
+          at: baseSession.createdAt,
+          detail: "Engineering Stage 5A voice/speech verification started after Phase 1 completed.",
+        }],
+      } : {}),
+      suiteId,
+      suiteLabel: getNddSuiteLabel(suiteId),
+      suiteTestCount: selectedTests.length,
     };
     saveNddSession(nextSession);
-    const runner = new NddExecutionController(nextSession, tests, {
+    const runner = new NddExecutionController(nextSession, selectedTests, {
       onSessionChange: (next) => {
         setSession(next);
         setIsExecuting(Boolean(sharedContinuousRun) || Boolean(next.currentTestId) || ["preparing", "stopping"].includes(next.state));
@@ -413,7 +429,8 @@ const DeveloperDiagnostics = () => {
 
   const startManual = async () => {
     if (isExecuting) return;
-    const runner = controllerRef.current ?? createRunner("manual");
+    const suiteId: NddSuiteId = session?.suiteId === "stage-5a-voice" ? "stage-5a-voice" : "phase-1-automated-web";
+    const runner = controllerRef.current ?? createRunner("manual", suiteId);
     setIsExecuting(true);
     try {
       const next = await runner.runNext();
@@ -425,7 +442,8 @@ const DeveloperDiagnostics = () => {
 
   const startContinuous = async () => {
     if (isExecuting) return;
-    const runner = controllerRef.current ?? createRunner("continuous");
+    const suiteId: NddSuiteId = session?.suiteId === "stage-5a-voice" ? "stage-5a-voice" : "phase-1-automated-web";
+    const runner = controllerRef.current ?? createRunner("continuous", suiteId);
     setIsExecuting(true);
     try {
       const activeRun = sharedContinuousRun ?? (sharedContinuousRun = runner.runContinuous().finally(() => {
@@ -438,6 +456,27 @@ const DeveloperDiagnostics = () => {
     }
   };
 
+  const startSuite = async (suiteId: NddSuiteId) => {
+    if (isExecuting) return;
+    if (suiteId === "stage-5a-voice" && !phaseOnePassed) return;
+    controllerRef.current = null;
+    const runner = createRunner(mode, suiteId);
+    controllerRef.current = runner;
+    setIsExecuting(true);
+    try {
+      if (mode === "manual") {
+        setSession(await runner.runNext());
+      } else {
+        const activeRun = runner.runContinuous().finally(() => {
+          sharedContinuousRun = null;
+        });
+        sharedContinuousRun = activeRun;
+        setSession(await activeRun);
+      }
+    } finally {
+      if (!sharedContinuousRun) setIsExecuting(false);
+    }
+  };
   const pause = () => {
     const next = controllerRef.current?.pause();
     if (next) setSession(next);
