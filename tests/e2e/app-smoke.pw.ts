@@ -417,7 +417,7 @@ test("NDD manual runner, exclusive route guard, pause release and private report
 
   await Promise.all([
     page.waitForURL(/__developer\/habits-sandbox$/),
-    page.getByRole("button", { name: "Start tests" }).click(),
+    page.getByRole("button", { name: "Start Phase 1 checks" }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
   await page.waitForURL(/__developer\/diagnostics$/);
