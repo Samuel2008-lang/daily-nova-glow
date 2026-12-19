@@ -523,3 +523,22 @@ A conservative learning gate now limits automatic correction learning to a singl
 - This remains intentionally conservative. The hook still does not receive exact editor selection/insertion-range metadata, so exact inserted-range attribution remains open; do not describe the safeguard as perfect.
 - The speech formatter now treats “period” contextually: it converts clear sentence-boundary commands but preserves common noun/time-period uses. Regression tests cover both cases and transition words.
 - Latest full CI on the Stage 5 working branch passed 127 tests across 16 files, FSIE build, ESLint (0 errors, 12 Fast Refresh warnings), and production web build. No recognition provider or offline model was changed or added.
+
+
+## Stage 5A implementation repair — 2026-12-19
+
+The Stage 5A voice/speech implementation was reopened for a focused repair before manual acceptance testing. The following changes are now implemented on `setup/development-workspaces`:
+
+- `packages/fsie/src/index.ts` is the single production formatter. It now uses context-aware spoken punctuation conversion, preserving ordinary word uses unless the surrounding words form a clear formatting command. The app-level `formatVoiceText` export delegates to FSIE rather than maintaining a separate implementation.
+- `src/lib/speech-insertion.ts` now builds an insertion result with exact inserted-text boundaries and can extract only that region from the final editor value. It refuses correction learning when the text outside the captured insertion region has changed.
+- The recognition hook stores the processed dictated segment together with its insertion boundaries. Learning still requires one segment, equal word counts, a stable unchanged-word anchor and a local correction; appended manual text and unrelated editor changes are not treated as corrections.
+- Native recognition waits for the plugin's final partial result/stopped event before finalizing, with a bounded timeout fallback. Listener cleanup and start/permission error-state reset are handled.
+- Browser recognition finalizes on automatic end as well as user stop, handles no-speech/audio-capture/network errors, and releases the UI/recording state rather than leaving a stuck listening indicator.
+- Quick Capture uses the same captured caret/selection insertion helper as Notes, Diary, Journal and Habits.
+- The published privacy policy now distinguishes provider-managed audio processing from Daily Nova's local text formatting/correction dictionary. Personal corrections are not sent to Daily Nova servers and are not used to train a shared model.
+
+The older 2026-12-14 notes above accurately describe the implementation at that time; their statement that exact inserted-range tracking remained open is superseded by this update.
+
+Automated checks on code commit `683eda0dab3d707c118bbbed76659291a3c15a69`: full CI push run `50487402946` passed, including browser smoke tests, unit tests, FSIE package build, ESLint and web build; Web CI PR run `50487406814` passed; Cloudflare preview run `50487402969` passed. Full CI PR run `50487406810` had all job steps pass at the time of documentation; its final run state was still being finalized.
+
+This does not prove microphone quality or native device behaviour. Physical Android permission, actual dictation, provider availability, Nigerian-English accuracy and save/reopen workflows remain for user-led Stage 5A acceptance. NDD `VOI-001`–`VOI-049` have not been changed or activated. Do not update the NDD catalogue until Stage 5A acceptance results have been reviewed with the user.

@@ -19,17 +19,31 @@ Daily Nova is a privacy-first, offline-first personal productivity app. Personal
 Features include Dashboard, separate Notes/Diary/Journal, Tasks/reminders, Habits, Quotes, Timeline, offline voice formatting/learned corrections and local backup/export. The uploaded Daily Nova Blueprint, Strategic Product Roadmap & Feature Evolution, and privacy policy in Project files are authoritative product requirements.
 
 ## Current milestone
-Product roadmap Phase 5 is Task Reminder System Upgrade. Engineering Stage 5 closed within its original scope. Current work is **Engineering Stage 5 Part B — Nova Developer Diagnostics (NDD)**, not Stage 6.
+Product roadmap Phase 5 is Task Reminder System Upgrade. **Engineering Stage 5A voice/speech implementation fixes have been completed and automated CI/preview checks passed. Stage 5A manual acceptance testing is now the next task. Engineering Stage 5B — Nova Developer Diagnostics (NDD) is paused until the user completes and reviews Stage 5A testing.** Do not change or activate the NDD voice catalogue before that review.
 
-Latest verified branch head at the time of this update: `ab229e575bb00bc8c0047b916b674de0513dbfe0`.
+Latest code commit: `683eda0dab3d707c118bbbed76659291a3c15a69` on `setup/development-workspaces`.
 
-The latest changes address two confirmed issues: (1) the diagnostics page's 150 ms session reconciliation loop was overwriting a newly selected test mode with the persisted mode; and (2) lazy feature routes and the diagnostics host shared a Suspense boundary, which could hide the runner while a feature route loaded. The mode overwrite was removed, mode buttons expose `aria-pressed`, the runner has its own Suspense boundary, and runner return navigation uses React Router. A browser assertion now switches Continuous → Step-by-step and verifies the selected state.
+Stage 5A repairs:
+- Production uses the FSIE formatter; the app compatibility formatter delegates to the same implementation.
+- Spoken punctuation is context-aware so ordinary words are not blindly converted.
+- Correction learning is restricted to the exact inserted dictation range. Surrounding editor text must remain anchored; the conservative word-count, stable-word and local-edit checks remain.
+- Native stop waits for final plugin output/stopped state with a bounded fallback and cleans up listeners. Browser auto-end and error paths release the recording state and report useful errors.
+- Quick Capture uses cursor/selection-aware insertion.
+- The public privacy policy explains that text formatting and personal corrections are local, and that corrections are not sent to Daily Nova or used to train a shared model.
 
-**Do not treat Stage A as complete.** Full CI run #49934839575 failed: 49 browser tests passed, 12 failed across desktop/mobile Chromium, and one test was reported flaky. Failures include NDD progress/recovery assertions and task creation/visible UI workflows. Because browser smoke tests failed, unit tests, FSIE build, ESLint and the CI web build were skipped in that run. Preview deployment run #49934839553 succeeded and deployed to https://setup-development-workspaces.daily-nova-glow.pages.dev (deployment: https://12ca3f7f.daily-nova-glow.pages.dev). A successful preview build is not proof that NDD works.
+Verification on the code commit:
+- Full CI push run `50487402946`: success; browser smoke tests, unit tests, FSIE build, ESLint and production web build passed.
+- Full CI PR run `50487406810`: all job steps passed; run completion was still finalizing at last inspection.
+- Web CI PR run `50487406814`: success.
+- Cloudflare preview run `50487402969`: success.
 
-Next action: diagnose the remaining browser failures from the current branch source and test evidence, add regression coverage, then rerun full CI. Do not weaken tests or claim completion until all five web workflows pass, Android checks remain `NEEDS_DEVICE_TEST`, and CI completes. The mode-switch test must remain. Update this handoff and `DEVELOPMENT_STATUS.md` after each verified change.
+Manual Stage 5A acceptance remains outstanding: actual microphone capture, real provider behaviour, Android permissions, Nigerian-English recognition quality, and save/reopen checks on the user's device. Do not claim those are proven by CI.
 
-Read `DEVELOPMENT_STATUS.md` for current branch state, verification, failures and next actions. Read `docs/NDD_IMPLEMENTATION_PLAN.md` for approved NDD architecture and acceptance criteria.
+The existing `VOI-001`–`VOI-049` entries remain unchanged and deferred. Do not edit `src/lib/ndd/extended-checks.ts`, `src/lib/ndd/guided-checks.ts`, or `docs/NDD_COMPLETE_TEST_CATALOG.md` until Stage 5A results have been reviewed with the user. Do not duplicate the existing catalogue.
+
+Preserve current decisions: device/OS recognition on native, browser Web Speech on web, no silent provider fallback, no paid transcription provider, no offline model selection or automatic download, no shared model training, and no personal app content used for training. No merge to `main`, APK, production deployment or release.
+
+Read `DEVELOPMENT_STATUS.md` for the current gate and `docs/VOICE-TRANSCRIPTION-ARCHITECTURE.md` for speech implementation details. The NDD implementation plan remains the reference for NDD once Stage 5A is accepted.
 
 ## NDD requirements and privacy invariants
 NDD is a visible feature test runner. Five web workflows navigate to actual feature screens, visibly type synthetic data, click real controls, verify NDD-only saved state, clean up fixtures and return to diagnostics.

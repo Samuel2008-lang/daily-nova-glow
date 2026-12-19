@@ -10,23 +10,32 @@ The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, 
 
 **If the user says only “continue”, inspect the live branch head and workflow runs, then resume the first unfinished item below. Do not ask the user to repeat project context or decisions.** GitHub is the source of truth; this status may lag the latest commit.
 
-## Current state
-NDD currently defines seven automated web checks (the five visible feature workflows plus Diary and Journal word-count checks), 20 guided checks, and two Android-only checks. The web workflows must interact with the actual feature UI using synthetic data in dedicated `dailynova_ndd_*` namespaces, verify the saved sandbox state, clean up, and return to Diagnostics. Android checks must remain `NEEDS_DEVICE_TEST` in web preview.
+## Current priority — Engineering Stage 5A voice fixes
 
-Latest verified branch head before documentation updates: `ab229e575bb00bc8c0047b916b674de0513dbfe0`.
+**Stage 5A implementation fixes are complete; manual acceptance testing is next. NDD Stage 5B is paused until the user completes and reviews Stage 5A testing.** Do not add, activate, or revise the NDD voice catalogue during this pause.
 
-Confirmed code changes on this head:
-- `DeveloperDiagnostics.tsx`: removed the 150 ms persisted-session sync that overwrote a freshly selected mode; direct React Router return navigation; mode buttons expose `aria-pressed`.
-- `App.tsx`: NDD diagnostics host has a separate Suspense boundary from lazy feature routes, intended to keep the controller mounted during sandbox navigation.
-- `tests/e2e/ndd-runner.pw.ts`: asserts Continuous → Step-by-step mode selection persists.
+Latest code commit: `683eda0dab3d707c118bbbed76659291a3c15a69` on `setup/development-workspaces`.
 
-Latest verification:
-- Full CI run #49934839575 failed. Browser smoke test summary: **49 passed, 12 failed, 1 flaky** across desktop and mobile Chromium. Failures include NDD runner/recovery progress not appearing after the first workflow, task creation not becoming visible, and a voice-disclosure test blocked by an overlay. This means the visible feature workflows and runner lifecycle are not yet verified.
-- Since browser smoke tests failed, the same CI run skipped unit tests, FSIE build, ESLint and the CI web build. Do not report those gates as passed.
-- Preview run #49934839553 succeeded. Preview alias: https://setup-development-workspaces.daily-nova-glow.pages.dev. Deployment URL: https://12ca3f7f.daily-nova-glow.pages.dev. Deployment success proves the preview bundle deployed, not that the browser workflows work.
-- Earlier CI run #49883333837 and stale run notes below are historical only; use the latest head and run IDs above for decisions.
+Implemented in this repair:
+- Unified production speech formatting with the FSIE formatter. The app's `formatVoiceText` compatibility export delegates to the same formatter, so its tests exercise production behaviour.
+- Context-aware spoken punctuation handling preserves ordinary uses of words such as “period”, “comma”, “question mark”, “colon”, and “semicolon” when they are not clear formatting commands.
+- Added exact insertion-boundary tracking. Personal correction learning now compares only the dictated region, requires the surrounding text anchors to remain unchanged, and retains the conservative word-count/stable-word/local-edit gate.
+- Improved native recognition stop handling so the app waits for the plugin's final result/stopped event, with a bounded fallback; listener cleanup and failure-state reset are handled.
+- Improved browser recognition finalization for automatic end, no-speech, microphone, and network errors so the UI does not remain stuck in a listening state.
+- Quick Capture now inserts speech at its captured caret/selection like Notes, Diary, Journal and Habits.
+- Updated the published privacy policy to explain local formatting/correction storage and that personal corrections are not sent to Daily Nova or used to train a shared model.
 
-The latest verification gate is the full 29-entry catalogue: all seven automated web checks, 20 guided checks exercised by the in-app prompt, runner controls/recovery/report checks, and the two Android checks remaining NEEDS_DEVICE_TEST. Do not weaken assertions or mark Stage A complete until the current full CI passes and the preview is reviewed.
+Automated verification on this code commit:
+- Full Daily Nova CI push run `50487402946`: success; browser smoke tests, unit tests, standalone FSIE build, ESLint, web build and artifact upload all passed.
+- Full Daily Nova CI pull-request run `50487406810`: all job steps passed (run completion was still being finalized at the time of this note).
+- Daily Nova Web CI pull-request run `50487406814`: success.
+- Cloudflare Pages Preview run `50487402969`: success.
+
+**Not yet verified:** real microphone capture/transcription quality, permission behaviour on the user's Android device, Nigerian-English accuracy, and end-to-end save/reopen behaviour on physical Android. Those belong to the user-led Stage 5A acceptance test phase; green CI is not a substitute for them.
+
+NDD boundary: existing `VOI-001`–`VOI-049` remain unchanged and inactive/deferred. No changes were made to `src/lib/ndd/extended-checks.ts`, `src/lib/ndd/guided-checks.ts`, or `docs/NDD_COMPLETE_TEST_CATALOG.md`. After the user completes Stage 5A testing, review the results together and only then prepare the NDD update. Do not duplicate the existing VOI checks.
+
+Product decisions preserved: device/OS recognition is the native default; browser Web Speech is the web route; no silent provider fallback; no paid transcription service; no offline model selected or automatically downloaded; no shared speech-model training; no use of personal app content as training data. No merge to `main`, APK, production deployment, or release.
 
 ## NDD implementation map
 - `src/lib/ndd/session-store.ts`: NDD-only session persistence and bounded events/results.
