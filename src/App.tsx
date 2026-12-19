@@ -221,23 +221,26 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   return null;
 };
 
-// Keep the diagnostics controller mounted while a test temporarily displays
-// a feature sandbox. Route changes must not destroy the runner that owns the
-// active test, its callbacks, or its manual/continuous execution state.
+// Keep one diagnostics instance mounted across every NDD route transition.
+// The runner owns in-memory execution state and callbacks; unmounting it when
+// the visible feature sandbox changes routes can detach the UI from that run.
 const NddDiagnosticsHost = () => {
   const location = useLocation();
   if (import.meta.env.MODE !== "development") return null;
 
-  // Keep the diagnostics controller mounted only while a sandbox feature route
-  // is displayed. The diagnostics screen itself is rendered by its explicit
-  // route below, so React Router owns the visible page lifecycle and it cannot
-  // disappear behind a hidden host after returning from a sandbox.
-  const isSandboxRoute = location.pathname.startsWith("/__developer/")
-    && location.pathname !== "/__developer/diagnostics";
-  if (!isSandboxRoute) return null;
+  const isDeveloperRoute = location.pathname.startsWith("/__developer/");
+  if (!isDeveloperRoute) return null;
+
+  // The same component instance remains alive while the feature sandbox is
+  // visible, then becomes visible again on the diagnostics route. This avoids
+  // swapping between a hidden controller instance and a second route instance.
+  const isSandboxRoute = location.pathname !== "/__developer/diagnostics";
 
   return (
-    <div style={{ display: "none" }} aria-hidden="true">
+    <div
+      style={isSandboxRoute ? { display: "none" } : undefined}
+      aria-hidden={isSandboxRoute}
+    >
       <DeveloperDiagnostics />
     </div>
   );
@@ -451,7 +454,7 @@ const App = () => {
             <Route path="/tags" element={<Tags />} />
             <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-            {import.meta.env.MODE === "development" && <Route path="/__developer/diagnostics" element={<DeveloperDiagnostics />} />}
+            {import.meta.env.MODE === "development" && <Route path="/__developer/diagnostics" element={null} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
            </Suspense>
