@@ -18,7 +18,7 @@ const notes = "/__developer/notes-sandbox";
 const diary = "/__developer/diary-sandbox";
 const journal = "/__developer/journal-sandbox";
 
-const checks: Check[] = [
+const checks: Array<[string, string, string, string, string, string]> = [
   // Part 1.1 — NDD runner and session management
   ["NDD-001","Session start","NDD runner",runner,"Open NDD and press Start.","The session enters Running and records its start time."],
   ["NDD-002","Manual/step-by-step mode","NDD runner",runner,"Select Step-by-step, start, and observe the first test; do not press Next yet.","Exactly one test runs and the runner waits for Next."],
@@ -280,8 +280,9 @@ const makeGuided = (check: Check): NddTestDefinition => ({
   },
 });
 
-const guidedChecks = checks.filter((check) => !check.id.startsWith("AND-"));
-const deviceChecks = checks.filter((check) => check.id.startsWith("AND-"));
+const normalizedChecks: Check[] = checks.map(([id, title, screen, route, how, expected]) => ({ id, title, screen, route, how, expected }));
+const guidedChecks = normalizedChecks.filter((check) => !check.id.startsWith("AND-"));
+const deviceChecks = normalizedChecks.filter((check) => check.id.startsWith("AND-"));
 
 export const extendedGuidedNddTests: NddTestDefinition[] = guidedChecks.map(makeGuided);
 export const extendedDeviceNddTests: NddTestDefinition[] = deviceChecks.map((check) => ({
@@ -295,5 +296,5 @@ export const extendedDeviceNddTests: NddTestDefinition[] = deviceChecks.map((che
 }));
 export const extendedGuidedNddCount = guidedChecks.length;
 export const extendedDeviceNddCount = deviceChecks.length;
-export const extendedNddChecklistCount = checks.length;
-export const extendedNddChecklistIds = checks.map(({ id }) => id);
+export const extendedNddChecklistCount = normalizedChecks.length;
+export const extendedNddChecklistIds = normalizedChecks.map(({ id }) => id);
