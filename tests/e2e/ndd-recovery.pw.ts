@@ -36,7 +36,7 @@ test("paused NDD session reattaches after in-app navigation without losing progr
     }),
     { timeout: 5_000 },
   ).toBe("WEB-HABITS-UI-001");
-  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")).toBeVisible();
+  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")();
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText(/Session paused/)).toBeVisible();
 
