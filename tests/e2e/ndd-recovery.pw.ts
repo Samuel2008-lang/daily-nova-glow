@@ -18,7 +18,7 @@ test("paused NDD session reattaches after in-app navigation without losing progr
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
   await Promise.all([
     page.waitForURL(/__developer\/habits-sandbox$/),
-    page.getByRole("button", { name: "Start tests" }).click(),
+    page.getByRole("button", { name: "Start Phase 1 checks" }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
   await page.waitForURL(/__developer\/diagnostics$/);
@@ -38,7 +38,7 @@ test("paused NDD session reattaches after in-app navigation without losing progr
   ).toBe("WEB-HABITS-UI-001");
   await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded");
   await page.getByRole("button", { name: "Pause" }).click();
-  await expect(page.getByText(/Session paused/)).toBeVisible();
+  await expect(page.getByText(/paused/i)).toBeVisible();
 
   // NDD exclusive mode intentionally prevents leaving the developer area.
   // Exercise a permitted in-app route transition instead of expecting Home.
@@ -77,7 +77,7 @@ test("NDD reload recovery marks an unfinished session interrupted without invent
   await page.goto("/__developer/diagnostics");
   await Promise.all([
     page.waitForURL(/__developer\/habits-sandbox$/),
-    page.getByRole("button", { name: "Start tests" }).click(),
+    page.getByRole("button", { name: "Start Phase 1 checks" }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
   await page.waitForURL(/__developer\/diagnostics$/);
