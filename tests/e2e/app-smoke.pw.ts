@@ -385,7 +385,9 @@ test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes r
   await expect(enableButton).toHaveAttribute("aria-checked", "false");
 
   await enableButton.click();
-  await page.getByRole("tab", { name: /Today/ }).click();
+  // Restoring a reminder may place it in Today or Upcoming depending on the
+  // device date/time; resolve its actual saved bucket before completing it.
+  await openSavedReminderBucket(page, "dailynova_ndd_tasks", "NDD edited reminder");
 
   const card = page.locator(".glass").filter({ hasText: "NDD edited reminder" }).first();
   await card.getByRole("checkbox").click();
