@@ -250,3 +250,35 @@ The changes described in the preceding “verification pending” entry are now 
 - Cloudflare Pages Preview workflow `50485280206`: success.
 
 All four workflows checked out the same development commit. The report cap, persisted-session lifecycle test, report privacy sentinel, and representative storage-isolation regression test therefore pass in the runner-backed suite. The storage test remains scoped to its listed synthetic keys and operations; it is not a proof covering every possible code path. Workflow success is not equivalent to hands-on Android verification or complete NDD acceptance. NDD Stage A still requires the separate real preview review/acceptance; Android-only checks remain not started. No merge to `main`, APK release, or production deployment was performed as part of this verification.
+
+
+## 2026-12-19 — Engineering Stage 5A source audit reopened
+
+The user asked to return to Engineering Stage 5 Part A (voice/speech), inspect completion, and present its testing plan for review before adding or activating anything in NDD. This audit is separate from NDD Stage A (web-preview acceptance).
+
+Audit baseline: branch `setup/development-workspaces`, head `dc6a63bb60af0bfa1de61b80b6e4766420f983c8`. The latest four workflows on that head (Daily Nova CI push and PR, Daily Nova Web CI PR, and Cloudflare Pages Preview) completed successfully. Those are general project/CI gates, not proof of voice recognition quality or Stage 5A acceptance.
+
+Confirmed implemented:
+- Native Capacitor speech-recognition path and browser Web Speech path, selected by platform; user-initiated start/stop and error handling are present.
+- First-use speech-processing disclosure before recognition/permission; explicit acceptance is stored locally; decline blocks recognition.
+- Device/browser locale is used with a safe `en-US` fallback.
+- FSIE is a standalone deterministic text-processing package; it does not capture audio, call a network service, or load a speech model.
+- Spoken formatting, explicit local correction mappings, IndexedDB/localStorage correction persistence, and a conservative correction-learning gate have unit tests.
+- Speech insertion at the captured caret/selection is wired into Notes, Diary, Journal and Habits. Quick Capture also uses speech recognition.
+- No user-facing voice-engine settings, model selector, or shared speech-model training pipeline is present, consistent with owner decisions.
+
+Confirmed gaps/limitations requiring resolution or explicit acceptance before Stage 5A can be called complete:
+1. The production hook calls `processSpeechText` from `packages/fsie`. The separate `src/lib/speech-format.ts` contains a different formatter and its tests do not prove the production FSIE path. FSIE currently converts words such as `comma` and `period` with broad regular expressions. That conflicts with the architecture requirement to preserve ordinary literal uses when command intent is ambiguous. Align the production formatter and tests; do not treat the duplicate formatter tests as production proof.
+2. Correction learning is intentionally conservative (empty editor, one emitted segment, matching word count and a stable word anchor), but the hook still compares the whole saved editor text to the transcript rather than learning from an exact tracked insertion range. The architecture explicitly records this as a limitation. Test the safe skip cases and decide whether exact-range learning is required for Stage 5A acceptance; do not loosen the current gate.
+3. The app has unit coverage for consent, formatting, correction extraction, insertion and learning gates, but no dedicated end-to-end suite proving real microphone capture/transcription and accuracy across providers/devices. Device-level accuracy and provider behaviour remain unverified.
+4. Recognition-provider/device accuracy benchmarking is not complete. The approved default remains the device/OS service on native and browser Web Speech on web. Neither route is guaranteed offline or identical across devices.
+
+Intentionally deferred/not a Stage 5A blocker under current owner decisions:
+- No optional offline model has been selected or integrated. Any optional-model install/remove checks are not applicable until such a model exists; never mark them PASS merely because the feature is absent.
+- No paid/credit-based online provider, hosted service, automatic fallback, or speech-model training pipeline is approved.
+- A future ForgeX speech model is separate research, not a Daily Nova Stage 5A deliverable.
+- Voice output and global voice commands are not part of the approved Stage 5A voice-to-text scope.
+
+NDD catalogue boundary: the repository already contains 49 Stage 5A entries (`VOI-001`–`VOI-049`) in `src/lib/ndd/extended-checks.ts` and documents them in `docs/NDD_COMPLETE_TEST_CATALOG.md`. They are part of the deferred guided catalogue, not the active seven-check NDD Phase 1. Do not duplicate or activate them until the owner reviews and approves the Stage 5A test plan. The optional-model and offline expectations in that catalogue must be reconciled with the current device/browser-default decision before execution.
+
+Next: present a focused Stage 5A test plan to the owner. After approval, repair any agreed production-path gaps, run Stage 5A tests separately, report PASS/FAIL/NOT TESTED/NOT APPLICABLE with evidence, then update the existing VOI catalogue (not duplicate it) only with approval. No code change, NDD catalogue change, main-branch change, APK, merge or release was made during this audit.
