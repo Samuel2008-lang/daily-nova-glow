@@ -61,7 +61,22 @@ test("paused NDD session reattaches after in-app navigation without losing progr
 
   await page.getByRole("button", { name: "Resume session" }).click();
   await expect(page.getByRole("button", { name: "Next test" })).toBeVisible();
-  await page.getByRole("button", { name: "Next test" }).click();
+  await Promise.all([
+    page.waitForURL(/__developer\/tasks-sandbox$/),
+    page.getByRole("button", { name: "Next test" }).click(),
+  ]);
+  await expect(page.getByRole("heading", { name: "Reminders" })).toBeVisible();
+  await page.waitForURL(/__developer\/diagnostics$/);
+  await expect.poll(
+    () => page.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null");
+      return {
+        nextTestIndex: session?.nextTestIndex ?? 0,
+        secondResultId: session?.results?.[1]?.testId ?? null,
+      };
+    }),
+    { timeout: 25_000 },
+  ).toEqual({ nextTestIndex: 2, secondResultId: "WEB-TASKS-UI-001" });
   await expect(page.getByTestId("ndd-progress")).toContainText("2/7 tests recorded");
 });
 
