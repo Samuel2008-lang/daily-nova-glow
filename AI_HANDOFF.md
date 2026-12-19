@@ -320,3 +320,5 @@ Verification boundary:
 - No changes to `main`, no merge, no production deployment, and no release.
 
 Next: verify the latest development-branch CI and Cloudflare preview; fix any reproducible NDD setup failures without weakening tests; then provide the user with the preview and a guided Stage 5A test sequence. Record manual outcomes only from the user's actual observations.
+
+Follow-up documentation commit `80ee6434758b3900b27a0791298a70f75bfcc43b` clarifies the 45 user-guided / 4 not-applicable Stage 5A split and explicitly separates browser recognition verification from native Android SpeechRecognizer verification. The NDD catalogue documents 224 unique scheduled entries after excluding the seven superseded generic voice prompts; the 49 VOI checks are counted once.
