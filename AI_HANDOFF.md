@@ -168,3 +168,12 @@ Next: inspect the new CI run on the repair commit. If browser tests pass, verify
 - The NDD Phase 1 progress indicator now uses the persisted Phase 1 session cursor as a lower bound alongside the count of Phase 1 result records, capped at the seven-test suite size. Result rows remain filtered by the Phase 1 test IDs.
 - The progress element exposes the stable `ndd-progress` test hook and polite live-region announcement. Playwright runner and recovery assertions now target that hook instead of relying on an unscoped text locator.
 - This is a regression repair, not a verification pass. Phase 1 remains blocked until the latest full CI run passes and the matching Cloudflare preview is inspected. No user testing is requested yet.
+
+
+## 2026-12-19 — NDD diagnostics lifecycle repair (verification pending)
+
+The previous route adjustment (commit `f0dbf0138488d7858f205d0a0d558d58156d4587`) did not fix the CI regression. Full CI run #50441492423 still failed 8 browser cases (four NDD scenarios in desktop Chromium and mobile Chromium). The failure remained that the visible diagnostics progress element `[data-testid="ndd-progress"]` was absent after returning from the first visible feature workflow, even though the test had already confirmed that the NDD session stored `nextTestIndex: 1` and result ID `WEB-HABITS-UI-001`. Cloudflare preview workflow #50441492401 succeeded on that earlier commit, but that does not validate the NDD route lifecycle.
+
+Inspection found that the app was switching between two separate `DeveloperDiagnostics` component instances: a hidden host instance on sandbox routes and a route-owned visible instance on the diagnostics route. That split lifecycle can detach the active runner's UI and callbacks during route transitions. The latest development-branch change keeps one `DeveloperDiagnostics` instance mounted across all `/__developer/*` routes, hiding it only while a feature sandbox is visible; the explicit diagnostics route no longer creates a second instance. This is the targeted lifecycle correction, not yet a proven fix.
+
+Latest change commit: `2f0f5bfa78767fb32bd274ddc1dff6a6a25f8232` on `setup/development-workspaces`. Next: inspect the new CI run and verify the four failing scenarios on desktop and mobile, then the remaining CI jobs and matching Cloudflare preview. Do not weaken tests. NDD Stage A remains **BLOCKED / NOT VERIFIED** until the full checks pass and the preview is inspected. No change to `main`, no APK, no merge, and no production release. Preserve **CDD, CDD and BDD**.
