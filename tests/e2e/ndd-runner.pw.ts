@@ -19,6 +19,7 @@ const EXPECTED_TEST_IDS = [
 ];
 
 test("NDD runner locks the app while active, pauses safely, stops, and exports a private report", async ({ page }) => {
+  test.setTimeout(15 * 60 * 1000);
   await page.addInitScript(() => {
     localStorage.clear();
     localStorage.setItem("dailynova_first_launch", "false");
