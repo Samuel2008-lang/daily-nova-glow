@@ -92,14 +92,30 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
         await nddClickButtonText("Save", signal);
         const created = readNddTaskFixtures().find((task) => task.title === "NDD visible reminder" && !task.completed);
         if (!created) return { outcome: "FAIL", errorCode: "TASK_CREATE_NOT_VERIFIED" };
-        // "In 1 hour" can cross midnight in CI or on a user's device. Select
-        // the bucket that actually contains the saved reminder before asserting
-        // that its title is visible in the real Tasks UI.
-        if (created.dueDate && created.dueDate > getLocalDateString()) {
-          await nddClickTabText("Upcoming", signal);
+        // Use the same bucket calculation as the Tasks screen. A reminder may
+        // be Today, Upcoming, or Attention depending on the local clock and the
+        // minute precision of the editor's saved due time.
+        const target = getReminderNavigationTarget(created);
+        const targetLabel = target.tab === "upcoming" ? "Upcoming"
+          : target.tab === "attention" ? "Attention"
+          : target.tab === "done" ? "Done" : "Today";
+        await nddClickTabText(targetLabel, signal);
+
+        // Verify the actual rendered NDD task card rather than matching stale
+        // editor text or a toast elsewhere in the document.
+        const cardStarted = Date.now();
+        let taskCard: HTMLElement | null = null;
+        while (Date.now() - cardStarted < 5000 && !signal.aborted) {
+          taskCard = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="ndd-task-card"]'))
+            .find((item) => item.innerText.includes("NDD visible reminder")) ?? null;
+          if (taskCard) break;
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 80));
         }
-        await nddWaitForText("NDD visible reminder", signal);
-        await nddClick('.glass [role="checkbox"]', signal);
+        if (!taskCard) return { outcome: "FAIL", errorCode: "TASK_CARD_NOT_VISIBLE" };
+        const checkbox = taskCard.querySelector<HTMLElement>('[role="checkbox"]');
+        if (!checkbox) return { outcome: "FAIL", errorCode: "TASK_CARD_CHECKBOX_NOT_FOUND" };
+        checkbox.click();
+        await nddWaitFor('[data-testid="ndd-task-card"] [role="checkbox"][data-state="checked"]', signal);
         const started = Date.now();
         let completed = false;
         while (Date.now() - started < 5000 && !signal.aborted) {
