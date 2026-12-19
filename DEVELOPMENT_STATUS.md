@@ -366,3 +366,13 @@ Also made the normal Tasks and app-smoke browser tests deterministic by setting 
 The latest full CI on the previous head (5a46e13f3d79cda98a5c7c18ba6ce7b48f3f4220) showed 57 passed, 6 failed and 1 flaky. The 6 failures were these three test cases on desktop and mobile. The Tasks workflow test had one flaky first attempt because the same Daily Reset modal intercepted its delete action; its retry passed.
 
 The fixes are committed only to setup/development-workspaces. Full CI, web CI, Cloudflare preview and runner build verification are pending for the new commit. Do not call regression green until the new full CI completes successfully. No changes to main, no merge, no APK, no production deployment or release.
+
+
+## 2026-12-20 — Full browser regression verified; NDD pacing adjusted
+
+- Commit `5b6919eb04c98be7b686f906e10e343829bc0adb` passed all four runner-backed workflows: Full CI push `50550211292`, Full CI pull request `50550215730`, Web CI `50550215842`, and Cloudflare Pages preview deployment `50550211354`. Job-level steps confirm browser smoke tests, unit tests, FSIE build, ESLint, web build, and preview deployment all succeeded.
+- The matching preview is `https://setup-development-workspaces.daily-nova-glow.pages.dev/__developer/diagnostics`.
+- Follow-up commit `0fdc96069a9d60c230b413b86e85e2736318a382` slows the shared visible NDD UI driver for both Step-by-step and Continuous execution: 70 ms between typed characters, 450 ms after visible button clicks, and 500 ms after navigation. This replaces the previous 28 ms typing interval and 180 ms click wait so the simulated interactions are easier to observe. This pacing change is committed but its own CI and preview deployment are pending.
+- Stage 5A remains the existing 49-check voice suite: 45 user-guided observations and four approved NOT_APPLICABLE_BY_DESIGN checks (VOI-036, VOI-040, VOI-041, VOI-042). The complete check-by-check scope is in `docs/NDD_COMPLETE_TEST_CATALOG.md`; do not duplicate these IDs or add a second voice catalogue.
+- Stage 5A is not complete until the user runs and records the 45 guided checks, reviews the four design exclusions, and inspects the resulting report. Browser CI does not verify real microphone/provider quality or native Android SpeechRecognizer behaviour. Android-only checks remain separate and device-only.
+- No changes to `main`, no merge, no APK build, no production deployment or release.
