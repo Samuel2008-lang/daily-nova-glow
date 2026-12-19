@@ -31,7 +31,7 @@ import type { Task } from "@/lib/storage";
 import { buildNddReport } from "@/lib/ndd/report";
 import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
 import { nddContentStore } from "@/lib/ndd/content-adapter";
-import { nddNavigate, nddReturnToRunner, nddTypeInto, nddTypeIntoEditable, nddWaitFor, nddClick, nddClickButtonText, nddWaitForText } from "@/lib/ndd/ui-driver";
+import { nddNavigate, nddReturnToRunner, nddTypeInto, nddTypeIntoEditable, nddWaitFor, nddClick, nddClickButtonText, nddClickTabText, nddWaitForText } from "@/lib/ndd/ui-driver";
 import { clearNddTaskFixtures, readNddTaskFixtures } from "@/lib/ndd/tasks-adapter";
 import { getLocalDateString } from "@/lib/habit-streak";
 import { guidedNddTests } from "@/lib/ndd/guided-checks";
@@ -96,7 +96,7 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
         // the bucket that actually contains the saved reminder before asserting
         // that its title is visible in the real Tasks UI.
         if (created.dueDate && created.dueDate > getLocalDateString()) {
-          await nddClickButtonText("Upcoming", signal);
+          await nddClickTabText("Upcoming", signal);
         }
         await nddWaitForText("NDD visible reminder", signal);
         await nddClick('.glass [role="checkbox"]', signal);
