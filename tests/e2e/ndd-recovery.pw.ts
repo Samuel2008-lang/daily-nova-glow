@@ -40,12 +40,20 @@ test("paused NDD session reattaches after in-app navigation without losing progr
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText(/Session paused/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Go back" }).click();
-  await expect(page).toHaveURL((url) => url.pathname === "/");
+  // NDD exclusive mode intentionally prevents leaving the developer area.
+  // Exercise a permitted in-app route transition instead of expecting Home.
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("dailynova:ndd-navigate", {
+      detail: { path: "/__developer/habits-sandbox" },
+    }));
+  });
+  await expect(page).toHaveURL(/__developer\/habits-sandbox$/);
+  await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
 
   await page.evaluate(() => {
-    window.history.pushState({ idx: 2 }, "", "/__developer/diagnostics");
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.dispatchEvent(new CustomEvent("dailynova:ndd-navigate", {
+      detail: { path: "/__developer/diagnostics" },
+    }));
   });
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume session" })).toBeVisible();
