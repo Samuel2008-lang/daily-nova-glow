@@ -523,23 +523,34 @@ const DeveloperDiagnostics = () => {
   if (import.meta.env.MODE !== "development") return null;
 
   const phaseOneTestIds = new Set(automatedVisibleWebTests.map((test) => test.id));
+  const stage5aTestIds = new Set(stage5aVoiceTests.map((test) => test.id));
   const phaseOneResults = (session?.results ?? []).filter((result) => phaseOneTestIds.has(result.testId));
-  const isPhaseOneSession = session?.suiteId === "phase-1-automated-web"
-    || phaseOneResults.length > 0
-    || Boolean(session?.currentTestId && phaseOneTestIds.has(session.currentTestId));
-  const results = isPhaseOneSession ? phaseOneResults : [];
+  const stage5aResults = (session?.results ?? []).filter((result) => stage5aTestIds.has(result.testId));
+  const phaseOnePassed = phaseOneResults.length === automatedVisibleWebTests.length
+    && phaseOneResults.every((result) => result.outcome === "PASS");
+  const stage5aPassed = stage5aResults.length === stage5aVoiceTests.length
+    && stage5aResults.every((result) => result.outcome === "PASS"
+      || (result.outcome === "SKIPPED" && result.errorCode === "NOT_APPLICABLE_BY_DESIGN"));
+  const activeSuiteId: NddSuiteId = session?.suiteId === "stage-5a-voice" ? "stage-5a-voice" : "phase-1-automated-web";
+  const activeTests = getNddSuiteTests(activeSuiteId);
+  const activeTestIds = new Set(activeTests.map((test) => test.id));
+  const results = (session?.results ?? []).filter((result) => activeTestIds.has(result.testId));
   const passed = results.filter((item) => item.outcome === "PASS").length;
   const failed = results.filter((item) => item.outcome === "FAIL").length;
   const deviceTests = results.filter((item) => item.outcome === "NEEDS_DEVICE_TEST").length;
   const skipped = results.filter((item) => ["SKIPPED", "STOPPED_BY_USER", "INTERRUPTED"].includes(item.outcome)).length;
   const isPaused = session?.state === "paused";
   const isTerminal = session && ["completed", "failed", "interrupted"].includes(session.state);
-  // The persisted cursor is authoritative for the active Phase 1 runner.
-  // Result rows remain separately filtered by Phase 1 test IDs so earlier
-  // suites cannot inflate this phase's progress.
-  const progress = isPhaseOneSession
-    ? Math.min(Math.max(results.length, session?.nextTestIndex ?? 0), tests.length)
-    : 0;
+  const progress = Math.min(Math.max(results.length, session?.nextTestIndex ?? 0), activeTests.length);
+  const stage5aReady = phaseOnePassed && stage5aResults.length === 0;
+  const phaseGroups = nddPhaseGroups.map((group) => ({
+    ...group,
+    status: group.id === "phase-1-automated-web"
+      ? phaseOnePassed ? "COMPLETE" : phaseOneResults.length > 0 ? "REVIEW" : "ACTIVE"
+      : group.id === "stage-5a-voice"
+        ? stage5aPassed ? "COMPLETE" : stage5aResults.length > 0 ? "REVIEW" : phaseOnePassed ? "READY" : "LOCKED"
+        : group.id === "phase-4-android-device" ? "DEVICE ONLY" : "LATER",
+  }));
 
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8 pb-24 md:pt-24">
