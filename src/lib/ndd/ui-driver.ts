@@ -1,3 +1,7 @@
+const NDD_CHARACTER_INTERVAL_MS = 70;
+const NDD_POST_CLICK_DELAY_MS = 450;
+const NDD_POST_NAVIGATION_DELAY_MS = 500;
+
 const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   if (signal?.aborted) return reject(new Error("NDD_TEST_STOPPED"));
   const timer = window.setTimeout(() => {
@@ -20,7 +24,7 @@ export async function nddNavigate(path: string, signal?: AbortSignal): Promise<v
     await wait(40, signal);
   }
   if (window.location.pathname !== path) throw new Error(`NDD_NAVIGATION_TIMEOUT:${path}`);
-  await wait(350, signal);
+  await wait(NDD_POST_NAVIGATION_DELAY_MS, signal);
 }
 
 export async function nddWaitFor<T extends Element>(
@@ -56,7 +60,7 @@ export async function nddTypeInto(
     if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
     setter.call(element, element.value + character);
     element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: character }));
-    await wait(28, signal);
+    await wait(NDD_CHARACTER_INTERVAL_MS, signal);
   }
   element.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -65,7 +69,7 @@ export async function nddClick(selector: string, signal?: AbortSignal): Promise<
   const element = await nddWaitFor<HTMLElement>(selector, signal);
   if (element instanceof HTMLButtonElement && element.disabled) throw new Error("NDD_BUTTON_DISABLED");
   element.click();
-  await wait(180, signal);
+  await wait(NDD_POST_CLICK_DELAY_MS, signal);
 }
 
 export async function nddWaitForText(text: string, signal?: AbortSignal, timeoutMs = 5000): Promise<void> {
