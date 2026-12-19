@@ -205,3 +205,25 @@ Follow-up on the CI investigation:
 - Workflow-only commit `39a14292f4c536139e949f10b848410b7321b0f2` adds a failure-only `actions/upload-artifact@v4` step for `test-results/`, with a three-day retention period and warning (not another failure) if no files exist. This is diagnostic plumbing only; it does not change app behavior, test expectations, or test data.
 
 Next: allow the workflow triggered by this commit to finish; inspect its result and, if browser tests fail, download and inspect the Playwright trace artifact before changing application code. Root cause is still unproven. NDD Phase 1 remains **BLOCKED / NOT VERIFIED**. No merge, no main-branch change, no APK, no production release. Preserve **CDD, CDD and BDD**.
+
+
+## 2026-12-19 — Latest NDD CI diagnosis: browser recovery passes; two unit-test contract mismatches remain
+
+Latest development head: `cccf4c85b8b85f93c14bb7655b10b0a00e831be5`.
+
+Verified workflow results on this head:
+- Full CI #50482558354: **failure**.
+- Full CI #50482554961: **failure**.
+- In both full runs, dependency installation succeeded and the browser smoke-test step succeeded. The unit-test step then failed; later FSIE package, lint and web-build steps were skipped because the job stops after the unit-test failure.
+- Web-only CI #50482558349: **success**.
+- Cloudflare Pages Preview #50482554956: **success**.
+
+The previously failing paused-NDD-navigation browser scenario is no longer the reported failure: the complete browser smoke-test step passed on this head. The revised test now navigates between permitted NDD developer routes while the exclusive-mode guard is active, instead of expecting navigation out to Home. This is consistent with the intended NDD lock behavior.
+
+The current full-CI blocker is two unit tests in the NDD test suite (151 passed, 2 failed; 153 total):
+1. `src/lib/ndd/report.test.ts`, “caps report history and excludes event detail text”: the test creates 120 results and expects only 100, but `buildNddReport` currently retains the latest 250 (`slice(-250)`). The test fixture does not exceed the implemented 250-item limit, so it does not actually test that cap. The implementation and test expectation are inconsistent; decide the intended report cap, then align the implementation and test with that product/privacy requirement. Do not simply change the expected value without deciding the intended limit.
+2. `src/lib/ndd/session-store.test.ts`, “exclusive mode is active only while a session is executing”: the test calls `createNddSession()` and immediately asks `isNddExclusiveModeActive()` to return true, but does not save the new session. The predicate reads the persisted session from localStorage; a newly created in-memory session is not visible to it until `saveNddSession()` is called. The test setup therefore does not match the predicate's persistence-based contract. Confirm the intended lifecycle, then either save the session in the test before checking or deliberately redesign the API if creation itself is meant to activate exclusive mode.
+
+These are distinct from the earlier real Habits runtime defect (`calculateStreak` call corrected to imported `calculateHabitStreak`) and from the earlier Playwright expectation mismatch. The latest browser smoke step passing provides evidence that those two earlier issues are no longer blocking that step, but the full CI is still **not green**.
+
+Next: resolve the two unit-test contract mismatches based on explicit product intent, rerun full CI, and then inspect the deployed Cloudflare preview in a real browser. NDD Phase 1 acceptance remains **BLOCKED / NOT VERIFIED** until full CI and the preview review pass. Android-only checks remain separate and not started. No changes to `main`, no merge, no APK, and no production release.
