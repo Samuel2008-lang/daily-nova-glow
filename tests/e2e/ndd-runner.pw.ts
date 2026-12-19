@@ -49,14 +49,14 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
     }),
     { timeout: 25_000 },
   ).toEqual({ nextTestIndex: 1, firstResultId: "WEB-HABITS-UI-001" });
-  await expect(page.getByTestId("ndd-progress").toContainText("1/7 tests recorded")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")).toBeVisible({ timeout: 25_000 });
 
   await Promise.all([
     page.waitForURL(/__developer\/tasks-sandbox$/),
     page.getByRole("button", { name: "Next test" }).click(),
   ]);
   await page.waitForURL(/__developer\/diagnostics$/);
-  await expect(page.getByTestId("ndd-progress").toContainText("2/7 tests recorded")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId("ndd-progress")).toContainText("2/7 tests recorded")).toBeVisible({ timeout: 25_000 });
 
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText(/Session paused/)).toBeVisible();
@@ -65,13 +65,13 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
   await expect(page.getByText(/Session running/)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(0);
   await page.getByRole("button", { name: "Stop" }).click();
-  await expect(page.getByTestId("ndd-progress").toContainText("7/7 tests recorded")).toBeVisible();
+  await expect(page.getByTestId("ndd-progress")).toContainText("7/7 tests recorded")).toBeVisible();
   await expect(page.getByText("Skipped", { exact: true })).toHaveCount(5);
 
   await page.getByRole("button", { name: "Reset session" }).click();
   await page.getByRole("button", { name: "Continuous", exact: true }).click();
   await page.getByRole("button", { name: "Start continuous tests" }).click();
-  await expect(page.getByTestId("ndd-progress").toContainText("7/7 tests recorded")).toBeVisible({ timeout: 240_000 });
+  await expect(page.getByTestId("ndd-progress")).toContainText("7/7 tests recorded")).toBeVisible({ timeout: 240_000 });
   await expect(page.getByText(/Session completed/)).toBeVisible({ timeout: 240_000 });
   await expect(page.locator("nav")).toHaveCount(1);
 
