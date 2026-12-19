@@ -97,7 +97,7 @@ export async function nddTypeIntoEditable(selector: string, value: string, signa
     if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
     element.textContent = (element.textContent || "") + character;
     element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: character }));
-    await wait(28, signal);
+    await wait(NDD_CHARACTER_INTERVAL_MS, signal);
   }
 }
 
@@ -108,5 +108,5 @@ export async function nddClickButtonText(label: string, signal?: AbortSignal): P
   if (!button) throw new Error(`NDD_BUTTON_NOT_FOUND:${label}`);
   if (button.disabled) throw new Error("NDD_BUTTON_DISABLED");
   button.click();
-  await wait(180, signal);
+  await wait(NDD_POST_CLICK_DELAY_MS, signal);
 }
