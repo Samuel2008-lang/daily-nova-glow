@@ -1,6 +1,6 @@
 # NDD Implementation Plan and Test Catalog
 
-Last updated: 2026-12-15
+Last updated: 2026-12-19
 Branch: setup/development-workspaces
 Status: architecture approved; Stage A implementation exists but remains under active verification. Do not mark complete while full CI browser tests fail.
 
@@ -207,3 +207,17 @@ The first guided-check implementation is documented in [NDD_GUIDED_TESTING_SPEC.
 Guided outcomes are explicitly user-confirmed, not independent browser proof. Do not label them independently verified unless a browser assertion or isolated-store check establishes the result. Pending prompts must be cancelled when the session is stopped. The web runner catalog now contains 29 entries (7 automated web checks, 20 guided checks, 2 Android boundary checks). Stage A Part 6 word-count coverage is automated for both Diary and Journal.
 
 This is an initial guided-workflow foundation, not completion of Stage A. Full browser CI and manual preview validation remain required. Preserve CDD, CDD and BDD.
+
+
+## 2026-12-19 — Complete Parts 1–6 checklist integrated
+
+The user supplied the complete checklist for Parts 1–6. It is now represented in `src/lib/ndd/extended-checks.ts` and documented in `docs/NDD_COMPLETE_TEST_CATALOG.md`.
+
+- 7 automated visible web checks (five original workflows plus Diary and Journal word-count checks).
+- 20 previously defined guided feature checks.
+- 193 additional guided checks: NDD runner/session (16), exclusive navigation (10), Habits (12), Tasks (26), Notes (14), Diary (10), Journal (9), reports (10), isolation (9), Stage 5A voice/speech (49), methodology (11), and Stage A acceptance gates (17).
+- 11 Android-only checks (`AND-001`–`AND-011`) are automatically classified `NEEDS_DEVICE_TEST` in web preview; they are not presented as browser passes.
+
+Total runner catalogue: **231 entries** (220 web/voice/methodology/acceptance entries plus 11 Android boundary entries). Part 3 remains a separate/deferred feature suite and is not included in Stage A acceptance. Guided responses remain user-confirmed evidence, not independent browser proof. Full verification is pending; Stage A remains BLOCKED / NOT VERIFIED until full CI passes and the latest preview is manually inspected. No APK, merge to `main`, or release.
+
+Preserve the exact methodology phrase **CDD, CDD and BDD**.
