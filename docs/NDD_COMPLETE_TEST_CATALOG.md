@@ -6,26 +6,26 @@ Status: expanded catalog implemented; verification pending.
 
 ## Scope and status meanings
 
-This catalog carries the complete checklist supplied for Parts 1–6 into the Nova Developer Diagnostics runner. It intentionally keeps the following workstreams distinct:
+This catalog keeps NDD acceptance and Engineering Stage 5A voice verification distinct. The dedicated Stage 5A runner phase is a focused subset of the existing voice checks, not a new duplicate catalogue.
 
-- **Part 1 — NDD Stage A web-preview verification:** runner/session, exclusive navigation, Habits, Tasks, Notes, Diary, Journal, reports and storage isolation.
-- **Part 2 — Engineering Stage 5 Part A voice/speech verification:** a separate voice regression suite carried in the same NDD catalog. Its presence does not reopen the closed original Stage 5A engineering scope or replace Stage A acceptance.
-- **Part 3 — Other Daily Nova features:** explicitly deferred/separate coverage, not silently included in Stage A acceptance.
-- **Part 4 — Stage B Android-only verification:** 11 checks always report `NEEDS_DEVICE_TEST` in web preview. They require explicit APK approval and physical-device testing.
-- **Part 5 — NDD execution methodology:** isolated fixture preparation, real feature-screen navigation, visible interaction, verification, evidence, cleanup, return, runner parity and status semantics.
-- **Part 6 — Stage A acceptance gates:** CI, browser, report, cleanup, recovery and deployment gates.
+- **NDD Phase 1 — Automated web checks:** seven visible browser checks using isolated NDD fixtures.
+- **Engineering Stage 5A — Voice/speech:** 49 existing `VOI-001`–`VOI-049` checks, moved into their own runner phase so the user receives a specific prompt for each required manual observation. This is separate from NDD Stage A acceptance.
+- **Remaining original guided checks:** 13 non-voice checks. Seven older generic `GUIDE-VOICE-*` prompts are superseded by the detailed VOI suite and are not scheduled separately.
+- **Remaining additional guided checks:** 144 non-voice checks from the existing extended catalogue.
+- **Android device checks:** 11 checks remain device-only and are never marked PASS by a web preview.
 
-`PASS` means independently observed expected behaviour for automated checks. A guided response is explicitly user-confirmed evidence, not independent browser proof. `FAIL` records a failed observation. `SKIPPED` means not performed. `NEEDS_DEVICE_TEST` is reserved for native/device checks. `STOPPED_BY_USER` and `INTERRUPTED` remain distinct lifecycle outcomes.
+`PASS` means independently observed expected behaviour for automated checks. A guided PASS is explicitly user-confirmed evidence, not independent browser proof. `FAIL` records a failed observation. `SKIPPED` means not performed; `NOT_APPLICABLE_BY_DESIGN` is used only for checks excluded by the approved product scope. `NEEDS_DEVICE_TEST` is reserved for native/device checks. `STOPPED_BY_USER` and `INTERRUPTED` remain distinct lifecycle outcomes.
 
 ## Catalog size
 
-- 7 automated visible web checks: the original five feature workflows plus Diary and Journal word-count checks.
-- 20 original guided feature checks.
-- 193 additional guided checks covering the supplied Parts 1, 2, 5 and 6 checklist.
+- 7 automated visible web checks.
+- 49 Stage 5A voice/speech checks (45 user-guided; 4 automatically recorded as not applicable by design).
+- 13 remaining original non-voice guided checks.
+- 144 remaining additional non-voice guided checks.
 - 11 Android-only checks.
-- **231 total runner entries: 220 web/voice/methodology/acceptance entries and 11 Android boundary entries.**
+- **224 unique scheduled runner entries.** The 49 VOI checks are reclassified from the existing 193 extended guided checks; they are not added a second time. The seven older generic voice prompts are excluded to prevent duplicate testing.
 
-The exact additional test IDs are:
+The existing extended catalogue still contains 193 guided checks (including the 49 VOI checks) plus 11 Android-only checks. The exact additional test IDs are:
 
 | Checklist area | IDs | Count |
 |---|---|---:|
@@ -42,6 +42,8 @@ The exact additional test IDs are:
 | Android Stage B | `AND-001`–`AND-011` | 11 |
 | Execution methodology | `METHOD-001`–`METHOD-011` | 11 |
 | Stage A acceptance gates | `ACC-001`–`ACC-017` | 17 |
+
+Stage 5A execution order is Phase 1's seven automated checks first, followed by the dedicated 49-check voice suite only after all seven pass. Step-by-step mode waits for the user to press Next after each check. Continuous mode advances automatically but pauses at each guided prompt until the user records an outcome. Phase 1 and Stage 5A results remain in the same NDD session and exported report.
 
 ## Part 1 — Stage A web-preview tests
 
