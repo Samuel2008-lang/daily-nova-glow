@@ -234,3 +234,8 @@ The 231-entry catalogue is executed in four sequential phases, never as one comb
 The NDD interface displays all four groups and their counts, while the active runner and progress denominator are scoped to Phase 1. Phase progress must be derived from the active suite and its result IDs; a legacy persisted session must not cause Phase 1 results to disappear. A Phase 1 stop, skip, interruption or failure is not acceptance. Do not claim Stage A complete until the required gates and preview review are satisfied.
 
 Preserve isolated NDD storage, synthetic fixtures, local-only reports and the exact methodology wording **CDD, CDD and BDD**.
+
+### 2026-12-19 — Phase 1 progress rendering follow-up
+- The NDD Phase 1 progress indicator now uses the persisted Phase 1 session cursor as a lower bound alongside the count of Phase 1 result records, capped at the seven-test suite size. Result rows remain filtered by the Phase 1 test IDs.
+- The progress element exposes the stable `ndd-progress` test hook and polite live-region announcement. Playwright runner and recovery assertions now target that hook instead of relying on an unscoped text locator.
+- This is a regression repair, not a verification pass. Phase 1 remains blocked until the latest full CI run passes and the matching Cloudflare preview is inspected. No user testing is requested yet.
