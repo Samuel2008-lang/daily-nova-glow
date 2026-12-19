@@ -322,3 +322,16 @@ Verification boundary:
 Next: verify the latest development-branch CI and Cloudflare preview; fix any reproducible NDD setup failures without weakening tests; then provide the user with the preview and a guided Stage 5A test sequence. Record manual outcomes only from the user's actual observations.
 
 Follow-up documentation commit `80ee6434758b3900b27a0791298a70f75bfcc43b` clarifies the 45 user-guided / 4 not-applicable Stage 5A split and explicitly separates browser recognition verification from native Android SpeechRecognizer verification. The NDD catalogue documents 224 unique scheduled entries after excluding the seven superseded generic voice prompts; the 49 VOI checks are counted once.
+
+## 2026-12-19 — NDD browser-regression alignment
+
+Updated the NDD browser regression tests to match the staged runner UI introduced for Stage 5A:
+- `tests/e2e/app-smoke.pw.ts` and `tests/e2e/ndd-recovery.pw.ts` now start the seven-check Phase 1 suite using its current `Start Phase 1 checks` control (instead of the retired generic `Start tests` label).
+- `tests/e2e/ndd-recovery.pw.ts` and `tests/e2e/ndd-runner.pw.ts` now assert the actual session-state text (`paused`, `running`, `completed`) rendered in the progress line, rather than expecting obsolete `Session ...` phrases.
+- The previous CI run showed 56 browser tests passing and 8 failing because those old test selectors/labels no longer matched the staged runner. The dedicated Stage 5A unlock/prompt test passed in both desktop Chromium and mobile Chromium.
+- Latest code/test commit: `8674647eb18cc9ca0219dac2b695caa2da6b5cec`.
+- Cloudflare Pages preview deployment for that commit succeeded (run `50548826610`). The Web CI build also succeeded (run `50548829851`).
+- Full browser regression CI is still running as of this note (runs `50548826640` push and `50548829867` pull request); do not describe the full suite as green until it finishes.
+- The current preview can be used for supervised Phase 1/Stage 5A acceptance testing while that broader regression run completes, but automated regression verification remains pending.
+- No production branch changes, merge, APK build, production deployment or release. Android-native microphone acceptance remains separate and unverified.
+
