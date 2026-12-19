@@ -227,9 +227,17 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
 const NddDiagnosticsHost = () => {
   const location = useLocation();
   if (import.meta.env.MODE !== "development") return null;
-  const visible = location.pathname === "/__developer/diagnostics";
+
+  // Keep the diagnostics controller mounted only while a sandbox feature route
+  // is displayed. The diagnostics screen itself is rendered by its explicit
+  // route below, so React Router owns the visible page lifecycle and it cannot
+  // disappear behind a hidden host after returning from a sandbox.
+  const isSandboxRoute = location.pathname.startsWith("/__developer/")
+    && location.pathname !== "/__developer/diagnostics";
+  if (!isSandboxRoute) return null;
+
   return (
-    <div style={{ display: visible ? "block" : "none" }} aria-hidden={!visible}>
+    <div style={{ display: "none" }} aria-hidden="true">
       <DeveloperDiagnostics />
     </div>
   );
@@ -443,7 +451,7 @@ const App = () => {
             <Route path="/tags" element={<Tags />} />
             <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-            {import.meta.env.MODE === "development" && <Route path="/__developer/diagnostics" element={null} />}
+            {import.meta.env.MODE === "development" && <Route path="/__developer/diagnostics" element={<DeveloperDiagnostics />} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
            </Suspense>
