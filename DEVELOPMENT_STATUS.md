@@ -11,7 +11,7 @@ The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, 
 **If the user says only “continue”, inspect the live branch head and workflow runs, then resume the first unfinished item below. Do not ask the user to repeat project context or decisions.** GitHub is the source of truth; this status may lag the latest commit.
 
 ## Current state
-NDD currently defines five visible web feature workflows: Habits, Tasks, Notes, Diary and Journal, plus two Android-only checks. The web workflows must interact with the actual feature UI using synthetic data in dedicated `dailynova_ndd_*` namespaces, verify the saved sandbox state, clean up, and return to Diagnostics. Android checks must remain `NEEDS_DEVICE_TEST` in web preview.
+NDD currently defines seven automated web checks (the five visible feature workflows plus Diary and Journal word-count checks), 20 guided checks, and two Android-only checks. The web workflows must interact with the actual feature UI using synthetic data in dedicated `dailynova_ndd_*` namespaces, verify the saved sandbox state, clean up, and return to Diagnostics. Android checks must remain `NEEDS_DEVICE_TEST` in web preview.
 
 Latest verified branch head before documentation updates: `ab229e575bb00bc8c0047b916b674de0513dbfe0`.
 
@@ -26,7 +26,7 @@ Latest verification:
 - Preview run #49934839553 succeeded. Preview alias: https://setup-development-workspaces.daily-nova-glow.pages.dev. Deployment URL: https://12ca3f7f.daily-nova-glow.pages.dev. Deployment success proves the preview bundle deployed, not that the browser workflows work.
 - Earlier CI run #49883333837 and stale run notes below are historical only; use the latest head and run IDs above for decisions.
 
-The latest remaining blocker is to diagnose why the runner's first visible workflow and some Tasks UI workflows do not consistently complete, then rerun the entire CI. Do not weaken assertions, delete failing coverage, or mark Stage A complete until all five web workflows pass and the runner controls/recovery/report checks pass.
+The latest verification gate is the full 29-entry catalogue: all seven automated web checks, 20 guided checks exercised by the in-app prompt, runner controls/recovery/report checks, and the two Android checks remaining NEEDS_DEVICE_TEST. Do not weaken assertions or mark Stage A complete until the current full CI passes and the preview is reviewed.
 
 ## NDD implementation map
 - `src/lib/ndd/session-store.ts`: NDD-only session persistence and bounded events/results.
@@ -152,3 +152,10 @@ Added `src/lib/ndd/guided-checks.ts` with 20 guided checks covering Tasks, Habit
 The five existing visible UI workflows remain automated. The catalog now has 27 entries total: 5 automated visible workflows, 20 guided checks, 2 Android-only checks. User-confirmed outcomes are not independent browser proof. Updated Playwright runner coverage to exercise the guided prompt and mark the manual checks skipped in unattended CI.
 
 **Verification status: PENDING.** This change has not yet passed a runner-backed CI run or manual preview session. GitHub Actions may still be blocked by the previously confirmed account billing/spending restriction. Stage A remains BLOCKED / NOT VERIFIED. No APK, merge to main or production deployment.
+
+
+## 2026-12-19 — Stage A Part 6 word-count checks
+
+Added two automated visible NDD workflows: `WEB-DIARY-WORDCOUNT-001` and `WEB-JOURNAL-WORDCOUNT-001`. Each checks an initial zero count and verifies that a synthetic four-word entry remains four words when separated by repeated spaces, a blank line and a tab. The tests inspect the visible stats value and matching NDD-only saved record, then clean the fixture in `finally`. Stable `data-testid` selectors were added to the two visible word-count values.
+
+The runner catalogue now contains 29 entries: 7 automated web checks, 20 guided checks and 2 Android-only checks. The latest branch build and Cloudflare preview deployment succeeded on code head `88f58c7e7a4c394699097e556651e75e91d96042`; the full CI browser smoke tests were still running at the time of this note. Stage A remains BLOCKED / NOT VERIFIED until full CI completes successfully and preview interaction is checked. Preserve **CDD, CDD and BDD**. No APK, merge to `main`, or production release.
