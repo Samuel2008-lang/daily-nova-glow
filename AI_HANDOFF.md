@@ -239,3 +239,14 @@ On development branch `setup/development-workspaces`:
 - Session schema versioning was already present (`schemaVersion: 1` plus loader validation); no duplicate implementation was added.
 
 These are code/test changes only. Full CI, lint, FSIE and build verification are pending. The storage test covers the listed operations and seeded keys; it is not a formal proof that every possible NDD code path is incapable of accessing production storage. NDD Stage A remains BLOCKED / NOT VERIFIED until runner-backed full CI and preview review pass. Android checks remain separate. No changes to `main`, no merge, no APK, and no production release.
+
+
+## 2026-12-19 — NDD unit-test contract and isolation repair (verified)
+
+The changes described in the preceding “verification pending” entry are now verified on commit `b94c0f1ed85a4caaa3f66be6e6b64ceb55a9c471`:
+- Full CI run `50485283480`: success.
+- Second full CI run `50485280230`: success. Its job steps confirm dependency installation, browser smoke tests, unit tests, standalone FSIE package build, ESLint, web build and build artifact upload all succeeded.
+- Web-only CI run `50485283431`: success.
+- Cloudflare Pages Preview workflow `50485280206`: success.
+
+All four workflows checked out the same development commit. The report cap, persisted-session lifecycle test, report privacy sentinel, and representative storage-isolation regression test therefore pass in the runner-backed suite. The storage test remains scoped to its listed synthetic keys and operations; it is not a proof covering every possible code path. Workflow success is not equivalent to hands-on Android verification or complete NDD acceptance. NDD Stage A still requires the separate real preview review/acceptance; Android-only checks remain not started. No merge to `main`, APK release, or production deployment was performed as part of this verification.
