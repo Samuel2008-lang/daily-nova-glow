@@ -146,7 +146,7 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             <h3 className="text-lg font-semibold mb-4 text-success">Diary Stats</h3>
             <div className="grid grid-cols-2 gap-4 text-center">
               <div><p className="text-3xl font-bold text-success">{entries.length}</p><p className="text-sm text-muted-foreground">Total Entries</p></div>
-              <div><p className="text-3xl font-bold text-success">{entries.reduce((acc, e) => acc + e.content.split(/\s+/).filter(Boolean).length, 0)}</p><p className="text-sm text-muted-foreground">Words Written</p></div>
+              <div><p data-testid="diary-word-count" className="text-3xl font-bold text-success">{entries.reduce((acc, e) => acc + e.content.split(/\s+/).filter(Boolean).length, 0)}</p><p className="text-sm text-muted-foreground">Words Written</p></div>
             </div>
           </Card>
           <Card className="glass p-6">
