@@ -1,6 +1,6 @@
 # NDD Guided Web Testing Specification
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 Branch: `setup/development-workspaces`
 
 ## Purpose
@@ -68,7 +68,7 @@ Both tests use dedicated NDD storage, clear their fixtures in `finally`, and nev
 
 Two Android-only checks remain NEEDS_DEVICE_TEST in web preview.
 
-The runner catalog therefore contains 29 entries: seven automated web checks (the five original visible workflows plus two word-count checks), 20 guided checks, and two Android-boundary checks. The 29 count includes all entries and is intentionally visible to the runner.
+Historical 29-entry count superseded by the complete 231-entry Parts 1–6 catalog. See docs/NDD_COMPLETE_TEST_CATALOG.md for current test IDs and counts.
 
 ## Acceptance criteria
 
