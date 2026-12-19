@@ -121,7 +121,7 @@ export async function nddClickTabText(label: string, signal?: AbortSignal): Prom
     item.getAttribute("data-value"),
   ].filter((value): value is string => Boolean(value))
     .join(" ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   const tab = candidates.find((item) => {
     const text = normalized(item);
