@@ -280,6 +280,20 @@ const makeGuided = (check: Check): NddTestDefinition => ({
   },
 });
 
-export const extendedGuidedNddTests: NddTestDefinition[] = checks.map(makeGuided);
+const guidedChecks = checks.filter((check) => !check.id.startsWith("AND-"));
+const deviceChecks = checks.filter((check) => check.id.startsWith("AND-"));
+
+export const extendedGuidedNddTests: NddTestDefinition[] = guidedChecks.map(makeGuided);
+export const extendedDeviceNddTests: NddTestDefinition[] = deviceChecks.map((check) => ({
+  id: check.id,
+  label: check.title,
+  timeoutMs: 1000,
+  run: async () => ({
+    outcome: "NEEDS_DEVICE_TEST",
+    evidence: [`Requires an approved Android test build and physical device: ${check.expected}`],
+  }),
+}));
+export const extendedGuidedNddCount = guidedChecks.length;
+export const extendedDeviceNddCount = deviceChecks.length;
 export const extendedNddChecklistCount = checks.length;
 export const extendedNddChecklistIds = checks.map(({ id }) => id);
