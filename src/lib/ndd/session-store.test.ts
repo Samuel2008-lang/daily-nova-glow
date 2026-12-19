@@ -56,6 +56,12 @@ describe("NDD isolated persistence", () => {
 
   test("exclusive mode is active only while a session is executing", () => {
     const session = createNddSession("manual");
+
+    // A draft exists only in memory and must not lock navigation.
+    expect(isNddExclusiveModeActive()).toBe(false);
+
+    // Persisting the preparing session activates the exclusive route guard.
+    expect(saveNddSession(session)).toBe(true);
     expect(isNddExclusiveModeActive()).toBe(true);
 
     expect(saveNddSession({ ...session, state: "paused" })).toBe(true);
@@ -104,4 +110,32 @@ describe("NDD isolated persistence", () => {
     expect(listNddReminderFixtures()).toHaveLength(0);
     expect(memory.getItem("dailynova_tasks")).toBeNull();
   });
+  test("NDD session and reminder sandbox operations leave production feature storage unchanged", () => {
+    const productionFixtures = {
+      dailynova_habits: '[{"id":"personal-habit","title":"Private habit"}]',
+      dailynova_tasks: '[{"id":"personal-task","title":"Private task"}]',
+      dailynova_notes: '[{"id":"personal-note","body":"SECRET_USER_NOTE"}]',
+      dailynova_diary: '[{"id":"personal-diary","body":"SECRET_USER_DIARY_TEXT"}]',
+      dailynova_journal: '[{"id":"personal-journal","body":"SECRET_USER_JOURNAL_TEXT"}]',
+    };
+    for (const [key, value] of Object.entries(productionFixtures)) memory.setItem(key, value);
+    const before = Object.fromEntries(
+      Object.keys(productionFixtures).map((key) => [key, memory.getItem(key)]),
+    );
+
+    const session = createNddSession("manual");
+    expect(saveNddSession(session)).toBe(true);
+    const fixture = createNddReminderFixture({ alertLevel: "light", snoozeMinutes: 5 });
+    expect(fixture).not.toBeNull();
+    expect(updateNddReminderFixture(fixture!.id, { alertLevel: "strong" })).not.toBeNull();
+    expect(deleteNddReminderFixture(fixture!.id)).toBe(true);
+    expect(clearNddReminderFixtures()).toBe(true);
+    expect(clearNddSession()).toBe(true);
+
+    const after = Object.fromEntries(
+      Object.keys(productionFixtures).map((key) => [key, memory.getItem(key)]),
+    );
+    expect(after).toEqual(before);
+  });
+
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildNddReport } from "./report";
+import { buildNddReport, MAX_REPORT_RESULTS } from "./report";
 import { createNddSession, type NddSession } from "./session-store";
 
 describe("NDD report allow-list", () => {
@@ -7,7 +7,7 @@ describe("NDD report allow-list", () => {
     const session = createNddSession("manual");
     const enriched = {
       ...session,
-      privateNotes: "must never be exported",
+      privateNotes: "SECRET_USER_DIARY_TEXT must never be exported",
       results: [{
         testId: "WEB-TEST-001",
         label: "Synthetic test",
@@ -21,7 +21,7 @@ describe("NDD report allow-list", () => {
       events: [{
         type: "test-finished",
         at: "2026-12-15T00:00:01.000Z",
-        detail: "private content must never be exported",
+        detail: "SECRET_USER_DIARY_TEXT private content must never be exported",
       }],
     } as unknown as NddSession;
 
@@ -39,6 +39,7 @@ describe("NDD report allow-list", () => {
     expect(report.results[0].evidence[1]).toHaveLength(240);
     expect(report.events[0]).toEqual({ type: "test-finished", at: "2026-12-15T00:00:01.000Z" });
     expect(serialized).not.toContain("must never be exported");
+    expect(serialized).not.toContain("SECRET_USER_DIARY_TEXT");
     expect(serialized).not.toContain("accidentalPersonalData");
     expect(report.privacy).toContain("No personal notes");
   });
@@ -47,7 +48,7 @@ describe("NDD report allow-list", () => {
     const session = createNddSession("continuous");
     const enriched = {
       ...session,
-      results: Array.from({ length: 120 }, (_, index) => ({
+      results: Array.from({ length: MAX_REPORT_RESULTS + 20 }, (_, index) => ({
         testId: `TEST-${index}`,
         label: "Bounded result",
         outcome: "PASS" as const,
@@ -64,7 +65,9 @@ describe("NDD report allow-list", () => {
     } as NddSession;
 
     const report = buildNddReport(enriched, []);
-    expect(report.results).toHaveLength(100);
+    expect(report.results).toHaveLength(MAX_REPORT_RESULTS);
+    expect(report.results[0]?.testId).toBe("TEST-20");
+    expect(report.results.at(-1)?.testId).toBe(`TEST-${MAX_REPORT_RESULTS + 19}`);
     expect(report.events).toHaveLength(250);
     expect(JSON.stringify(report)).not.toContain("do not include arbitrary details");
   });

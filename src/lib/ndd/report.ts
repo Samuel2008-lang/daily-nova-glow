@@ -2,6 +2,9 @@ import type { NddSession } from "./session-store";
 
 export type NddRuntimeEvent = { type: string; at: string };
 
+/** Maximum number of diagnostic results retained in an exported report. */
+export const MAX_REPORT_RESULTS = 250;
+
 export interface NddReport {
   product: "Daily Nova";
   reportType: "Nova Developer Diagnostics";
@@ -50,7 +53,7 @@ export const buildNddReport = (
   appVersion: options.appVersion ?? "1.2.0",
   buildMode: options.buildMode ?? "unknown",
   platform: options.platform ?? "unknown",
-  results: session.results.slice(-250).map((result) => ({
+  results: session.results.slice(-MAX_REPORT_RESULTS).map((result) => ({
     testId: result.testId.slice(0, 80),
     label: result.label.slice(0, 160),
     outcome: result.outcome,

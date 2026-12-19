@@ -227,3 +227,15 @@ The current full-CI blocker is two unit tests in the NDD test suite (151 passed,
 These are distinct from the earlier real Habits runtime defect (`calculateStreak` call corrected to imported `calculateHabitStreak`) and from the earlier Playwright expectation mismatch. The latest browser smoke step passing provides evidence that those two earlier issues are no longer blocking that step, but the full CI is still **not green**.
 
 Next: resolve the two unit-test contract mismatches based on explicit product intent, rerun full CI, and then inspect the deployed Cloudflare preview in a real browser. NDD Phase 1 acceptance remains **BLOCKED / NOT VERIFIED** until full CI and the preview review pass. Android-only checks remain separate and not started. No changes to `main`, no merge, no APK, and no production release.
+
+
+## 2026-12-19 — NDD unit-test contract and isolation repair (verification pending)
+
+On development branch `setup/development-workspaces`:
+- Kept the diagnostic report result cap at 250 and introduced the exported `MAX_REPORT_RESULTS` constant. The report test now generates 270 results, checks the retained count is 250, and verifies the oldest 20 are the ones omitted.
+- Corrected the exclusive-mode lifecycle test: an unsaved in-memory draft does not lock navigation; saving the `preparing` session activates the persisted route guard; saving `paused` deactivates it; `running` activates it; and `completed` deactivates it.
+- Added a report privacy sentinel assertion to ensure arbitrary private session fields and event detail text are not exported.
+- Added a storage-isolation regression test that seeds synthetic records under representative production Habits, Tasks, Notes, Diary and Journal keys, exercises NDD session/reminder-sandbox operations, and asserts those production-key values remain unchanged.
+- Session schema versioning was already present (`schemaVersion: 1` plus loader validation); no duplicate implementation was added.
+
+These are code/test changes only. Full CI, lint, FSIE and build verification are pending. The storage test covers the listed operations and seeded keys; it is not a formal proof that every possible NDD code path is incapable of accessing production storage. NDD Stage A remains BLOCKED / NOT VERIFIED until runner-backed full CI and preview review pass. Android checks remain separate. No changes to `main`, no merge, no APK, and no production release.
