@@ -112,7 +112,9 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
           : "The reminder was created, but completing it through the visible task card was not verified.");
         return { outcome: completed ? "PASS" : "FAIL", errorCode: completed ? undefined : "TASK_COMPLETE_NOT_VERIFIED" };
       } catch (error) {
-        return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "TASK_UI_TEST_ERROR" };
+        const errorCode = error instanceof Error ? error.message.slice(0, 80) : "TASK_UI_TEST_ERROR";
+        recordEvidence("The visible Tasks workflow did not complete: " + errorCode + ".");
+        return { outcome: "FAIL", errorCode };
       } finally {
         clearNddTaskFixtures();
         await nddReturnToRunner();
