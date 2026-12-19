@@ -36,7 +36,7 @@ test("paused NDD session reattaches after in-app navigation without losing progr
     }),
     { timeout: 5_000 },
   ).toBe("WEB-HABITS-UI-001");
-  await expect(page.getByTestId("ndd-progress").toContainText("1/7 tests recorded")).toBeVisible();
+  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")).toBeVisible();
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText(/Session paused/)).toBeVisible();
 
@@ -49,12 +49,12 @@ test("paused NDD session reattaches after in-app navigation without losing progr
   });
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume session" })).toBeVisible();
-  await expect(page.getByTestId("ndd-progress").toContainText("1/7 tests recorded")).toBeVisible();
+  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")).toBeVisible();
 
   await page.getByRole("button", { name: "Resume session" }).click();
   await expect(page.getByRole("button", { name: "Next test" })).toBeVisible();
   await page.getByRole("button", { name: "Next test" }).click();
-  await expect(page.getByTestId("ndd-progress").toContainText("2/7 tests recorded")).toBeVisible();
+  await expect(page.getByTestId("ndd-progress")).toContainText("2/7 tests recorded")).toBeVisible();
 });
 
 test("NDD reload recovery marks an unfinished session interrupted without inventing results", async ({ page }) => {
@@ -80,11 +80,11 @@ test("NDD reload recovery marks an unfinished session interrupted without invent
     }),
     { timeout: 25_000 },
   ).toBe(1);
-  await expect(page.getByTestId("ndd-progress").toContainText("1/7 tests recorded")).toBeVisible();
+  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")).toBeVisible();
 
   await page.reload();
   await expect(page.getByText(/Session interrupted/)).toBeVisible();
-  await expect(page.getByTestId("ndd-progress").toContainText("1/7 tests recorded")).toBeVisible();
+  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(1);
 
   const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null"));
