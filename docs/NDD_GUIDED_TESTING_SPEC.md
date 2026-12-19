@@ -86,3 +86,16 @@ The runner catalog therefore contains 29 entries: seven automated web checks (th
 ## Limitations and future work
 
 The current guided checks ask the user to report what they observed. Additional DOM assertions and NDD-store assertions should be added when the relevant feature controls and stable selectors are confirmed. Native notifications, exact alarms, vibration, background/closed-app behaviour and biometric authentication remain Android Stage B tests and cannot pass in browser preview.
+
+
+## Complete checklist integration (2026-12-19)
+
+The complete Parts 1–6 checklist is now wired into the runner. See [NDD_COMPLETE_TEST_CATALOG.md](./NDD_COMPLETE_TEST_CATALOG.md) for the full ID ranges, expected outcomes, Stage boundaries and Part 3 exclusions.
+
+The runner now contains 231 entries:
+- 7 automated visible web checks.
+- 20 original guided feature checks.
+- 193 additional guided checks covering NDD/session/navigation, Habits, Tasks, Notes, Diary, Journal, reports, isolation, 49 Stage 5A voice checks, execution methodology and Stage A acceptance gates.
+- 11 Android-only checks, which return NEEDS_DEVICE_TEST in web preview.
+
+The NDD runner regression test now derives the expected catalogue size and IDs from the extended test catalog and exercises all 213 guided prompts in CI. The test timeout has been increased to accommodate the full run. This expanded test suite still requires CI verification. Stage A remains BLOCKED / NOT VERIFIED until all required CI checks pass and the latest preview is manually inspected. Part 3 features remain outside this Stage A catalog. Preserve **CDD, CDD and BDD**.
