@@ -428,7 +428,7 @@ test("NDD manual runner, exclusive route guard, pause release and private report
     }),
     { timeout: 25_000 },
   ).toBe(1);
-  await expect(page.getByText(/1\/29 tests recorded/)).toBeVisible();
+  await expect(page.getByText(/1\/7 tests recorded/)).toBeVisible();
   await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");

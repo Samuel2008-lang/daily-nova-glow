@@ -141,3 +141,17 @@ The user supplied the exact full Parts 1–6 test checklist. It is now integrate
 Catalogue count: 231 entries = 7 automated visible web checks + 20 prior guided checks + 193 additional guided checks + 11 Android-only checks. Additional IDs: NDD-001–016, NAV-001–010, HAB-001–012, TASK-001–026, NOTE-001–014, DIA-001–010, JOU-001–009, REP-001–010, ISO-001–009, VOI-001–049, AND-001–011, METHOD-001–011, ACC-001–017. The Stage 5A voice suite remains distinct from Stage A acceptance. Part 3 (Dashboard beyond basic smoke, Timeline, Quotes, App Lock/biometrics, other exports, attachments, location reminders, AdMob, widgets, gestures, backup/restore) remains separate/deferred. All 11 Android checks automatically report NEEDS_DEVICE_TEST in web preview.
 
 The NDD runner Playwright regression now derives expected counts/IDs from the expanded catalog and exercises all guided prompts in CI; timeout allowance was raised for the expanded run. This is a large change and requires CI confirmation. Stage A remains BLOCKED / NOT VERIFIED until CI passes and the latest Cloudflare preview is manually inspected. Guided responses are user-confirmed, not independent browser proof. No APK, merge to `main`, or production release. Preserve **CDD, CDD and BDD**.
+
+## 2026-12-19 — Current continuation: staged NDD execution
+
+The 231-entry catalogue is divided into four sequential phases: 7 automated visible web checks, 20 original guided checks, 193 additional guided checks, and 11 Android-only checks. The approved order is strict: complete and pass all seven Phase 1 checks before beginning the 20 original guided checks; then complete the 193 additional guided checks; Android checks remain device-only.
+
+The current NDD implementation and CI regression are scoped to Phase 1 only. The UI displays all four groups and their counts, but only Phase 1 is active. Do not run later groups early or include them in Phase 1 progress. Phase 1 is accepted only when all seven automated outcomes are PASS. Guided responses in later phases are user-confirmed, not independent browser proof.
+
+Latest pre-change runs on `5fbefb9aef96b4295c60029d80ab8e823c8cba99`:
+- Daily Nova Web CI #50434492964 passed.
+- Cloudflare Pages Preview #50434486386 passed.
+- Daily Nova CI #50434492947 failed in browser smoke tests: stale NDD count assertions expected 29/231 rather than the new seven-test phase; one additional mobile-only Quotes route smoke failure was recorded and still needs separate investigation.
+- The staged Phase 1 implementation is pending new CI and preview results. Stage A remains BLOCKED / NOT VERIFIED.
+
+Continue only on `setup/development-workspaces`. Keep `main` untouched. No APK, merge, release, or production deployment without explicit approval. Preserve privacy invariants and the exact methodology phrase **CDD, CDD and BDD**.

@@ -166,3 +166,14 @@ Historical 29-entry checkpoint superseded by the 231-entry catalog recorded belo
 The complete user-supplied Parts 1–6 checklist is now wired into the NDD runner and documented in `docs/NDD_COMPLETE_TEST_CATALOG.md`. The catalogue contains 231 entries: 7 automated web checks, 20 existing guided checks, 193 additional guided checks covering the NDD/session/navigation/feature/report/isolation work, Stage 5A voice verification, execution methodology and Stage A acceptance gates, plus 11 Android-only checks. The 11 Android checks return `NEEDS_DEVICE_TEST` in browser preview. Part 3 feature suites remain separate/deferred and are not claimed as Stage A coverage.
 
 The full-catalog Playwright runner regression was expanded to exercise every guided prompt and validate the report catalogue. CI verification is pending. Guided confirmations are user-reported, not independent browser proof. Stage A remains BLOCKED / NOT VERIFIED until all required CI jobs pass and the latest preview is manually inspected. No APK, main-branch update, merge or production release. Preserve **CDD, CDD and BDD**.
+
+## 2026-12-19 — Staged NDD execution and Phase 1 focus
+
+The user approved a sequential testing plan for the 231-entry NDD catalogue: 7 automated visible web checks, 20 original guided checks, 193 additional guided checks, and 11 Android-only checks. The current runner is scoped to Phase 1 only. Later phases remain catalogued but locked; they must not be silently run or counted in Phase 1 progress.
+
+Latest pre-change verification on commit `5fbefb9aef96b4295c60029d80ab8e823c8cba99`:
+- Daily Nova Web CI #50434492964: success.
+- Cloudflare Pages Preview #50434486386: success.
+- Daily Nova CI #50434492947: failure. The browser job completed 53 tests and reported 9 failures. Desktop/mobile NDD runner/recovery failures were caused by stale assertions expecting 29 or 231 tests rather than the newly approved Phase 1 scope; the mobile-only Quotes route smoke check also failed and remains a separate item to inspect. Do not treat the successful web-only workflow as full CI acceptance.
+
+This change updates the NDD UI, session metadata, Phase 1 Playwright runner, recovery/smoke expectations, and NDD documentation. Verification for this staged implementation is pending new runner-backed CI and preview review. Stage A remains **BLOCKED / NOT VERIFIED** until required checks pass and the latest preview is manually inspected. No APK, merge to `main`, or production release. Preserve **CDD, CDD and BDD**.

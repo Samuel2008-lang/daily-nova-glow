@@ -46,6 +46,10 @@ export type NddSession = {
   schemaVersion: 1;
   sessionId: string;
   mode: "manual" | "continuous";
+  /** Active staged test group; absent only on sessions created by older NDD builds. */
+  suiteId?: string;
+  suiteLabel?: string;
+  suiteTestCount?: number;
   state: NddSessionState;
   createdAt: string;
   updatedAt: string;

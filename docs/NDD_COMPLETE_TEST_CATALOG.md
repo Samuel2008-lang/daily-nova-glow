@@ -108,3 +108,14 @@ Stage A remains **BLOCKED / NOT VERIFIED** until the full CI suite passes and th
 - Keep development on `setup/development-workspaces`; do not change `main`.
 - No APK build, merge, production release or publication without explicit approval.
 - Preserve the required methodology phrase **CDD, CDD and BDD**.
+
+## Phased execution rollout — current active scope
+
+The catalogue remains 231 entries, but NDD must not execute all groups in one session. Execution is staged in this order:
+
+1. **Phase 1 — Automated visible web checks (7):** the only active group in the current implementation. Run all seven, review each result, fix failures, and rerun until all seven are PASS.
+2. **Phase 2 — Original guided checks (20):** remains locked until Phase 1 has passed. Guided outcomes are user-confirmed and must not be represented as independent browser proof.
+3. **Phase 3 — Additional guided checks (193):** remains locked until Phase 2 has passed.
+4. **Phase 4 — Android device checks (11):** device-only; not executable as browser passes and requires separate explicit approval before an Android test build.
+
+The Phase 1 runner, progress counter, visible test list, and CI runner regression are intentionally scoped to exactly seven checks. The phase overview still displays all four catalogue groups and their counts. Do not mark a later phase started, skipped, or passed merely because its definitions exist in the catalogue. The current Phase 1 session is complete only when all seven outcomes are PASS; any FAIL, SKIPPED, STOPPED_BY_USER or INTERRUPTED outcome means Phase 1 is not yet accepted.

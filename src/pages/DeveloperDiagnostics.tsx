@@ -37,7 +37,7 @@ import { getLocalDateString } from "@/lib/habit-streak";
 import { guidedNddTests } from "@/lib/ndd/guided-checks";
 import { extendedGuidedNddTests, extendedDeviceNddTests } from "@/lib/ndd/extended-checks";
 
-const tests: NddTestDefinition[] = [
+const automatedVisibleWebTests: NddTestDefinition[] = [
   {
     id: "WEB-HABITS-UI-001",
     label: "Create and complete a habit through the visible Habits screen",
@@ -254,10 +254,16 @@ const tests: NddTestDefinition[] = [
       }
     },
   },
-  ...guidedNddTests,
-  ...extendedGuidedNddTests,
-  ...extendedDeviceNddTests,
 ];
+
+const tests: NddTestDefinition[] = automatedVisibleWebTests;
+const nddPhaseGroups = [
+  { id: "phase-1-automated-web", title: "Phase 1 — Automated visible web checks", count: automatedVisibleWebTests.length, status: "ACTIVE", detail: "The only enabled group right now." },
+  { id: "phase-2-original-guided", title: "Phase 2 — Original guided checks", count: guidedNddTests.length, status: "LOCKED", detail: "Unlocks only after all seven Phase 1 checks pass." },
+  { id: "phase-3-additional-guided", title: "Phase 3 — Additional guided checks", count: extendedGuidedNddTests.length, status: "LOCKED", detail: "Begins after Phase 2 is completed successfully." },
+  { id: "phase-4-android-device", title: "Phase 4 — Android device checks", count: extendedDeviceNddTests.length, status: "DEVICE ONLY", detail: "Requires a separately approved Android test build and physical device." },
+] as const;
+const totalCatalogTests = nddPhaseGroups.reduce((total, group) => total + group.count, 0);
 
 let sharedNddController: NddExecutionController | null = null;
 let sharedContinuousRun: Promise<NddSession> | null = null;
@@ -362,7 +368,12 @@ const DeveloperDiagnostics = () => {
   }, [navigate]);
 
   const createRunner = (selectedMode: "manual" | "continuous") => {
-    const nextSession = createNddSession(selectedMode);
+    const nextSession: NddSession = {
+      ...createNddSession(selectedMode),
+      suiteId: "phase-1-automated-web",
+      suiteLabel: "Phase 1 — Automated visible web checks",
+      suiteTestCount: automatedVisibleWebTests.length,
+    };
     saveNddSession(nextSession);
     const runner = new NddExecutionController(nextSession, tests, {
       onSessionChange: (next) => {
@@ -459,14 +470,15 @@ const DeveloperDiagnostics = () => {
 
   if (import.meta.env.MODE !== "development") return null;
 
-  const results = session?.results ?? [];
+  const isPhaseOneSession = session?.suiteId === "phase-1-automated-web";
+  const results = isPhaseOneSession ? session?.results ?? [] : [];
   const passed = results.filter((item) => item.outcome === "PASS").length;
   const failed = results.filter((item) => item.outcome === "FAIL").length;
   const deviceTests = results.filter((item) => item.outcome === "NEEDS_DEVICE_TEST").length;
   const skipped = results.filter((item) => ["SKIPPED", "STOPPED_BY_USER", "INTERRUPTED"].includes(item.outcome)).length;
   const isPaused = session?.state === "paused";
   const isTerminal = session && ["completed", "failed", "interrupted"].includes(session.state);
-  const progress = Math.min(session?.nextTestIndex ?? 0, tests.length);
+  const progress = Math.min(isPhaseOneSession ? session?.nextTestIndex ?? 0 : 0, tests.length);
 
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8 pb-24 md:pt-24">
@@ -479,9 +491,30 @@ const DeveloperDiagnostics = () => {
         <div>
           <div className="flex items-center gap-2 text-primary"><Activity className="h-5 w-5" /><span className="text-xs font-semibold uppercase tracking-wider">Developer tools</span></div>
           <h1 className="text-2xl font-bold">Nova Developer Diagnostics</h1>
-          <p className="text-sm text-muted-foreground">Visible tests with isolated test data and evidence.</p>
+          <p className="text-sm text-muted-foreground">Phased verification with isolated test data and evidence.</p>
         </div>
       </div>
+
+      <Card className="glass mb-4 p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-semibold">NDD testing phases</h2>
+          <span className="text-xs text-muted-foreground">{totalCatalogTests} catalogued tests</span>
+        </div>
+        <p className="mb-3 text-sm text-muted-foreground">
+          We are testing one group at a time. Only Phase 1 can run now; later groups stay locked until the preceding group has been completed successfully.
+        </p>
+        <div className="space-y-3">
+          {nddPhaseGroups.map((group) => (
+            <div key={group.id} className="flex items-start justify-between gap-3 rounded-lg border border-border/40 p-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{group.title}</p>
+                <p className="text-xs text-muted-foreground">{group.count} tests · {group.detail}</p>
+              </div>
+              <span className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide ${group.status === "ACTIVE" ? "text-green-400" : "text-muted-foreground"}`}>{group.status}</span>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <Card className="glass mb-4 p-4">
         <div className="mb-3 flex items-center gap-2">
@@ -489,7 +522,7 @@ const DeveloperDiagnostics = () => {
           <p className="font-semibold">NDD test runner</p>
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
-          The runner navigates to each feature under test and interacts with its visible controls using isolated NDD test data. Your personal records are not used.
+          The runner is currently limited to Phase 1's seven automated visible web checks. It uses isolated NDD test data; your personal records are not used. Guided and Android groups are not run in this phase.
         </p>
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="sm" aria-pressed={mode === "manual"} variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
@@ -544,7 +577,7 @@ const DeveloperDiagnostics = () => {
       </Card>
 
       <Card className="glass mb-4 p-4">
-        <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-primary" /><h2 className="font-semibold">Web preview feature and logic test suite</h2></div>
+        <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-primary" /><h2 className="font-semibold">Phase 1 — Automated visible web checks</h2></div>
         <div className="space-y-3">
           {tests.map((test) => {
             const result = results.find((item) => item.testId === test.id);
