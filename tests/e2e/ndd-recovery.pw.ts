@@ -91,7 +91,8 @@ test("NDD reload recovery marks an unfinished session interrupted without invent
   await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded");
 
   await page.reload();
-  await expect(page.getByText(/Session interrupted/)).toBeVisible();
+  // The rendered progress line is the canonical session-state announcement.
+  await expect(page.getByTestId("ndd-progress")).toContainText(/interrupted/i);
   await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded");
   await expect(page.locator("nav")).toHaveCount(1);
 

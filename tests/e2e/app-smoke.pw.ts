@@ -41,6 +41,8 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     sessionStorage.setItem("dailynova_splash_shown", "true");
     localStorage.setItem("dailynova_first_launch", "false");
+    // Keep time-triggered Daily Reset UI out of unrelated browser tests.
+    localStorage.setItem("dailynova_reset_dismissed", new Date().toDateString());
   });
 });
 
@@ -352,6 +354,8 @@ test("NDD Tasks sandbox creates, edits, completes, reopens, pauses and deletes r
   });
   await page.goto("/__developer/tasks-sandbox");
 
+  // A developer sandbox must not be covered by normal-app modal prompts.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "New" }).click();
   const editor = page.locator('[contenteditable="true"]');
   await expect(editor).toBeVisible();

@@ -335,3 +335,17 @@ Updated the NDD browser regression tests to match the staged runner UI introduce
 - The current preview can be used for supervised Phase 1/Stage 5A acceptance testing while that broader regression run completes, but automated regression verification remains pending.
 - No production branch changes, merge, APK build, production deployment or release. Android-native microphone acceptance remains separate and unverified.
 
+
+
+## 2026-12-19 — Full browser regression root-cause repairs (verification pending)
+
+Inspected the full CI Playwright failure logs and downloaded the failure-artifact ZIP. Confirmed three root causes, each reproduced in desktop and mobile Chromium:
+- NDD Tasks sandbox routes were still mounting the normal-app Daily Reset full-screen modal through AppChrome. The modal backdrop intercepted clicks on reminder controls. AppChrome now omits Daily Reset on /__developer/* routes while preserving the navigation needed by the paused-session flow. A browser assertion verifies the sandbox has no modal dialog.
+- Reload recovery was functioning and persisted the interrupted state, but the test searched for obsolete text (Session interrupted). The UI's canonical state is rendered in ndd-progress; the test now asserts interrupted and preserved 1/7 progress there.
+- The Phase 1 runner completed all seven checks, but its test used a broad getByText(/completed/i) locator that matched both the progress line and a result description. The assertion now scopes to ndd-progress.
+
+Also made the normal Tasks and app-smoke browser tests deterministic by setting the time-based Daily Reset dismissal in their isolated test profiles. This prevents a real evening-only modal from intermittently covering unrelated test actions; it does not change user-facing production behavior.
+
+The latest full CI on the previous head (5a46e13f3d79cda98a5c7c18ba6ce7b48f3f4220) showed 57 passed, 6 failed and 1 flaky. The 6 failures were these three test cases on desktop and mobile. The Tasks workflow test had one flaky first attempt because the same Daily Reset modal intercepted its delete action; its retry passed.
+
+The fixes are committed only to setup/development-workspaces. Full CI, web CI, Cloudflare preview and runner build verification are pending for the new commit. Do not call regression green until the new full CI completes successfully. No changes to main, no merge, no APK, no production deployment or release.

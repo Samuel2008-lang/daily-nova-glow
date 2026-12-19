@@ -72,7 +72,7 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
   await page.getByRole("button", { name: "Continuous", exact: true }).click();
   await page.getByRole("button", { name: "Start Phase 1 checks" }).click();
   await expect(page.getByTestId("ndd-progress")).toContainText("7/7 tests recorded", { timeout: 240_000 });
-  await expect(page.getByText(/completed/i)).toBeVisible({ timeout: 240_000 });
+  await expect(page.getByTestId("ndd-progress")).toContainText(/completed/i, { timeout: 240_000 });
   await expect(page.locator("nav")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Start Stage 5A voice checks" })).toBeVisible();
 

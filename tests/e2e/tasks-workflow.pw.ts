@@ -36,6 +36,7 @@ async function seedSyntheticTasks(page: Page) {
   await page.addInitScript(({ today, upcoming, missed, stamp }) => {
     localStorage.clear();
     localStorage.setItem("dailynova_first_launch", "false");
+    localStorage.setItem("dailynova_reset_dismissed", new Date().toDateString());
     sessionStorage.setItem("dailynova_splash_shown", "true");
     localStorage.setItem("dailynova_tasks", JSON.stringify([
       { id: "e2e-today", title: "E2E today reminder", memo: "E2E today reminder", completed: false, dueDate: today.date, dueTime: today.time, enabled: true, createdAt: stamp },
@@ -52,6 +53,7 @@ test("Tasks screen creates, edits and deletes a reminder through its visible UI"
   await page.addInitScript(() => {
     localStorage.clear();
     localStorage.setItem("dailynova_first_launch", "false");
+    localStorage.setItem("dailynova_reset_dismissed", new Date().toDateString());
     sessionStorage.setItem("dailynova_splash_shown", "true");
   });
 

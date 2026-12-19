@@ -247,7 +247,13 @@ const NddDiagnosticsHost = () => {
 };
 
 const AppChrome = ({ nddExclusive }: { nddExclusive: boolean }) => {
+  const location = useLocation();
   if (nddExclusive) return null;
+
+  // Developer sandboxes must remain isolated from normal-app prompts and
+  // productivity flows. Daily Reset is a full-screen modal that can otherwise
+  // cover the sandbox controls during automated or supervised NDD checks.
+  const isDeveloperRoute = location.pathname.startsWith("/__developer/");
 
   return (
     <>
@@ -257,7 +263,7 @@ const AppChrome = ({ nddExclusive }: { nddExclusive: boolean }) => {
       <FullScreenReminderOverlay />
       <InterstitialAdManager />
       <QuickCapture />
-      <DailyReset />
+      {!isDeveloperRoute && <DailyReset />}
     </>
   );
 };
