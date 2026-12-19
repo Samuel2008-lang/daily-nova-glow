@@ -283,7 +283,7 @@ const makeGuided = (check: Check): NddTestDefinition => {
       instructions: [
         check.how,
         "Use synthetic test information only. Do not open, edit, delete or dictate personal content.",
-        "If the feature or capability is unavailable in this web preview, choose Can't complete and explain the limitation in brief feature-only feedback.",
+        "If the feature or capability is unavailable in the current test environment, choose Can't complete and explain the limitation in brief feature-only feedback.",
       ],
       expected: check.expected,
     }, signal);
