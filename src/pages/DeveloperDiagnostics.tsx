@@ -573,16 +573,16 @@ const DeveloperDiagnostics = () => {
           <span className="text-xs text-muted-foreground">{totalCatalogTests} catalogued tests</span>
         </div>
         <p className="mb-3 text-sm text-muted-foreground">
-          We are testing one group at a time. Only Phase 1 can run now; later groups stay locked until the preceding group has been completed successfully.
+          Complete the seven automated web checks first. When all seven pass, Stage 5A unlocks with 49 voice checks. NDD will take you to the relevant feature screen and show the exact action it needs you to perform.
         </p>
         <div className="space-y-3">
-          {nddPhaseGroups.map((group) => (
+          {phaseGroups.map((group) => (
             <div key={group.id} className="flex items-start justify-between gap-3 rounded-lg border border-border/40 p-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{group.title}</p>
                 <p className="text-xs text-muted-foreground">{group.count} tests · {group.detail}</p>
               </div>
-              <span className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide ${group.status === "ACTIVE" ? "text-green-400" : "text-muted-foreground"}`}>{group.status}</span>
+              <span className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide ${group.status === "ACTIVE" || group.status === "READY" || group.status === "COMPLETE" ? "text-green-400" : group.status === "REVIEW" ? "text-yellow-400" : "text-muted-foreground"}`}>{group.status}</span>
             </div>
           ))}
         </div>
@@ -594,23 +594,20 @@ const DeveloperDiagnostics = () => {
           <p className="font-semibold">NDD test runner</p>
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
-          The runner is currently limited to Phase 1's seven automated visible web checks. It uses isolated NDD test data; your personal records are not used. Guided and Android groups are not run in this phase.
+          {activeSuiteId === "stage-5a-voice"
+            ? "Stage 5A is a guided voice/speech test suite. Each test takes you to the correct feature and pauses for your observation. Use synthetic phrases only; never dictate personal or sensitive content."
+            : "Phase 1 runs seven automated visible web checks using isolated NDD test data. Your personal notes, tasks, habits, Diary and Journal records are not used."}
         </p>
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="sm" aria-pressed={mode === "manual"} variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
           <Button size="sm" aria-pressed={mode === "continuous"} variant={mode === "continuous" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("continuous")}>Continuous</Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          {!session || isTerminal ? (
-            <Button onClick={() => {
-              controllerRef.current = null;
-              const runner = createRunner(mode);
-              if (mode === "manual") void startManual();
-              else void startContinuous();
-              // Keep the newly created runner for subsequent controls.
-              controllerRef.current = runner;
-            }} disabled={isExecuting} className="gap-2"><Play className="h-4 w-4" />Start {mode === "manual" ? "tests" : "continuous tests"}</Button>
-          ) : mode === "manual" ? (
+          {!session || (isTerminal && activeSuiteId === "phase-1-automated-web" && !phaseOnePassed) ? (
+            <Button onClick={() => void startSuite("phase-1-automated-web")} disabled={isExecuting} className="gap-2"><Play className="h-4 w-4" />Start Phase 1 checks</Button>
+          ) : stage5aReady ? (
+            <Button onClick={() => void startSuite("stage-5a-voice")} disabled={isExecuting} className="gap-2"><Play className="h-4 w-4" />Start Stage 5A voice checks</Button>
+          ) : session && !isTerminal ? mode === "manual" ? (
             <>
               {isPaused ? (
                 <Button onClick={resume} className="gap-2"><Play className="h-4 w-4" />Resume session</Button>
@@ -633,6 +630,8 @@ const DeveloperDiagnostics = () => {
               )}
               <Button variant="outline" onClick={stop} disabled={["completed", "failed", "interrupted"].includes(session.state)} className="gap-2"><Square className="h-4 w-4" />Stop</Button>
             </>
+          ) : (
+            <p className="text-sm text-muted-foreground">{stage5aPassed ? "Stage 5A checks are recorded. Export the report to preserve the results." : "This suite has ended. Review the report; reset the session if you need to run it again."}</p>
           )}
           {session && <Button variant="ghost" onClick={reset} disabled={isExecuting} className="gap-2"><RotateCcw className="h-4 w-4" />Reset session</Button>}
         </div>
@@ -643,15 +642,15 @@ const DeveloperDiagnostics = () => {
           <div><p className="font-semibold">{skipped}</p><p className="text-xs text-muted-foreground">Skipped / stopped</p></div>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-background/70">
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(progress / tests.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(progress / activeTests.length) * 100}%` }} />
         </div>
-        <p data-testid="ndd-progress" aria-live="polite" className="mt-2 text-xs text-muted-foreground">{progress}/{tests.length} tests recorded{session ? ` · Session ${session.state}` : ""}</p>
+        <p data-testid="ndd-progress" aria-live="polite" className="mt-2 text-xs text-muted-foreground">{progress}/{activeTests.length} tests recorded{session ? ` · ${session.suiteLabel ?? getNddSuiteLabel(activeSuiteId)} · ${session.state}` : ""}</p>
       </Card>
 
       <Card className="glass mb-4 p-4">
-        <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-primary" /><h2 className="font-semibold">Phase 1 — Automated visible web checks</h2></div>
+        <div className="mb-3 flex items-center gap-2"><Database className="h-5 w-5 text-primary" /><h2 className="font-semibold">{getNddSuiteLabel(activeSuiteId)}</h2></div>
         <div className="space-y-3">
-          {tests.map((test) => {
+          {activeTests.map((test) => {
             const result = results.find((item) => item.testId === test.id);
             const current = session?.currentTestId === test.id && isExecuting;
             return (
