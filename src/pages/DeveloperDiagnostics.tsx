@@ -35,6 +35,7 @@ import { nddNavigate, nddReturnToRunner, nddTypeInto, nddTypeIntoEditable, nddWa
 import { clearNddTaskFixtures, readNddTaskFixtures } from "@/lib/ndd/tasks-adapter";
 import { getLocalDateString } from "@/lib/habit-streak";
 import { guidedNddTests } from "@/lib/ndd/guided-checks";
+import { extendedGuidedNddTests, extendedDeviceNddTests } from "@/lib/ndd/extended-checks";
 
 const tests: NddTestDefinition[] = [
   {
@@ -254,24 +255,8 @@ const tests: NddTestDefinition[] = [
     },
   },
   ...guidedNddTests,
-  {
-    id: "ANDROID-001",
-    label: "Native Android notification delivery",
-    timeoutMs: 1000,
-    run: async () => ({
-      outcome: "NEEDS_DEVICE_TEST",
-      evidence: ["A web preview cannot prove Android notification posting or visible delivery."],
-    }),
-  },
-  {
-    id: "ANDROID-002",
-    label: "Strong alarm, native vibration and background delivery",
-    timeoutMs: 1000,
-    run: async () => ({
-      outcome: "NEEDS_DEVICE_TEST",
-      evidence: ["Requires an approved Android build and physical-device verification."],
-    }),
-  },
+  ...extendedGuidedNddTests,
+  ...extendedDeviceNddTests,
 ];
 
 let sharedNddController: NddExecutionController | null = null;
