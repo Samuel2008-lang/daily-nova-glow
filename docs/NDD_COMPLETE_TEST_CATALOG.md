@@ -67,16 +67,16 @@ ISO-001 dedicated namespaces; ISO-002 no production reads; ISO-003 no production
 
 ## Part 2 — Engineering Stage 5 Part A voice/speech verification
 
-The voice checks are carried in NDD as a distinct regression suite. Browser checks cannot guarantee the same recognition quality as a physical Android device or a particular speech provider.
+The 49 existing voice checks are now a dedicated NDD suite that unlocks after all seven automated Phase 1 web checks pass. Forty-five checks require a user observation; four are automatically recorded as SKIPPED with NOT_APPLICABLE_BY_DESIGN, so the user is not asked to test capabilities that are absent or intentionally unsupported.
 
 - **Activation and permissions:** VOI-001–VOI-010 — control availability, user activation, start/stop, granted/denied/revoked permission handling, empty input, repeated activation and background behaviour.
 - **Recognition quality:** VOI-011–VOI-020 — simple/long sentences, questions, numbers, names, technical terms, Nigerian English, pauses, self-correction and uncertain phrases.
 - **Smart formatting:** VOI-021–VOI-029 — capitalization, full stops, commas, questions, paragraphs, no paraphrasing, no invented content, no deleted meaning and consistency.
-- **Personal corrections:** VOI-030–VOI-038 — learning/reusing a correction, ForgeX capitalization, number-word ambiguity, context sensitivity, unobtrusive interface, raw-vs-saved traceability, no model training on personal speech and permitted local persistence.
-- **Online/offline and privacy:** VOI-039–VOI-045 — online availability, default offline availability, optional offline model, model removal/fallback, network failure, no unexpected upload and provider disclosure.
+- **Personal corrections:** VOI-030–VOI-038 — local correction learning/reuse, ForgeX capitalization, number-word ambiguity, context sensitivity, unobtrusive interface and local persistence. VOI-036 is automatically not applicable because raw provider transcripts are not exposed in the normal UI.
+- **Online/offline and privacy:** VOI-039–VOI-045 — online recognition, network interruption, privacy disclosure and provider processing. VOI-040–VOI-042 are automatically not applicable: offline recognition is not guaranteed, and no optional offline model has been selected or integrated.
 - **Feature integration:** VOI-046–VOI-049 — Notes, Diary, Journal and supported Habits voice integration, including save/reopen/cleanup.
 
-Voice tests use synthetic phrases only. Do not record personal or sensitive speech as NDD test data. Optional offline models are never installed automatically.
+Use synthetic phrases only. Do not dictate personal or sensitive speech. The web preview tests the browser recognition path only; it does not prove the native Android SpeechRecognizer path. Native verification requires a separately approved development APK and physical-device testing.
 
 ## Part 3 — Features kept outside this Stage A catalog
 
