@@ -231,6 +231,7 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     return (
       <Card
         key={task.id}
+        data-testid={nddSandbox ? "ndd-task-card" : undefined}
         className="glass p-0 overflow-hidden cursor-pointer border-border/40 hover:border-primary/40 transition-colors"
         onClick={() => !task.completed && openEditFor(task)}
       >
