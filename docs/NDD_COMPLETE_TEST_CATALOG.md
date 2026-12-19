@@ -113,11 +113,12 @@ Stage A remains **BLOCKED / NOT VERIFIED** until the full CI suite passes and th
 
 ## Phased execution rollout — current active scope
 
-The catalogue remains 231 entries, but NDD must not execute all groups in one session. Execution is staged in this order:
+The source catalogue retains 231 historical definitions. The active unique schedule contains 224 entries after seven older generic voice prompts are superseded by the detailed VOI suite. NDD must not execute all groups in one session.
 
-1. **Phase 1 — Automated visible web checks (7):** the only active group in the current implementation. Run all seven, review each result, fix failures, and rerun until all seven are PASS.
-2. **Phase 2 — Original guided checks (20):** remains locked until Phase 1 has passed. Guided outcomes are user-confirmed and must not be represented as independent browser proof.
-3. **Phase 3 — Additional guided checks (193):** remains locked until Phase 2 has passed.
-4. **Phase 4 — Android device checks (11):** device-only; not executable as browser passes and requires separate explicit approval before an Android test build.
+1. **Phase 1 — Automated visible web checks (7):** run all seven first. Stage 5A remains locked until every result is PASS.
+2. **Engineering Stage 5A — Voice/speech checks (49):** unlocks only after Phase 1 passes. Forty-five checks pause for user observation; four are automatically recorded as NOT APPLICABLE BY DESIGN. Phase 1 results are preserved in the same session and exported report.
+3. **Remaining original guided checks (13):** separate non-voice checks; not required for Stage 5A sign-off and not enabled by this focused setup.
+4. **Remaining additional guided checks (144):** separate non-voice checks; not required for Stage 5A sign-off and not enabled by this focused setup.
+5. **Android device checks (11):** device-only; never executable as browser passes and require separate explicit approval before an Android test build.
 
-The Phase 1 runner, progress counter, visible test list, and CI runner regression are intentionally scoped to exactly seven checks. The phase overview still displays all four catalogue groups and their counts. Do not mark a later phase started, skipped, or passed merely because its definitions exist in the catalogue. The current Phase 1 session is complete only when all seven outcomes are PASS; any FAIL, SKIPPED, STOPPED_BY_USER or INTERRUPTED outcome means Phase 1 is not yet accepted.
+The current runner implements Phase 1 and the dedicated Stage 5A suite. The phase overview displays the remaining catalogue groups as later/locked or device-only; their definitions are not evidence that those phases have run. The Phase 1 session is accepted only when all seven outcomes are PASS. Stage 5A requires the user's actual results for all prompted checks; a guided PASS is user-confirmed evidence, not independent browser proof.
