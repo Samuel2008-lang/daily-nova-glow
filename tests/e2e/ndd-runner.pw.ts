@@ -21,9 +21,9 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
 
   await page.goto("/__developer/diagnostics");
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
-  await expect(page.getByText("231 catalogued tests")).toBeVisible();
+  await expect(page.getByText("224 catalogued tests")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Phase 1 — Automated visible web checks" })).toBeVisible();
-  await expect(page.getByText("Phase 2 — Original guided checks")).toBeVisible();
+  await expect(page.getByText("Phase 2 — Remaining original guided checks")).toBeVisible();
   await expect(page.getByText("Phase 3 — Additional guided checks")).toBeVisible();
   await expect(page.getByText("Phase 4 — Android device checks")).toBeVisible();
 
@@ -35,7 +35,7 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
   // Step-by-step runs two entries; stopping must not enter another phase.
   await Promise.all([
     page.waitForURL(/__developer\/habits-sandbox$/),
-    page.getByRole("button", { name: "Start tests" }).click(),
+    page.getByRole("button", { name: "Start Phase 1 checks" }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Habit Tracker" })).toBeVisible();
   await page.waitForURL(/__developer\/diagnostics$/);
@@ -70,10 +70,11 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
 
   await page.getByRole("button", { name: "Reset session" }).click();
   await page.getByRole("button", { name: "Continuous", exact: true }).click();
-  await page.getByRole("button", { name: "Start continuous tests" }).click();
+  await page.getByRole("button", { name: "Start Phase 1 checks" }).click();
   await expect(page.getByTestId("ndd-progress")).toContainText("7/7 tests recorded", { timeout: 240_000 });
   await expect(page.getByText(/Session completed/)).toBeVisible({ timeout: 240_000 });
   await expect(page.locator("nav")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Start Stage 5A voice checks" })).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export NDD report" }).click();
@@ -92,4 +93,63 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
   expect(report.privacy).toContain("No personal notes");
   expect(JSON.stringify(report)).not.toContain("dailynova_tasks");
   expect(report.events.length).toBeGreaterThan(0);
+});
+
+
+test("Stage 5A unlocks after Phase 1 and prompts the user for a voice check", async ({ page }) => {
+  const seedTime = new Date().toISOString();
+  await page.addInitScript(({ testIds, timestamp }: { testIds: string[]; timestamp: string }) => {
+    localStorage.clear();
+    localStorage.setItem("dailynova_first_launch", "false");
+    sessionStorage.setItem("dailynova_splash_shown", "true");
+    const results = testIds.map((testId) => ({
+      testId,
+      label: testId,
+      outcome: "PASS",
+      startedAt: timestamp,
+      finishedAt: timestamp,
+      durationMs: 0,
+      evidence: ["Synthetic Playwright Phase 1 fixture."],
+    }));
+    localStorage.setItem("dailynova_ndd_session_v1", JSON.stringify({
+      schemaVersion: 1,
+      sessionId: "ndd-stage5a-playwright-seed",
+      mode: "manual",
+      suiteId: "phase-1-automated-web",
+      suiteLabel: "Phase 1 — Automated visible web checks",
+      suiteTestCount: 7,
+      state: "completed",
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      startedAt: timestamp,
+      finishedAt: timestamp,
+      nextTestIndex: 7,
+      results,
+      events: [{ type: "session-created", at: timestamp, detail: "Synthetic Playwright fixture." }],
+      stopReason: "completed",
+    }));
+  }, { testIds: PHASE_ONE_TEST_IDS, timestamp: seedTime });
+
+  await page.goto("/__developer/diagnostics");
+  await expect(page.getByRole("button", { name: "Start Stage 5A voice checks" })).toBeVisible();
+  await page.getByRole("button", { name: "Start Stage 5A voice checks" }).click();
+  await expect(page).toHaveURL(/__developer\/notes-sandbox$/);
+  await expect(page.getByRole("heading", { name: "Microphone control availability" })).toBeVisible();
+  await expect(page.getByText(/NDD guided check · VOI-001/)).toBeVisible();
+
+  const activeSession = await page.evaluate(() => JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null"));
+  expect(activeSession.suiteId).toBe("stage-5a-voice");
+  expect(activeSession.currentTestId).toBe("VOI-001");
+  expect(activeSession.results).toHaveLength(7);
+  expect(activeSession.results.every((result: { outcome: string }) => result.outcome === "PASS")).toBe(true);
+
+  await page.getByRole("button", { name: "Can't complete" }).click();
+  await expect(page).toHaveURL(/__developer\/diagnostics$/);
+  await expect(page.getByTestId("ndd-progress")).toContainText("1/49 tests recorded");
+  const finishedSession = await page.evaluate(() => JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null"));
+  expect(finishedSession.suiteId).toBe("stage-5a-voice");
+  expect(finishedSession.nextTestIndex).toBe(1);
+  expect(finishedSession.results).toHaveLength(8);
+  expect(finishedSession.results[7].testId).toBe("VOI-001");
+  expect(finishedSession.results[7].outcome).toBe("SKIPPED");
 });
