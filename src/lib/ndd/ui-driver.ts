@@ -110,3 +110,16 @@ export async function nddClickButtonText(label: string, signal?: AbortSignal): P
   button.click();
   await wait(NDD_POST_CLICK_DELAY_MS, signal);
 }
+
+export async function nddClickTabText(label: string, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw new Error("NDD_TEST_STOPPED");
+  const tab = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'))
+    .find((item) => {
+      const text = (item.innerText || item.getAttribute("aria-label") || "").trim();
+      return text === label || text.startsWith(label + " ") || text.startsWith(label + "\\n");
+    });
+  if (!tab) throw new Error(`NDD_TAB_NOT_FOUND:${label}`);
+  if (tab.getAttribute("aria-disabled") === "true") throw new Error("NDD_TAB_DISABLED");
+  tab.click();
+  await wait(NDD_POST_CLICK_DELAY_MS, signal);
+}
