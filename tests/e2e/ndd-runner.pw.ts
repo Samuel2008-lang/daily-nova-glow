@@ -51,6 +51,14 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await expect(page.getByText(`1/${TOTAL_TESTS} tests recorded`)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(0);
 
+  // Manual Next must start exactly one subsequent catalog entry.
+  await Promise.all([
+    page.waitForURL(/__developer\/tasks-sandbox$/),
+    page.getByRole("button", { name: "Next test" }).click(),
+  ]);
+  await page.waitForURL(/__developer\/diagnostics$/);
+  await expect(page.getByText(`2/${TOTAL_TESTS} tests recorded`)).toBeVisible({ timeout: 25_000 });
+
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText(/Session paused/)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(1);
@@ -62,7 +70,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText(`${TOTAL_TESTS}/${TOTAL_TESTS} tests recorded`)).toBeVisible();
   await expect(page.locator("nav")).toHaveCount(1);
-  await expect(page.getByText("Skipped", { exact: true })).toHaveCount(TOTAL_TESTS - 1);
+  await expect(page.getByText("Skipped", { exact: true })).toHaveCount(TOTAL_TESTS - 2);
 
   await page.getByRole("button", { name: "Reset session" }).click();
   await page.getByRole("button", { name: "Continuous", exact: true }).click();
