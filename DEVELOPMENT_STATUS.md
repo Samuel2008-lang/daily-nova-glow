@@ -159,3 +159,10 @@ The five existing visible UI workflows remain automated. The catalog now has 27 
 Added two automated visible NDD workflows: `WEB-DIARY-WORDCOUNT-001` and `WEB-JOURNAL-WORDCOUNT-001`. Each checks an initial zero count and verifies that a synthetic four-word entry remains four words when separated by repeated spaces, a blank line and a tab. The tests inspect the visible stats value and matching NDD-only saved record, then clean the fixture in `finally`. Stable `data-testid` selectors were added to the two visible word-count values.
 
 The runner catalogue now contains 29 entries: 7 automated web checks, 20 guided checks and 2 Android-only checks. The latest branch build and Cloudflare preview deployment succeeded on code head `88f58c7e7a4c394699097e556651e75e91d96042`; the full CI browser smoke tests were still running at the time of this note. Stage A remains BLOCKED / NOT VERIFIED until full CI completes successfully and preview interaction is checked. Preserve **CDD, CDD and BDD**. No APK, merge to `main`, or production release.
+
+
+## 2026-12-19 — Full NDD checklist added
+
+The complete user-supplied Parts 1–6 checklist is now wired into the NDD runner and documented in `docs/NDD_COMPLETE_TEST_CATALOG.md`. The catalogue contains 231 entries: 7 automated web checks, 20 existing guided checks, 193 additional guided checks covering the NDD/session/navigation/feature/report/isolation work, Stage 5A voice verification, execution methodology and Stage A acceptance gates, plus 11 Android-only checks. The 11 Android checks return `NEEDS_DEVICE_TEST` in browser preview. Part 3 feature suites remain separate/deferred and are not claimed as Stage A coverage.
+
+The full-catalog Playwright runner regression was expanded to exercise every guided prompt and validate the report catalogue. CI verification is pending. Guided confirmations are user-reported, not independent browser proof. Stage A remains BLOCKED / NOT VERIFIED until all required CI jobs pass and the latest preview is manually inspected. No APK, main-branch update, merge or production release. Preserve **CDD, CDD and BDD**.
