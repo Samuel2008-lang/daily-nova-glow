@@ -193,6 +193,66 @@ const tests: NddTestDefinition[] = [
       }
     },
   },
+  {
+    id: "WEB-DIARY-WORDCOUNT-001",
+    label: "Verify Diary word count, whitespace handling and persistence",
+    timeoutMs: 20000,
+    run: async ({ signal, recordEvidence }) => {
+      nddContentStore.clearDiaryEntries();
+      try {
+        await nddNavigate("/__developer/diary-sandbox", signal);
+        await nddWaitFor('[data-testid="diary-word-count"]', signal);
+        const initialCount = document.querySelector('[data-testid="diary-word-count"]')?.textContent?.trim();
+        await nddClickButtonText("Open today", signal);
+        const content = "  alpha   beta\\n\\ngamma\\tdelta!  ";
+        await nddTypeInto('textarea[aria-label="Diary entry"]', content, signal);
+        await nddClickButtonText("Save Entry", signal);
+        await nddWaitFor('[data-testid="diary-word-count"]', signal);
+        const savedCount = document.querySelector('[data-testid="diary-word-count"]')?.textContent?.trim();
+        const savedEntry = nddContentStore.getDiaryEntries().find((entry) => entry.content === content);
+        const passed = initialCount === "0" && savedCount === "4" && Boolean(savedEntry);
+        recordEvidence(passed
+          ? "Diary word count started at zero, counted four whitespace-separated words despite repeated spaces/newlines/tabs, and matched the isolated saved entry."
+          : `Diary word-count mismatch: initial=${initialCount ?? "missing"}, after-save=${savedCount ?? "missing"}, saved=${Boolean(savedEntry)}.`);
+        return { outcome: passed ? "PASS" : "FAIL", errorCode: passed ? undefined : "DIARY_WORDCOUNT_MISMATCH" };
+      } catch (error) {
+        return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "DIARY_WORDCOUNT_TEST_ERROR" };
+      } finally {
+        nddContentStore.clearDiaryEntries();
+        await nddReturnToRunner();
+      }
+    },
+  },
+  {
+    id: "WEB-JOURNAL-WORDCOUNT-001",
+    label: "Verify Journal word count, whitespace handling and persistence",
+    timeoutMs: 20000,
+    run: async ({ signal, recordEvidence }) => {
+      nddContentStore.clearJournalEntries();
+      try {
+        await nddNavigate("/__developer/journal-sandbox", signal);
+        await nddWaitFor('[data-testid="journal-word-count"]', signal);
+        const initialCount = document.querySelector('[data-testid="journal-word-count"]')?.textContent?.trim();
+        await nddClickButtonText("Open today", signal);
+        const content = "  alpha   beta\\n\\ngamma\\tdelta!  ";
+        await nddTypeInto('textarea[aria-label="Journal entry"]', content, signal);
+        await nddClickButtonText("Save Entry", signal);
+        await nddWaitFor('[data-testid="journal-word-count"]', signal);
+        const savedCount = document.querySelector('[data-testid="journal-word-count"]')?.textContent?.trim();
+        const savedEntry = nddContentStore.getJournalEntries().find((entry) => entry.content === content);
+        const passed = initialCount === "0" && savedCount === "4" && Boolean(savedEntry);
+        recordEvidence(passed
+          ? "Journal word count started at zero, counted four whitespace-separated words despite repeated spaces/newlines/tabs, and matched the isolated saved entry."
+          : `Journal word-count mismatch: initial=${initialCount ?? "missing"}, after-save=${savedCount ?? "missing"}, saved=${Boolean(savedEntry)}.`);
+        return { outcome: passed ? "PASS" : "FAIL", errorCode: passed ? undefined : "JOURNAL_WORDCOUNT_MISMATCH" };
+      } catch (error) {
+        return { outcome: "FAIL", errorCode: error instanceof Error ? error.message.slice(0, 80) : "JOURNAL_WORDCOUNT_TEST_ERROR" };
+      } finally {
+        nddContentStore.clearJournalEntries();
+        await nddReturnToRunner();
+      }
+    },
+  },
   ...guidedNddTests,
   {
     id: "ANDROID-001",
