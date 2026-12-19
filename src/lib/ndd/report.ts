@@ -50,7 +50,7 @@ export const buildNddReport = (
   appVersion: options.appVersion ?? "1.2.0",
   buildMode: options.buildMode ?? "unknown",
   platform: options.platform ?? "unknown",
-  results: session.results.slice(-100).map((result) => ({
+  results: session.results.slice(-250).map((result) => ({
     testId: result.testId.slice(0, 80),
     label: result.label.slice(0, 160),
     outcome: result.outcome,
