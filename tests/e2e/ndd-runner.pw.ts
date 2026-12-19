@@ -56,7 +56,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
     await guidedAction.waitFor({ state: "visible", timeout: 120_000 });
     await guidedAction.click();
   }
-  await expect(page.getByText("27/27 tests recorded")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText("29/29 tests recorded")).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText(/Session completed/)).toBeVisible();
   await expect(page.locator(".glass").filter({ hasText: "ANDROID-001" }).getByText("Needs device test", { exact: true })).toHaveCount(2);
 
@@ -71,7 +71,7 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
     events: Array<{ type: string }>;
   };
 
-  expect(report.results).toHaveLength(27);
+  expect(report.results).toHaveLength(29);
   expect(report.results.map((result) => result.testId).sort()).toEqual([
     "GUIDE-APP-SEARCH-001",
     "GUIDE-HABITS-EDIT-001",
@@ -96,6 +96,8 @@ test("NDD runner locks the app while active, pauses safely, stops, and exports a
     "ANDROID-001",
     "ANDROID-002",
     "WEB-DIARY-UI-001",
+    "WEB-DIARY-WORDCOUNT-001",
+    "WEB-JOURNAL-WORDCOUNT-001",
     "WEB-HABITS-UI-001",
     "WEB-JOURNAL-UI-001",
     "WEB-NOTES-UI-001",
