@@ -49,7 +49,7 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
     }),
     { timeout: 25_000 },
   ).toEqual({ nextTestIndex: 1, firstResultId: "WEB-HABITS-UI-001" });
-  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId("ndd-progress")).toContainText("1/7 tests recorded")({ timeout: 25_000 });
 
   await Promise.all([
     page.waitForURL(/__developer\/tasks-sandbox$/),
