@@ -53,16 +53,22 @@ NDD combines autonomous checks with in-app, user-guided checks. The runner must 
 
 ## Current automated coverage
 
-The original five automated visible workflows remain:
+The five original automated visible workflows remain:
 - WEB-HABITS-UI-001
 - WEB-TASKS-UI-001
 - WEB-NOTES-UI-001
 - WEB-DIARY-UI-001
 - WEB-JOURNAL-UI-001
 
+Stage A Part 6 — Word count is now independently checked by two additional visible workflows:
+- WEB-DIARY-WORDCOUNT-001: confirms an empty Diary starts at zero and a synthetic entry with repeated spaces, line breaks and tabs counts as four words; verifies the matching NDD-only saved entry.
+- WEB-JOURNAL-WORDCOUNT-001: performs the same checks for Journal.
+
+Both tests use dedicated NDD storage, clear their fixtures in `finally`, and never inspect production entries. The existing guided Diary/Journal count-and-navigation checks remain as a separate user-visible review.
+
 Two Android-only checks remain NEEDS_DEVICE_TEST in web preview.
 
-The runner catalog therefore contains 27 entries: five automated visible workflows, 20 guided checks, and two Android-boundary checks. (The 27 count includes all entries and is intentionally visible to the runner.)
+The runner catalog therefore contains 29 entries: seven automated web checks (the five original visible workflows plus two word-count checks), 20 guided checks, and two Android-boundary checks. The 29 count includes all entries and is intentionally visible to the runner.
 
 ## Acceptance criteria
 
