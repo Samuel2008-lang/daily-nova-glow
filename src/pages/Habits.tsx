@@ -266,7 +266,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           ) : (
             habits.map((habit) => {
               const isCompletedToday = habit.completedDates.includes(today);
-              const streak = calculateStreak(habit.completedDates);
+              const streak = calculateHabitStreak(habit.completedDates);
 
               return (
                 <Card
