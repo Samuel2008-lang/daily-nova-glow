@@ -376,3 +376,12 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 - Stage 5A remains the existing 49-check voice suite: 45 user-guided observations and four approved NOT_APPLICABLE_BY_DESIGN checks (VOI-036, VOI-040, VOI-041, VOI-042). The complete check-by-check scope is in `docs/NDD_COMPLETE_TEST_CATALOG.md`; do not duplicate these IDs or add a second voice catalogue.
 - Stage 5A is not complete until the user runs and records the 45 guided checks, reviews the four design exclusions, and inspects the resulting report. Browser CI does not verify real microphone/provider quality or native Android SpeechRecognizer behaviour. Android-only checks remain separate and device-only.
 - No changes to `main`, no merge, no APK build, no production deployment or release.
+
+
+## 2026-12-20 — Stage 5A NDD readiness and paced interaction follow-up
+
+- Confirmed the dedicated NDD Stage 5A suite is already wired in `src/pages/DeveloperDiagnostics.tsx`: it selects all 49 `VOI-001`–`VOI-049` definitions from `extendedGuidedNddTests`, unlocks only after all seven Phase 1 checks pass, and records Phase 1 plus Stage 5A in the same NDD session. The existing `docs/NDD_COMPLETE_TEST_CATALOG.md` documents the complete 49-check scope (45 guided observations and four not-applicable-by-design checks); no duplicate suite was added.
+- Latest full CI for pacing commit `dfb6cceef334507c007b639dcf48a0e8902c8da6` exposed two regression areas: the Tasks smoke test assumed a restored reminder always returns to Today, and Phase 1 did not unlock Stage 5A because its seven-check run did not achieve seven PASS outcomes. The first issue is corrected by resolving the reminder's actual Today/Upcoming bucket after re-enabling it.
+- Applied the same observable pacing to every shared visible action helper in `src/lib/ndd/ui-driver.ts`: both standard input and contenteditable typing now use 70 ms per character; both selector clicks and button-text clicks now wait 450 ms; navigation waits 500 ms. Thus Step-by-step and Continuous use the same slower visible interaction pacing.
+- These follow-up changes are committed on `setup/development-workspaces`; fresh full CI and preview verification are pending. Do not start user interactive Stage 5A acceptance until Phase 1 produces seven PASS results and the latest preview has been inspected.
+- No changes to `main`, no merge, no APK build, no production deployment or release.
