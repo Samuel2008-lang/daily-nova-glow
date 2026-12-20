@@ -1,4 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from "react";
+import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -35,12 +36,13 @@ import type { ReminderActionPayload } from "./lib/reminder-actions";
 import { Button } from "./components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
 import FormatPickerHost from "./components/FormatPicker";
-import { AlarmClock, BellRing, Bell, CalendarDays, Clock3 } from "lucide-react";
+import { AlarmClock, BellRing, Bell, CalendarDays, Clock3, Mic, MicOff } from "lucide-react";
 import { playSound, startVibration, stopVibration } from "./lib/alarm-audio";
 import { plainText } from "./lib/rich-text";
 import { SNOOZE_OPTIONS } from "./lib/reminder-status";
 import { hasStoredPin } from "./lib/pin-security";
 import { isNddExclusiveModeActive, NDD_SESSION_CHANGE_EVENT } from "./lib/ndd/session-store";
+import type { NddGuidedPrompt, NddGuidedResponse } from "./lib/ndd/guided-checks";
 
 const queryClient = new QueryClient();
 
@@ -135,30 +137,53 @@ const NotificationRouter = () => {
 };
 
 const NddGuidedCheckOverlay = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [prompt, setPrompt] = useState<NddGuidedPrompt | null>(null);
   const [feedback, setFeedback] = useState("");
-
+  const [promptHidden, setPromptHidden] = useState(false);
+  const speech = useSpeechRecognition({
+    onResult: (transcript) => setFeedback((current) => [current.trim(), transcript.trim()].filter(Boolean).join(" ")),
+  });
   useEffect(() => {
     const onRequest = (event: Event) => {
       const next = (event as CustomEvent<NddGuidedPrompt>).detail;
       if (!next?.requestId) return;
       setFeedback("");
+      setPromptHidden(false);
       setPrompt(next);
     };
     window.addEventListener("dailynova:ndd-guided-request", onRequest);
     return () => window.removeEventListener("dailynova:ndd-guided-request", onRequest);
   }, []);
-
+  useEffect(() => {
+    if (!prompt) return;
+    if (location.pathname === "/__developer/diagnostics") setPromptHidden(false);
+    else if (!location.pathname.startsWith("/__developer/")) setPromptHidden(true);
+  }, [location.pathname, prompt?.requestId]);
   const submit = (outcome: NddGuidedResponse["outcome"]) => {
     if (!prompt) return;
+    if (speech.isListening) speech.stopListening();
     window.dispatchEvent(new CustomEvent<NddGuidedResponse>("dailynova:ndd-guided-response", {
       detail: { requestId: prompt.requestId, outcome, feedback: feedback.trim().slice(0, 180) },
     }));
     setPrompt(null);
+    setPromptHidden(false);
     setFeedback("");
   };
-
+  const pauseAndLeave = () => {
+    if (speech.isListening) speech.stopListening();
+    window.dispatchEvent(new Event("dailynova:ndd-pause-session"));
+    setPromptHidden(true);
+  };
   if (!prompt || import.meta.env.MODE !== "development") return null;
+  if (promptHidden) return (
+    <Button className="fixed bottom-20 right-4 z-[260] shadow-xl" onClick={() => {
+      navigate("/__developer/diagnostics");
+      window.dispatchEvent(new Event("dailynova:ndd-resume-session"));
+      setPromptHidden(false);
+    }}>Resume pending NDD check</Button>
+  );
   return (
     <section role="dialog" aria-modal="true" aria-labelledby="ndd-guided-title"
       className="fixed inset-x-3 bottom-3 z-[250] mx-auto max-h-[78dvh] max-w-xl overflow-y-auto rounded-2xl border border-primary/40 bg-background p-4 shadow-2xl">
@@ -167,27 +192,34 @@ const NddGuidedCheckOverlay = () => {
         <span className="rounded-full bg-primary/10 px-2 py-1 text-xs">{prompt.screen}</span>
       </div>
       <h2 id="ndd-guided-title" className="text-lg font-semibold">{prompt.title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">You're still inside Daily Nova's developer test session. Follow these steps, then report what happened.</p>
-      <ol className="my-3 list-decimal space-y-2 pl-5 text-sm">
-        {prompt.instructions.map((instruction, index) => <li key={index}>{instruction}</li>)}
-      </ol>
-      <div className="rounded-lg bg-muted/50 p-3 text-sm">
-        <strong>What NDD expects:</strong> {prompt.expected}
-      </div>
+      <p className="mt-1 text-sm text-muted-foreground">Follow these steps, then report what happened. You can pause and leave without losing this question.</p>
+      <ol className="my-3 list-decimal space-y-2 pl-5 text-sm">{prompt.instructions.map((instruction, index) => <li key={index}>{instruction}</li>)}</ol>
+      <div className="rounded-lg bg-muted/50 p-3 text-sm"><strong>What NDD expects:</strong> {prompt.expected}</div>
       <label className="mt-3 block text-sm font-medium" htmlFor="ndd-guided-feedback">Your observation / feedback (optional)</label>
       <textarea id="ndd-guided-feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)}
         maxLength={180} rows={2} placeholder="Tell NDD what happened or what needs improvement…"
         className="mt-1 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm" />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" disabled={!speech.isSupported || speech.isProcessing} onClick={() => {
+          if (speech.isListening) speech.stopListening(); else void speech.startListening();
+        }}>
+          {speech.isListening ? <MicOff className="mr-2 h-4 w-4" /> : <Mic className="mr-2 h-4 w-4" />}
+          {speech.isListening ? "Stop dictation" : speech.isProcessing ? "Processing voice…" : "Dictate feedback"}
+        </Button>
+        {!speech.isSupported && <span className="text-xs text-muted-foreground">Voice feedback is unavailable in this browser; you can type instead.</span>}
+      </div>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <Button onClick={() => submit("PASS")}>It worked</Button>
         <Button variant="destructive" onClick={() => submit("FAIL")}>It didn't work</Button>
         <Button variant="outline" onClick={() => submit("SKIPPED")}>Can't complete</Button>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">A confirmation is recorded as user-reported evidence. NDD will only label it independently verified when it can observe the result itself.</p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Your answer is recorded as user-reported evidence, not independent browser proof.</p>
+        <Button type="button" size="sm" variant="ghost" onClick={pauseAndLeave}>Pause &amp; leave testing</Button>
+      </div>
     </section>
   );
 };
-
 const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -214,10 +246,11 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
   }, [navigate]);
 
   useEffect(() => {
-    if (active && !["/__developer/diagnostics", "/__developer/habits-sandbox", "/__developer/tasks-sandbox", "/__developer/notes-sandbox", "/__developer/diary-sandbox", "/__developer/journal-sandbox"].includes(location.pathname)) {
-      navigate("/__developer/diagnostics", { replace: true });
+    const allowedRoutes = ["/__developer/diagnostics", "/__developer/habits-sandbox", "/__developer/tasks-sandbox", "/__developer/notes-sandbox", "/__developer/diary-sandbox", "/__developer/journal-sandbox"];
+    if (active && !allowedRoutes.includes(location.pathname)) {
+      window.dispatchEvent(new Event("dailynova:ndd-pause-session"));
     }
-  }, [active, location.pathname, navigate]);
+  }, [active, location.pathname]);
   return null;
 };
 
@@ -226,26 +259,18 @@ const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
 // the visible feature sandbox changes routes can detach the UI from that run.
 const NddDiagnosticsHost = () => {
   const location = useLocation();
-  if (import.meta.env.MODE !== "development") return null;
-
-  const isDeveloperRoute = location.pathname.startsWith("/__developer/");
-  if (!isDeveloperRoute) return null;
-
-  // The same component instance remains alive while the feature sandbox is
-  // visible, then becomes visible again on the diagnostics route. This avoids
-  // swapping between a hidden controller instance and a second route instance.
-  const isSandboxRoute = location.pathname !== "/__developer/diagnostics";
-
+  const [hasMounted, setHasMounted] = useState(() => location.pathname.startsWith("/__developer/"));
+  useEffect(() => {
+    if (location.pathname.startsWith("/__developer/")) setHasMounted(true);
+  }, [location.pathname]);
+  if (import.meta.env.MODE !== "development" || !hasMounted) return null;
+  const isDiagnosticsRoute = location.pathname === "/__developer/diagnostics";
   return (
-    <div
-      style={isSandboxRoute ? { display: "none" } : undefined}
-      aria-hidden={isSandboxRoute}
-    >
+    <div style={!isDiagnosticsRoute ? { display: "none" } : undefined} aria-hidden={!isDiagnosticsRoute}>
       <DeveloperDiagnostics />
     </div>
   );
 };
-
 const AppChrome = ({ nddExclusive }: { nddExclusive: boolean }) => {
   const location = useLocation();
   if (nddExclusive) return null;

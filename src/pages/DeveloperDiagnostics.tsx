@@ -338,7 +338,7 @@ const DeveloperDiagnostics = () => {
       const persisted = loadNddSession();
       setSession(persisted ?? sharedNddController?.getSnapshot() ?? null);
       // A prior session's saved mode must not override a new idle selection.
-      setIsExecuting(Boolean(sharedContinuousRun) || Boolean(persisted && (persisted.state === "preparing" || persisted.state === "stopping" || persisted.currentTestId)));
+      setIsExecuting(Boolean(sharedContinuousRun && persisted?.state !== "paused") || Boolean(persisted && ["preparing", "running", "stopping"].includes(persisted.state) && persisted.currentTestId));
     };
     syncSession();
     window.addEventListener(NDD_SESSION_CHANGE_EVENT, syncSession);
@@ -357,6 +357,26 @@ const DeveloperDiagnostics = () => {
       window.removeEventListener("storage", syncSession);
       window.removeEventListener("pageshow", syncSession);
       window.removeEventListener("focus", syncSession);
+    };
+  }, []);
+
+  useEffect(() => {
+    const pauseForNavigation = () => {
+      const runner = controllerRef.current ?? sharedNddController;
+      const next = runner?.pause();
+      if (next) setSession(next);
+    };
+    const resumePendingCheck = () => {
+      const runner = controllerRef.current ?? sharedNddController;
+      const next = runner?.resume();
+      if (next) setSession(next);
+      setIsExecuting(Boolean(sharedContinuousRun));
+    };
+    window.addEventListener("dailynova:ndd-pause-session", pauseForNavigation);
+    window.addEventListener("dailynova:ndd-resume-session", resumePendingCheck);
+    return () => {
+      window.removeEventListener("dailynova:ndd-pause-session", pauseForNavigation);
+      window.removeEventListener("dailynova:ndd-resume-session", resumePendingCheck);
     };
   }, []);
 
@@ -386,7 +406,7 @@ const DeveloperDiagnostics = () => {
       controllerRef.current = sharedNddController;
       setSession(loadNddSession() ?? sharedNddController.getSnapshot());
       const persisted = loadNddSession();
-      setIsExecuting(Boolean(sharedContinuousRun) || Boolean(persisted && (persisted.state === "preparing" || persisted.state === "stopping" || persisted.currentTestId)));
+      setIsExecuting(Boolean(sharedContinuousRun && persisted?.state !== "paused") || Boolean(persisted && ["preparing", "running", "stopping"].includes(persisted.state) && persisted.currentTestId));
       return;
     }
 

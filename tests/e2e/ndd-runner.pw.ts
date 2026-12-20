@@ -143,6 +143,16 @@ test("Stage 5A unlocks after Phase 1 and prompts the user for a voice check", as
   expect(activeSession.results).toHaveLength(7);
   expect(activeSession.results.every((result: { outcome: string }) => result.outcome === "PASS")).toBe(true);
 
+  await expect(page.getByRole("button", { name: "Dictate feedback" })).toBeVisible();
+  await page.getByRole("button", { name: "Pause & leave testing" }).click();
+  await expect(page.locator("nav")).toHaveCount(1);
+  await page.getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL(/\\/$/);
+  await expect(page.getByRole("button", { name: "Resume pending NDD check" })).toBeVisible();
+  await page.getByRole("button", { name: "Resume pending NDD check" }).click();
+  await expect(page).toHaveURL(/__developer\\/diagnostics$/);
+  await expect(page.getByText(/NDD guided check · VOI-001/)).toBeVisible();
+
   await page.getByRole("button", { name: "Can't complete" }).click();
   await expect(page).toHaveURL(/__developer\/diagnostics$/);
   await expect(page.getByTestId("ndd-progress")).toContainText("1/49 tests recorded");
