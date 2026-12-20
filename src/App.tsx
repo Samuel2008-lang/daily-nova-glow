@@ -219,9 +219,9 @@ const NddGuidedCheckOverlay = () => {
         {!speech.isSupported && <span className="text-xs text-muted-foreground">Voice feedback is unavailable in this browser; you can type instead.</span>}
       </div>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <Button onClick={() => submit("PASS")}>It worked</Button>
-        <Button variant="destructive" onClick={() => submit("FAIL")}>It didn't work</Button>
-        <Button variant="outline" onClick={() => submit("SKIPPED")}>Can't complete</Button>
+        <Button disabled={speech.isListening || speech.isProcessing} onClick={() => submit("PASS")}>It worked</Button>
+        <Button variant="destructive" disabled={speech.isListening || speech.isProcessing} onClick={() => submit("FAIL")}>It didn't work</Button>
+        <Button variant="outline" disabled={speech.isListening || speech.isProcessing} onClick={() => submit("SKIPPED")}>Can't complete</Button>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Your answer is recorded as user-reported evidence, not independent browser proof.</p>
