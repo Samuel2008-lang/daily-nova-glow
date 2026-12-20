@@ -34,7 +34,8 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       const length = currentEntry.length;
       return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
     },
-    onResultAtRange: (transcript, range) => setCurrentEntry((prev) => insertSpeechAtRange(prev, transcript, range)),
+    onResultAtRange: (transcript, range, initialText) => setCurrentEntry(insertSpeechAtRange(initialText, transcript, range)),
+    onInterimResult: (transcript, range, initialText) => setCurrentEntry(insertSpeechAtRange(initialText, transcript, range)),
   });
 
   useEffect(() => setEntries(nddSandbox ? nddContentStore.getJournalEntries() : storage.getJournalEntries()), [nddSandbox]);

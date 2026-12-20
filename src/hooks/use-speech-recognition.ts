@@ -39,7 +39,8 @@ interface UseSpeechRecognitionProps {
   context?: string;
   getCurrentText?: () => string;
   getInsertionRange?: () => SpeechInsertionRange;
-  onResultAtRange?: (transcript: string, range: SpeechInsertionRange) => void;
+  onResultAtRange?: (transcript: string, range: SpeechInsertionRange, initialText: string) => void;
+  onInterimResult?: (transcript: string, range: SpeechInsertionRange, initialText: string) => void;
 }
 
 interface PendingSpeechCorrection { transcript: string; insertion: SpeechInsertion; }
@@ -79,7 +80,7 @@ type SpeechRecognitionWindow = Window & {
 /**
  * Native speech recognition using @capacitor-community/speech-recognition
  */
-const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => SpeechInsertionRange, onResultAtRange?: (text: string, range: SpeechInsertionRange) => void) => {
+const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => SpeechInsertionRange, onResultAtRange?: (text: string, range: SpeechInsertionRange, initialText: string) => void, onInterimResult?: (text: string, range: SpeechInsertionRange, initialText: string) => void) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const { toast } = useToast();
@@ -125,7 +126,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       const range = capturedInsertionRangeRef.current ?? { start: initialText.length, end: initialText.length };
       const insertion = buildSpeechInsertion(initialText, processed, range);
       emittedRef.current = [{ transcript: processed, insertion }];
-      if (onResultAtRange) onResultAtRange(processed, range);
+      if (onResultAtRange) onResultAtRange(processed, range, initialText);
       else onResult(processed);
     }
     capturedInsertionRangeRef.current = null;
@@ -172,7 +173,11 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       try {
         const partialListener = await SpeechRecognition.addListener("partialResults", (data: { matches?: string[] }) => {
           const text = data.matches?.[0]?.trim();
-          if (text) accumulatedRef.current = text;
+          if (text) {
+            accumulatedRef.current = text;
+            const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
+            onInterimResult?.(text, range, initialContentRef.current);
+          }
         });
         const stateListener = await SpeechRecognition.addListener("listeningState", (data: { status?: "started" | "stopped" }) => {
           if (data.status === "stopped") void finalize();
@@ -204,7 +209,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       recordingState.set(false);
       toast({ title: "Voice input unavailable", description: "Daily Nova could not access the device speech-recognition service.", variant: "destructive" });
     }
-  }, [isListening, isProcessing, toast, finalize]);
+  }, [isListening, isProcessing, toast, finalize, onInterimResult]);
 
   const stopListening = useCallback(async () => {
     if (finalizedRef.current) return;
@@ -239,7 +244,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   return { isListening, isProcessing, isSupported: true, startListening, stopListening, learnCorrections };
 };
 
-const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => SpeechInsertionRange, onResultAtRange?: (text: string, range: SpeechInsertionRange) => void) => {
+const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentText?: () => string, getInsertionRange?: () => SpeechInsertionRange, onResultAtRange?: (text: string, range: SpeechInsertionRange, initialText: string) => void, onInterimResult?: (text: string, range: SpeechInsertionRange, initialText: string) => void) => {
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSupported] = useState(() => {
@@ -300,7 +305,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     const range = capturedInsertionRangeRef.current ?? { start: initialText.length, end: initialText.length };
     const insertion = buildSpeechInsertion(initialText, finalText, range);
     emittedRef.current = [{ transcript: finalText, insertion }];
-    if (onResultAtRange) onResultAtRange(finalText, range);
+    if (onResultAtRange) onResultAtRange(finalText, range, initialText);
     else onResult(finalText);
     capturedInsertionRangeRef.current = null;
     setIsProcessing(false);
@@ -338,15 +343,23 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     };
 
     recognition.onresult = (event: BrowserSpeechEvent) => {
+      let interim = "";
       for (let i = 0; i < event.results.length; i++) {
         const chunk = event.results[i][0].transcript.trim();
-        if (event.results[i].isFinal && !capturedIndicesRef.current.has(i)) {
-          capturedIndicesRef.current.add(i);
-          if (chunk) fullTranscriptRef.current += (fullTranscriptRef.current ? " " : "") + chunk;
-        } else if (!event.results[i].isFinal && chunk) {
-          // Keep the latest interim text so a fast Stop tap still produces transcription.
-          latestInterimRef.current = chunk;
+        if (event.results[i].isFinal) {
+          if (!capturedIndicesRef.current.has(i)) {
+            capturedIndicesRef.current.add(i);
+            if (chunk) fullTranscriptRef.current += (fullTranscriptRef.current ? " " : "") + chunk;
+          }
+        } else if (chunk) {
+          interim += (interim ? " " : "") + chunk;
         }
+      }
+      latestInterimRef.current = interim;
+      const liveText = [fullTranscriptRef.current, interim].filter(Boolean).join(" ").trim();
+      if (liveText) {
+        const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
+        onInterimResult?.(liveText, range, initialContentRef.current);
       }
     };
 
@@ -388,7 +401,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       recordingState.set(false);
       toast({ title: "Could not start voice input", description: "The browser speech service could not start. Please try again.", variant: "destructive" });
     }
-  }, [isListening, isProcessing, isSupported, toast, emitAndReset]);
+  }, [isListening, isProcessing, isSupported, toast, emitAndReset, onInterimResult]);
 
   const stopListening = useCallback(() => {
     if (processedRef.current) return;
@@ -424,11 +437,11 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   return { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections };
 };
 
-export const useSpeechRecognition = ({ onResult, getCurrentText, getInsertionRange, onResultAtRange }: UseSpeechRecognitionProps) => {
+export const useSpeechRecognition = ({ onResult, getCurrentText, getInsertionRange, onResultAtRange, onInterimResult }: UseSpeechRecognitionProps) => {
   // Both implementations must be called on every render to preserve React's
   // hook order. Only the implementation matching the current platform is used.
-  const nativeRecognition = useNativeSpeechRecognition(onResult, getCurrentText, getInsertionRange, onResultAtRange);
-  const webRecognition = useWebSpeechRecognition(onResult, getCurrentText, getInsertionRange, onResultAtRange);
+  const nativeRecognition = useNativeSpeechRecognition(onResult, getCurrentText, getInsertionRange, onResultAtRange, onInterimResult);
+  const webRecognition = useWebSpeechRecognition(onResult, getCurrentText, getInsertionRange, onResultAtRange, onInterimResult);
 
   return Capacitor.isNativePlatform() ? nativeRecognition : webRecognition;
 };

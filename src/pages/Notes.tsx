@@ -41,7 +41,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       const length = noteContent.length;
       return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
     },
-    onResultAtRange: (transcript, range) => setNoteContent((prev) => insertSpeechAtRange(prev, transcript, range)),
+    onResultAtRange: (transcript, range, initialText) => setNoteContent(insertSpeechAtRange(initialText, transcript, range)),
+    onInterimResult: (transcript, range, initialText) => setNoteContent(insertSpeechAtRange(initialText, transcript, range)),
   });
 
   useEffect(() => {

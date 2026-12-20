@@ -368,3 +368,8 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 - Applied the same observable pacing to every shared visible action helper in `src/lib/ndd/ui-driver.ts`: both standard input and contenteditable typing now use 70 ms per character; both selector clicks and button-text clicks now wait 450 ms; navigation waits 500 ms. Thus Step-by-step and Continuous use the same slower visible interaction pacing.
 - These follow-up changes are committed on `setup/development-workspaces`; fresh full CI and preview verification are pending. Do not start user interactive Stage 5A acceptance until Phase 1 produces seven PASS results and the latest preview has been inspected.
 - No changes to `main`, no merge, no APK build, no production deployment or release.
+
+
+## 2026-12-21 — Live speech transcript increment (verification pending)
+
+The development branch has an initial live-transcript implementation. Browser interim text is rebuilt from each recognition event instead of appended repeatedly; final result chunks are retained once; native partial results are exposed as they arrive. Notes, Diary, Journal and Habits render provisional text at the caret/selection captured when recording began, and final text replaces that provisional region. This is not yet the complete requested voice UX. Stop/processing/microphone visual states, tag/topic focused-field routing, repositioned microphone controls and noise suppression remain pending. Automated verification and preview deployment are pending. Keep work on setup/development-workspaces; do not merge, deploy production or build an APK without explicit approval.

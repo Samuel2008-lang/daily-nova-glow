@@ -43,7 +43,8 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       const length = newHabit.length;
       return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
     },
-    onResultAtRange: (transcript, range) => setNewHabit((prev) => insertSpeechAtRange(prev, transcript, range)),
+    onResultAtRange: (transcript, range, initialText) => setNewHabit(insertSpeechAtRange(initialText, transcript, range)),
+    onInterimResult: (transcript, range, initialText) => setNewHabit(insertSpeechAtRange(initialText, transcript, range)),
   });
 
   useEffect(() => {
