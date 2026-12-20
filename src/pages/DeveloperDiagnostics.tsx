@@ -114,8 +114,11 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
         if (!taskCard) return { outcome: "FAIL", errorCode: "TASK_CARD_NOT_VISIBLE" };
         const checkbox = taskCard.querySelector<HTMLElement>('[role="checkbox"]');
         if (!checkbox) return { outcome: "FAIL", errorCode: "TASK_CARD_CHECKBOX_NOT_FOUND" };
-        checkbox.click();
-        await nddWaitFor('[data-testid="ndd-task-card"] [role="checkbox"][data-state="checked"]', signal);
+        // Use the shared visible-click helper, then verify the accessible checked
+        // state. Radix exposes this as aria-checked; data-state is an internal
+        // styling attribute and is not the stable interaction contract.
+        await nddClick('[data-testid="ndd-task-card"] [role="checkbox"]', signal);
+        await nddWaitFor('[data-testid="ndd-task-card"] [role="checkbox"][aria-checked="true"]', signal);
         const started = Date.now();
         let completed = false;
         while (Date.now() - started < 5000 && !signal.aborted) {
