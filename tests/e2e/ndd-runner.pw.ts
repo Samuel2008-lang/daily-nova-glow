@@ -150,7 +150,7 @@ test("Stage 5A unlocks after Phase 1 and prompts the user for a voice check", as
   await expect(page).toHaveURL(/\\/$/);
   await expect(page.getByRole("button", { name: "Resume pending NDD check" })).toBeVisible();
   await page.getByRole("button", { name: "Resume pending NDD check" }).click();
-  await expect(page).toHaveURL(/__developer\\/diagnostics$/);
+  await expect(page).toHaveURL(/__developer\\/notes-sandbox$/);
   await expect(page.getByText(/NDD guided check · VOI-001/)).toBeVisible();
 
   await page.getByRole("button", { name: "Can't complete" }).click();

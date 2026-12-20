@@ -142,6 +142,7 @@ const NddGuidedCheckOverlay = () => {
   const [prompt, setPrompt] = useState<NddGuidedPrompt | null>(null);
   const [feedback, setFeedback] = useState("");
   const [promptHidden, setPromptHidden] = useState(false);
+  const [promptRoute, setPromptRoute] = useState("/__developer/notes-sandbox");
   const speech = useSpeechRecognition({
     onResult: (transcript) => setFeedback((current) => [current.trim(), transcript.trim()].filter(Boolean).join(" ")),
   });
@@ -150,6 +151,7 @@ const NddGuidedCheckOverlay = () => {
       const next = (event as CustomEvent<NddGuidedPrompt>).detail;
       if (!next?.requestId) return;
       setFeedback("");
+      setPromptRoute(window.location.pathname);
       setPromptHidden(false);
       setPrompt(next);
     };
@@ -158,9 +160,9 @@ const NddGuidedCheckOverlay = () => {
   }, []);
   useEffect(() => {
     if (!prompt) return;
-    if (location.pathname === "/__developer/diagnostics") setPromptHidden(false);
-    else if (!location.pathname.startsWith("/__developer/")) setPromptHidden(true);
-  }, [location.pathname, prompt?.requestId]);
+    if (location.pathname === promptRoute) setPromptHidden(false);
+    else if (!location.pathname.startsWith("/__developer/") || location.pathname === "/__developer/diagnostics") setPromptHidden(true);
+  }, [location.pathname, prompt?.requestId, promptRoute]);
   const submit = (outcome: NddGuidedResponse["outcome"]) => {
     if (!prompt) return;
     if (speech.isListening) speech.stopListening();
@@ -179,7 +181,7 @@ const NddGuidedCheckOverlay = () => {
   if (!prompt || import.meta.env.MODE !== "development") return null;
   if (promptHidden) return (
     <Button className="fixed bottom-20 right-4 z-[260] shadow-xl" onClick={() => {
-      navigate("/__developer/diagnostics");
+      navigate(promptRoute);
       window.dispatchEvent(new Event("dailynova:ndd-resume-session"));
       setPromptHidden(false);
     }}>Resume pending NDD check</Button>
