@@ -160,8 +160,16 @@ const NddGuidedCheckOverlay = () => {
   }, []);
   useEffect(() => {
     if (!prompt) return;
-    if (location.pathname === promptRoute) setPromptHidden(false);
-    else if (!location.pathname.startsWith("/__developer/") || location.pathname === "/__developer/diagnostics") setPromptHidden(true);
+    if (location.pathname === promptRoute) {
+      setPromptHidden(false);
+    } else if (location.pathname === "/__developer/diagnostics") {
+      // Browser Back from a guided feature screen should pause, not strand the
+      // user on the runner while the prompt is still waiting for an answer.
+      window.dispatchEvent(new Event("dailynova:ndd-pause-session"));
+      setPromptHidden(true);
+    } else if (!location.pathname.startsWith("/__developer/")) {
+      setPromptHidden(true);
+    }
   }, [location.pathname, prompt?.requestId, promptRoute]);
   const submit = (outcome: NddGuidedResponse["outcome"]) => {
     if (!prompt) return;
