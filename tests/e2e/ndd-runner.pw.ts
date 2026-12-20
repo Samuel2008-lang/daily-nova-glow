@@ -153,9 +153,10 @@ test("Stage 5A unlocks after Phase 1 and prompts the user for a voice check", as
   await expect(page).toHaveURL(/__developer\/notes-sandbox$/);
   await expect(page.getByText(/NDD guided check · VOI-001/)).toBeVisible();
 
+  // Resuming must push a route entry, not replace Home. Browser Back should
+  // therefore return to Home with the pending check still available.
   await page.goBack();
-  await expect(page).toHaveURL(/__developer\/diagnostics$/);
-  await expect(page.locator("nav")).toHaveCount(1);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("button", { name: "Resume pending NDD check" })).toBeVisible();
   await page.getByRole("button", { name: "Resume pending NDD check" }).click();
   await expect(page).toHaveURL(/__developer\/notes-sandbox$/);
