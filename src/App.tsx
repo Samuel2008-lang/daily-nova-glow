@@ -189,7 +189,7 @@ const NddGuidedCheckOverlay = () => {
   if (!prompt || import.meta.env.MODE !== "development") return null;
   if (promptHidden) return (
     <Button className="fixed bottom-20 right-4 z-[260] shadow-xl" onClick={() => {
-      navigate(promptRoute);
+      navigate(promptRoute, { replace: true });
       window.dispatchEvent(new Event("dailynova:ndd-resume-session"));
       setPromptHidden(false);
     }}>Resume pending NDD check</Button>
