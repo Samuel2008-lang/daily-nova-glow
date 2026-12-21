@@ -96,8 +96,8 @@ export function reconcileSpeechTranscript(finalized: string, interim: string): s
   if (interimNormalized.includes(finalNormalized)) return interimText;
   if (finalNormalized.includes(interimNormalized)) return finalText;
 
-  const finalWords = finalText.split(/\\s+/);
-  const interimWords = interimText.split(/\\s+/);
+  const finalWords = finalText.split(/\s+/);
+  const interimWords = interimText.split(/\s+/);
   const maxOverlap = Math.min(finalWords.length, interimWords.length);
   for (let count = maxOverlap; count > 0; count--) {
     const left = finalWords.slice(-count).join(" ");
