@@ -24,6 +24,7 @@ import { plainText } from "@/lib/rich-text";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useToast } from "@/hooks/use-toast";
 import { ensureTagExists } from "@/lib/tags";
+import { insertSpeechAtRange } from "@/lib/speech-insertion";
 
 const REPEAT_UNITS: { value: RepeatUnit; label: string }[] = [
   { value: "none", label: "Don't repeat" },
@@ -129,9 +130,25 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
     stopSound();
   }, []);
 
+  const categoryInputRef = useRef<HTMLInputElement>(null);
+  const speechTargetRef = useRef<"memo" | "category">("memo");
+  const getSpeechTarget = () => speechTargetRef.current === "category" ? category : memo;
+  const getSpeechRange = () => {
+    const length = getSpeechTarget().length;
+    const input = speechTargetRef.current === "category" ? categoryInputRef.current : null;
+    return { start: input?.selectionStart ?? length, end: input?.selectionEnd ?? length };
+  };
+  const applyTaskSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
+    const value = insertSpeechAtRange(initialText, transcript, range);
+    if (speechTargetRef.current === "category") setCategory(value);
+    else setMemo(value);
+  };
   const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (t) => setMemo((prev) => (prev ? prev + " " + t : t)),
-    getCurrentText: () => memo,
+    getCurrentText: getSpeechTarget,
+    getInsertionRange: getSpeechRange,
+    onResultAtRange: applyTaskSpeech,
+    onInterimResult: applyTaskSpeech,
   });
 
   type ReminderPreset = "1h" | "07" | "12" | "18" | "22";
@@ -366,7 +383,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
               ))}
             </div>
             <Input
-              aria-label="Task tag"
+              ref={categoryInputRef}\n              onFocus={() => { speechTargetRef.current = "category"; }}\n              aria-label="Task tag"
               placeholder="Or enter a custom tag…"
               value={category}
               onChange={(event) => setCategory(event.target.value)}
