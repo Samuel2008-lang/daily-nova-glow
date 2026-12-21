@@ -393,3 +393,8 @@ The development branch has an initial live-transcript implementation. Browser in
 ## 2026-12-21 — Reminder editor build-error repair
 
 A Vite/esbuild syntax error in `src/components/ReminderEditor.tsx` was traced to a newline accidentally split across a quoted string in the task-title extraction. The source now uses `.split("\\n")`. The repair is on `setup/development-workspaces`; new CI and preview verification are pending. Do not treat Stage 5A as accepted: real microphone/provider behaviour, remaining guided observations, and native Android checks have not been completed. Production `main` remains untouched; no APK or release was made.
+
+
+## 2026-12-21 — Full CI speech reconciliation failure
+
+The full CI run failed at `npm test` with 161 passing tests and one failure: shared-word overlap duplicated `there`. Root cause: whitespace regexes in `reconcileSpeechTranscript` were over-escaped. Corrected normalization and word splitting in `src/lib/speech-insertion.ts` (commit `c81e3f98f39417e41668114b874deadca16fb1df`). Browser smoke tests had passed; remaining steps were skipped after the unit-test failure. Await fresh CI and preview verification.
