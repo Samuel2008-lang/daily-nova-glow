@@ -33,16 +33,27 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const { toast } = useToast();
 
   const noteEditorRef = useRef<HTMLTextAreaElement>(null);
+  const noteTopicRef = useRef<HTMLInputElement>(null);
+  const noteTagRef = useRef<HTMLInputElement>(null);
+  const noteSpeechTargetRef = useRef<"topic" | "tag" | "content">("content");
+  const getNoteSpeechTarget = () => noteSpeechTargetRef.current === "topic" ? noteTopic : noteSpeechTargetRef.current === "tag" ? noteTag : noteContent;
+  const getNoteSpeechRange = () => {
+    const editor = noteSpeechTargetRef.current === "topic" ? noteTopicRef.current : noteSpeechTargetRef.current === "tag" ? noteTagRef.current : noteEditorRef.current;
+    const length = getNoteSpeechTarget().length;
+    return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
+  };
+  const applyNoteSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
+    const value = insertSpeechAtRange(initialText, transcript, range);
+    if (noteSpeechTargetRef.current === "topic") setNoteTopic(value);
+    else if (noteSpeechTargetRef.current === "tag") setNoteTag(value);
+    else setNoteContent(value);
+  };
   const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (transcript) => setNoteContent((prev) => (prev ? prev + " " + transcript : transcript)),
-    getCurrentText: () => noteContent,
-    getInsertionRange: () => {
-      const editor = noteEditorRef.current;
-      const length = noteContent.length;
-      return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
-    },
-    onResultAtRange: (transcript, range, initialText) => setNoteContent(insertSpeechAtRange(initialText, transcript, range)),
-    onInterimResult: (transcript, range, initialText) => setNoteContent(insertSpeechAtRange(initialText, transcript, range)),
+    getCurrentText: getNoteSpeechTarget,
+    getInsertionRange: getNoteSpeechRange,
+    onResultAtRange: applyNoteSpeech,
+    onInterimResult: applyNoteSpeech,
   });
 
   useEffect(() => {
@@ -332,7 +343,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             onChange={(e) => setNoteTag(e.target.value)}
             className="mb-3 bg-background/50"
           />
-          <Textarea ref={noteEditorRef}
+          <Textarea ref={noteEditorRef} onFocus={() => { noteSpeechTargetRef.current = "content"; }}
             aria-label="Note content"
             placeholder="Start writing..."
             value={noteContent}
