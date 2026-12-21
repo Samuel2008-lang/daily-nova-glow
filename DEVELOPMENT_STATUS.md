@@ -395,3 +395,10 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 - Notes, Diary, Journal and Habits render live transcript text into the editor using the captured initial value and caret/selection range. Final transcription replaces provisional text at that same range instead of appending a duplicate copy.
 - This is an initial live-transcription increment only. Stop/processing/microphone visual states, topic/tag focused-field routing, button repositioning and noise suppression remain unfinished. Distant-speech quality requires physical-device testing and cannot be guaranteed.
 - Automated verification and preview deployment are pending. Do not claim Stage 5A acceptance until tests/builds and deployment complete. No production branch change, merge, APK, production deployment or release.
+
+
+## 2026-12-21 — NDD Phase 1 Tasks check stabilization
+- Increased `WEB-TASKS-UI-001` from a 20-second to a 45-second overall timeout. Its visible workflow contains several individually bounded waits, so the prior overall limit could expire before the test completed.
+- Added early evidence after the synthetic reminder is confirmed in NDD-only storage, so a later UI-stage failure retains useful diagnostic context.
+- This is a test-runner robustness change, not a relaxation of pass criteria. Stage 5A remains locked until all seven Phase 1 checks genuinely pass.
+- Change committed on `setup/development-workspaces`; production `main` was not modified. CI and preview verification are pending.
