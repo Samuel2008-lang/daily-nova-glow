@@ -318,6 +318,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             <Button
               size="icon"
               variant="ghost"
+              disabled={isProcessing}
               onClick={() => (isListening ? stopListening() : startListening(true, "note"))}
               className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"}
               aria-label="Voice input"
