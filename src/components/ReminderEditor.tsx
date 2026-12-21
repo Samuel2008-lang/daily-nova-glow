@@ -291,8 +291,8 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 </Button>
               )}
             </div>
-
-
+            {isListening && <div role="status" aria-live="polite" className="mt-2 flex items-center gap-2 text-xs text-primary"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" />Recording — tap Stop to finish</div>}
+            {isProcessing && <div role="status" aria-live="polite" className="mt-2 flex items-center gap-2 text-xs text-primary"><LoaderCircle className="h-4 w-4 animate-spin" />Processing speech…</div>}
 
             {/* Attachments row */}
             <div className="flex items-center gap-2 mt-3">
