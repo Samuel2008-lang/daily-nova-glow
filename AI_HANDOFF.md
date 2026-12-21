@@ -446,3 +446,13 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - Added unit coverage for repeated words, repeated multi-word phrases, separated words, and ordinary unique speech.
 - Next investigation: collect a development diagnostic trace for a short controlled utterance and compare whether the repeated pattern is present in the provider candidate or introduced later by UI insertion. Do not infer a provider defect until the event trace demonstrates it.
 - CI and preview verification for these changes is pending. Changes remain on `setup/development-workspaces`; production `main` untouched. No APK, merge, production deployment or release.
+
+
+## 2026-12-21 — In-app speech repetition diagnostics viewer
+- Added an NDD panel that displays the last 100 metadata-only recognition events and supports explicit user-initiated metadata export/clear.
+- Each event identifies source (Android/browser), phase (partial/final), and stage (provider/formatted/insertion), plus candidate count, character length, repeated adjacent phrase-pattern count, and whether the same stage changed since its prior event.
+- The panel is available in the development-mode Cloudflare preview because the preview workflow runs `npm run build:dev`; the NDD routes and panel remain gated to development mode and are absent from production builds.
+- Diagnostics remain in memory only. The buffer contains no transcript, audio, editor text, personal content, user identifier, or network upload. The comparison state stores only a numeric fingerprint, not transcript text. Export is manual and contains metadata only.
+- The recognizer records metadata at provider output, after FSIE formatting, and at the exact speech insertion payload. If the repeated-pattern count first appears at a later stage, that narrows the responsible layer. If it is already present at provider output, the recognition provider supplied it; the app will not automatically delete it because genuine repetition must be preserved.
+- Existing voice/NDD test catalogues were not changed. Stage 5A still requires the user's real-device acceptance checks; browser preview cannot prove Android provider behaviour or microphone quality.
+- Latest change set is on `setup/development-workspaces`. Await runner-backed Full CI, Web CI, Cloudflare preview, and preview inspection before declaring this viewer ready for user testing. No APK, merge to `main`, production deployment, or release.
