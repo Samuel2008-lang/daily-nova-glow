@@ -39,7 +39,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const capturedNoteSpeechTargetRef = useRef<typeof noteSpeechTargetRef.current | null>(null);
   const getNoteSpeechTarget = () => (capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "topic" ? noteTopic : (capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "tag" ? noteTag : noteContent;
   const getNoteSpeechRange = () => {
-    const editor = noteSpeechTargetRef.current === "topic" ? noteTopicRef.current : noteSpeechTargetRef.current === "tag" ? noteTagRef.current : noteEditorRef.current;
+    const target = capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current;
+    const editor = target === "topic" ? noteTopicRef.current : target === "tag" ? noteTagRef.current : noteEditorRef.current;
     const length = getNoteSpeechTarget().length;
     return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
   };
