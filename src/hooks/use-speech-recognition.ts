@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
 import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
-import { buildSpeechInsertion, extractSpeechInsertion, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
+import { buildSpeechInsertion, extractSpeechInsertion, reconcileSpeechTranscript, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 
 function confirmSpeechProcessingDisclosure(): boolean {
@@ -280,7 +280,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       window.clearTimeout(stopFallbackRef.current);
       stopFallbackRef.current = null;
     }
-    const text = (fullTranscriptRef.current.trim() || latestInterimRef.current.trim());
+    const text = reconcileSpeechTranscript(fullTranscriptRef.current, latestInterimRef.current);
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
     capturedIndicesRef.current.clear();
