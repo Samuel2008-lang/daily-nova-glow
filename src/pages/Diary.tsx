@@ -28,7 +28,8 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const diaryEditorRef = useRef<HTMLTextAreaElement>(null);
   const diaryTagRef = useRef<HTMLInputElement>(null);
   const diarySpeechTargetRef = useRef<"entry" | "tag">("entry");
-  const getDiarySpeechTarget = () => diarySpeechTargetRef.current === "tag" ? currentTag : currentEntry;
+  const capturedDiarySpeechTargetRef = useRef<typeof diarySpeechTargetRef.current | null>(null);
+  const getDiarySpeechTarget = () => (capturedDiarySpeechTargetRef.current ?? diarySpeechTargetRef.current) === "tag" ? currentTag : currentEntry;
   const getDiarySpeechRange = () => {
     const editor = diarySpeechTargetRef.current === "tag" ? diaryTagRef.current : diaryEditorRef.current;
     const length = getDiarySpeechTarget().length;
@@ -36,7 +37,7 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   };
   const applyDiarySpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
     const value = insertSpeechAtRange(initialText, transcript, range);
-    if (diarySpeechTargetRef.current === "tag") setCurrentTag(value);
+    if ((capturedDiarySpeechTargetRef.current ?? diarySpeechTargetRef.current) === "tag") setCurrentTag(value);
     else setCurrentEntry(value);
   };
   const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
@@ -47,6 +48,10 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     onInterimResult: applyDiarySpeech,
   });
 
+  const startDiarySpeech = () => {
+    capturedDiarySpeechTargetRef.current = diarySpeechTargetRef.current;
+    void startListening(true, "diary");
+  };
   useEffect(() => setEntries(nddSandbox ? nddContentStore.getDiaryEntries() : storage.getDiaryEntries()), [nddSandbox]);
 
   const persistEntries = (items: DiaryEntry[]) => {
@@ -87,7 +92,7 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
 
   const moveDay = (days: number) => setCurrentDate((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
   const isToday = sameDay(currentDate, new Date());
-  const handleVoiceClick = () => (isListening ? stopListening() : startListening(true, "diary"));
+  const handleVoiceClick = () => (isListening ? stopListening() : startDiarySpeech());
 
   if (viewMode === "read") {
     const entry = entries.find((e) => sameDay(new Date(e.date), currentDate));
