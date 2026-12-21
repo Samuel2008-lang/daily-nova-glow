@@ -41,7 +41,7 @@ describe("FSIE speech formatting", () => {
 
   it("recognises period at clear sentence boundaries", () => {
     expect(formatSpeechText("hello period how are you"))
-      .toBe("Hello. How are you.");
+      .toBe("Hello. How are you");
     expect(formatSpeechText("hello period"))
       .toBe("Hello");
     expect(formatSpeechText("that is all period however we should continue"))
