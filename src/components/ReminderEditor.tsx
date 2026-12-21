@@ -285,9 +285,9 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                   disabled={isProcessing}
                   onClick={() => (isListening ? stopListening() : startTaskSpeech())}
                   className={`absolute top-2 right-2 ${isListening ? "text-primary animate-pulse" : "text-muted-foreground"}`}
-                  aria-label={isListening ? "Stop voice" : "Start voice"}
+                  aria-label={isListening ? "Stop voice recording" : isProcessing ? "Processing voice input" : "Start voice"} title={isListening ? "Stop recording" : isProcessing ? "Processing speech" : "Start voice input"}
                 >
-                  {isProcessing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
+                  {isProcessing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : isListening ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-4 h-4" />}
                 </Button>
               )}
             </div>
