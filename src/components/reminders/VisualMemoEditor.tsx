@@ -12,6 +12,7 @@ interface Props {
   autoFocus?: boolean;
   className?: string;
   onFocus?: () => void;
+  onSelectionRangeChange?: (range: { start: number; end: number }) => void;
 }
 
 const LIST_OPTIONS: { style: ListStyle; label: string; sample: string; icon: typeof List }[] = [
@@ -22,7 +23,7 @@ const LIST_OPTIONS: { style: ListStyle; label: string; sample: string; icon: typ
 ];
 
 /** Live formatting editor: what you see is what is saved. No symbols, no preview. */
-const VisualMemoEditor = ({ value, onChange, placeholder, autoFocus, className = "", onFocus }: Props) => {
+const VisualMemoEditor = ({ value, onChange, placeholder, autoFocus, className = "", onFocus, onSelectionRangeChange }: Props) => {
   const ref = useRef<HTMLDivElement>(null);
   const lastEmitted = useRef<string | null>(null);
   const savedRange = useRef<Range | null>(null);
@@ -54,6 +55,21 @@ const VisualMemoEditor = ({ value, onChange, placeholder, autoFocus, className =
     const sel = window.getSelection();
     if (!sel || !inEditor(sel.anchorNode)) return;
     savedRange.current = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    if (sel.rangeCount && ref.current) {
+      const selected = sel.getRangeAt(0);
+      const markdownOffset = (container: Node, offset: number) => {
+        const prefix = document.createRange();
+        prefix.selectNodeContents(ref.current!);
+        prefix.setEnd(container, offset);
+        const fragment = document.createElement("div");
+        fragment.appendChild(prefix.cloneContents());
+        return htmlToMarkdown(fragment).length;
+      };
+      onSelectionRangeChange?.({
+        start: markdownOffset(selected.startContainer, selected.startOffset),
+        end: markdownOffset(selected.endContainer, selected.endOffset),
+      });
+    }
     const block = String(document.queryCommandValue("formatBlock") || "").toLowerCase();
     setActive({
       bold: document.queryCommandState("bold") && !/h\d/.test(block),
