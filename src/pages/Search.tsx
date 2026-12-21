@@ -1,9 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Search as SearchIcon, FileText, CheckSquare, Target, BookOpen, BookMarked } from "lucide-react";
+import { ArrowLeft, Search as SearchIcon, FileText, CheckSquare, Target, BookOpen, BookMarked, Mic, LoaderCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
+import { insertSpeechAtRange } from "@/lib/speech-insertion";
 import { storage } from "@/lib/storage";
 
 import { filterSearchResults, type SearchResult, type SearchSection as Section } from "@/lib/search";
@@ -28,6 +31,14 @@ const Search = () => {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [section, setSection] = useState<Section>("all");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const speech = useSpeechRecognition({
+    onResult: (transcript) => setQuery((current) => current ? current + " " + transcript : transcript),
+    getCurrentText: () => query,
+    getInsertionRange: () => ({ start: searchInputRef.current?.selectionStart ?? query.length, end: searchInputRef.current?.selectionEnd ?? query.length }),
+    onResultAtRange: (transcript, range, initialText) => setQuery(insertSpeechAtRange(initialText, transcript, range)),
+    onInterimResult: (transcript, range, initialText) => setQuery(insertSpeechAtRange(initialText, transcript, range)),
+  });
 
   const results = useMemo(() => {
     const all: SearchResult[] = [
@@ -76,7 +87,7 @@ const Search = () => {
           <SearchIcon className="w-7 h-7 text-primary" />
           <h1 className="text-3xl font-bold text-primary">Search Daily Nova</h1>
         </div>
-        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, tasks, habits, diary and journal…" aria-label="Search all Daily Nova content" className="mb-3 bg-background/50" />
+        <div className="relative mb-3"><Input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={speech.isListening ? "Listening…" : "Search notes, tasks, habits, diary and journal…"} aria-label="Search all Daily Nova content" className="bg-background/50 pr-12" />{speech.isSupported && <Button type="button" size="icon" variant="ghost" disabled={speech.isProcessing} onClick={() => speech.isListening ? speech.stopListening() : speech.startListening(true, "search")} className={"absolute right-1 top-1/2 -translate-y-1/2 " + (speech.isListening ? "animate-pulse text-primary" : "text-muted-foreground")} aria-label={speech.isListening ? "Stop voice search" : speech.isProcessing ? "Processing voice search" : "Start voice search"}>{speech.isProcessing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}</Button>}</div>
         <label className="sr-only" htmlFor="search-section">Filter by section</label>
         <select id="search-section" value={section} onChange={(event) => setSection(event.target.value as Section)} className="mb-6 h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
           <option value="all">All sections</option>
