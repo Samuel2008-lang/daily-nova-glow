@@ -43,7 +43,7 @@ describe("FSIE speech formatting", () => {
     expect(formatSpeechText("hello period how are you"))
       .toBe("Hello. How are you");
     expect(formatSpeechText("hello period"))
-      .toBe("Hello");
+      .toBe("Hello.");
     expect(formatSpeechText("that is all period however we should continue"))
       .toBe("That is all. However we should continue");
   });
@@ -67,7 +67,7 @@ describe("FSIE speech formatting", () => {
   });
 
   it("does not duplicate existing punctuation", () => {
-    expect(formatSpeechText("done period")).toBe("Done");
+    expect(formatSpeechText("done period")).toBe("Done.");
     expect(formatSpeechText("really question mark")).toBe("Really?");
   });
 });
