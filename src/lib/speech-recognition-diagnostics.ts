@@ -13,7 +13,16 @@ export interface SpeechRecognitionDiagnostic {
 }
 const MAX_EVENTS = 100;
 const events: SpeechRecognitionDiagnostic[] = [];
-let previousBySource: Record<string, string | undefined> = {};
+let previousBySource: Record<string, number | undefined> = {};
+
+function fingerprint(value: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
 
 /** Counts adjacent repeated word sequences for diagnosis only; it never edits text. */
 export function countAdjacentRepeatedPhrases(value: string): number {
@@ -41,6 +50,7 @@ export function recordSpeechRecognitionDiagnostic(input: {
   if (!import.meta.env?.DEV) return;
   const stage = input.stage ?? "provider";
   const previousKey = `${input.source}:${stage}`;
+  const selectedFingerprint = fingerprint(input.selected);
   const previous = previousBySource[previousKey];
   const event: SpeechRecognitionDiagnostic = {
     source: input.source,
@@ -49,9 +59,9 @@ export function recordSpeechRecognitionDiagnostic(input: {
     candidateCount: input.candidates.length,
     selectedLength: input.selected.length,
     repeatedPhrasePatternCount: countAdjacentRepeatedPhrases(input.selected),
-    changedFromPrevious: previous !== input.selected,
+    changedFromPrevious: previous !== selectedFingerprint,
   };
-  previousBySource[previousKey] = input.selected;
+  previousBySource[previousKey] = selectedFingerprint;
   events.push(event);
   if (events.length > MAX_EVENTS) events.shift();
   console.debug("[Daily Nova speech diagnostic]", event);
