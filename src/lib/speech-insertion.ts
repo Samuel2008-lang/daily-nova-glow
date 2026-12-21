@@ -87,19 +87,23 @@ export function reconcileSpeechTranscript(finalized: string, interim: string): s
   const interimText = interim.trim();
   if (!finalText) return interimText;
   if (!interimText) return finalText;
-  if (interimText === finalText) return finalText;
-  if (interimText.startsWith(finalText)) return interimText;
-  if (finalText.startsWith(interimText)) return finalText;
+  const normalize = (value: string) => value.toLocaleLowerCase().replace(/\\s+/g, " ").trim();
+  const finalNormalized = normalize(finalText);
+  const interimNormalized = normalize(interimText);
+  if (finalNormalized === interimNormalized) return finalText;
+  if (interimNormalized.startsWith(finalNormalized)) return interimText;
+  if (finalNormalized.startsWith(interimNormalized)) return finalText;
+  if (interimNormalized.includes(finalNormalized)) return interimText;
+  if (finalNormalized.includes(interimNormalized)) return finalText;
 
-  const finalLower = finalText.toLocaleLowerCase();
-  const interimLower = interimText.toLocaleLowerCase();
-  if (interimLower.includes(finalLower)) return interimText;
-  if (finalLower.includes(interimLower)) return finalText;
-
-  const maxOverlap = Math.min(finalText.length, interimText.length);
-  for (let size = maxOverlap; size > 0; size--) {
-    if (finalLower.slice(-size) === interimLower.slice(0, size)) {
-      return finalText + interimText.slice(size);
+  const finalWords = finalText.split(/\\s+/);
+  const interimWords = interimText.split(/\\s+/);
+  const maxOverlap = Math.min(finalWords.length, interimWords.length);
+  for (let count = maxOverlap; count > 0; count--) {
+    const left = finalWords.slice(-count).join(" ");
+    const right = interimWords.slice(0, count).join(" ");
+    if (normalize(left) === normalize(right)) {
+      return [...finalWords, ...interimWords.slice(count)].join(" ");
     }
   }
   return finalText + " " + interimText;
