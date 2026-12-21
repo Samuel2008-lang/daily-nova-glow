@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Star, Camera, ListChecks, Clock, Repeat as RepeatIcon, AlarmClock, Volume2, Mic, Tag, Plus, Trash2, Bell, BellRing, Play, Square, ChevronDown } from "lucide-react";
+import { ArrowLeft, Star, Camera, ListChecks, Clock, Repeat as RepeatIcon, AlarmClock, Volume2, Mic, Tag, Plus, Trash2, Bell, BellRing, Play, Square, ChevronDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,7 +22,6 @@ import LocationPanel from "@/components/reminders/LocationPanel";
 import VisualMemoEditor from "@/components/reminders/VisualMemoEditor";
 import { plainText } from "@/lib/rich-text";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
-import { LoaderCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ensureTagExists } from "@/lib/tags";
 
