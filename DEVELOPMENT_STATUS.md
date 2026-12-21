@@ -441,3 +441,12 @@ Completed the requested engineering follow-ups on `setup/development-workspaces`
 - **Focus protection:** Notes, Diary, Journal, Habits and Tasks now snapshot the active destination when recording starts. Later focus changes do not redirect interim or final transcript text into a different field; each field's captured selection is used as well.
 
 Code and test changes are committed to the development branch. Fresh Full CI, Web CI and Cloudflare preview verification for this follow-up is pending; do not call these changes verified until the latest workflows finish successfully. Production `main` was not changed. No APK, merge, production deployment or release was performed.
+
+
+## 2026-12-21 — Voice recording controls and transcript overlap repair
+
+- Replaced the misleading unchanged microphone glyph with a distinct filled Stop-square icon while recognition is active on Notes, Diary, Journal, Habits, Tasks, and unified Search. The control's accessible label and title now describe the current action.
+- Added explicit live recording and processing status text to Notes, Diary, and Journal. Search, Habits and Tasks expose state through the Stop/processing control and accessible labels.
+- Browser recognition now reconciles overlapping final result segments as they arrive and reconciles finalized text with the current interim hypothesis for the live preview. This avoids appending the same shared boundary words twice when a provider revises or overlaps segment boundaries.
+- Native recognition already replaces the provisional transcript with the latest partial hypothesis rather than appending each partial callback; it therefore does not concatenate repeated interim snapshots. Repeated words emitted inside a single provider hypothesis cannot safely be removed automatically without risking deletion of words the user actually said. Provider-level recognition accuracy remains device/service dependent; the app preserves the provider's words rather than silently rewriting legitimate repetitions.
+- Verification for this follow-up is pending. Keep changes on setup/development-workspaces; main remains untouched. No APK, merge, production deployment or release.
