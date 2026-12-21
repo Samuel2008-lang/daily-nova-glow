@@ -314,18 +314,6 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
               </>
             )}
           </div>
-          {isSupported && (
-            <Button
-              size="icon"
-              variant="ghost"
-              disabled={isProcessing}
-              onClick={() => (isListening ? stopListening() : startListening(true, "note"))}
-              className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"}
-              aria-label="Voice input"
-            >
-              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
-            </Button>
-          )}
         </div>
 
         {/* Editor — fills available space */}
@@ -348,6 +336,12 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             onChange={(e) => setNoteTag(e.target.value)}
             className="mb-3 bg-background/50"
           />
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-sm font-semibold text-muted-foreground">Start writing</h2>
+            {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={() => (isListening ? stopListening() : startListening(true, "note"))} className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
+              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
+            </Button>}
+          </div>
           <Textarea ref={noteEditorRef} onFocus={() => { noteSpeechTargetRef.current = "content"; }}
             aria-label="Note content"
             placeholder="Start writing..."
