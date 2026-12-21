@@ -123,9 +123,6 @@ export function formatSpeechText(input: string): string {
   text = text.replace(/\bi\b/g, "I");
   text = text.replace(/\bi'(m|ve|ll|d|re)\b/gi, (_match, suffix: string) => "I'" + suffix.toLowerCase());
 
-  // A paragraph break closes the preceding sentence.
-  text = text.replace(/([A-Za-z0-9])\n\n/g, "$1.\n\n");
-  if (/[A-Za-z0-9]$/.test(text)) text += ".";
   return text;
 }
 
