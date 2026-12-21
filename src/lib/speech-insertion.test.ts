@@ -5,6 +5,7 @@ import {
   extractSpeechInsertion,
   insertSpeechAtRange,
   reconcileSpeechTranscript,
+  selectLatestSpeechHypothesis,
 } from "./speech-insertion";
 
 describe("insertSpeechAtRange", () => {
@@ -95,5 +96,30 @@ describe("live and final speech reconciliation", () => {
   it("handles empty recognition results", () => {
     expect(reconcileSpeechTranscript("", "hello")).toBe("hello");
     expect(reconcileSpeechTranscript("hello", "")).toBe("hello");
+  });
+});
+
+
+describe("native speech hypothesis snapshots", () => {
+  it("uses the latest complete Android hypothesis instead of appending callback snapshots", () => {
+    const first = selectLatestSpeechHypothesis(["thank you"]);
+    const revised = selectLatestSpeechHypothesis(["thank you very much"]);
+    expect(first).toBe("thank you");
+    expect(revised).toBe("thank you very much");
+  });
+
+  it("does not concatenate alternatives returned in one callback", () => {
+    expect(selectLatestSpeechHypothesis(["hello", "yellow", "hullo"])).toBe("hello");
+  });
+
+  it("preserves genuine repeated words and phrases inside a hypothesis", () => {
+    expect(selectLatestSpeechHypothesis(["yes yes"])).toBe("yes yes");
+    expect(selectLatestSpeechHypothesis(["thank you, thank you"])).toBe("thank you, thank you");
+  });
+
+  it("handles missing or empty hypotheses", () => {
+    expect(selectLatestSpeechHypothesis(undefined)).toBe("");
+    expect(selectLatestSpeechHypothesis([])).toBe("");
+    expect(selectLatestSpeechHypothesis(["  "])).toBe("");
   });
 });
