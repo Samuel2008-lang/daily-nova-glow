@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { Plus, Mic, Calendar, ArrowLeft, ArrowRight, BookOpen, X, Edit2, Share2, Download, Search } from "lucide-react";
+import { Plus, Mic, Calendar, ArrowLeft, ArrowRight, BookOpen, X, Edit2, Share2, Download, Search, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,7 +33,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const { toast } = useToast();
 
   const noteEditorRef = useRef<HTMLTextAreaElement>(null);
-  const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
+  const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (transcript) => setNoteContent((prev) => (prev ? prev + " " + transcript : transcript)),
     getCurrentText: () => noteContent,
     getInsertionRange: () => {
@@ -311,7 +311,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
               className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"}
               aria-label="Voice input"
             >
-              <Mic className="w-5 h-5" />
+              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
             </Button>
           )}
         </div>
