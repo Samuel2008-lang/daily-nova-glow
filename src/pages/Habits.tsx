@@ -1,5 +1,5 @@
 import {useState, useEffect, useRef} from "react";
-import { Plus, Trash2, Check, Mic, Bell } from "lucide-react";
+import { Plus, Trash2, Check, Mic, Bell, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -35,7 +35,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const { toast } = useToast();
 
   const habitEditorRef = useRef<HTMLInputElement>(null);
-  const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
+  const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (transcript) => setNewHabit((prev) => (prev ? prev + " " + transcript : transcript)),
     getCurrentText: () => newHabit,
     getInsertionRange: () => {
@@ -235,7 +235,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
                     isListening ? "animate-pulse-glow text-accent" : "text-muted-foreground hover:text-accent"
                   }`}
                 >
-                  <Mic className="w-4 h-4" />
+                  {isProcessing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
                 </Button>
               )}
             </div>
