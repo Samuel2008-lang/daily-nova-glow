@@ -251,7 +251,8 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 <Button
                   size="icon"
                   variant="ghost"
-                  disabled={isProcessing}\n                  onClick={() => (isListening ? stopListening() : startListening(false, "task"))}
+                  disabled={isProcessing}
+                  onClick={() => (isListening ? stopListening() : startListening(false, "task"))}
                   className={`absolute top-2 right-2 ${isListening ? "text-primary animate-pulse" : "text-muted-foreground"}`}
                   aria-label={isListening ? "Stop voice" : "Start voice"}
                 >
