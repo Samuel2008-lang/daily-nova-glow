@@ -24,7 +24,7 @@ import { plainText } from "@/lib/rich-text";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useToast } from "@/hooks/use-toast";
 import { ensureTagExists } from "@/lib/tags";
-import { insertSpeechAtRange } from "@/lib/speech-insertion";
+import { buildSpeechInsertion } from "@/lib/speech-insertion";
 
 const REPEAT_UNITS: { value: RepeatUnit; label: string }[] = [
   { value: "none", label: "Don't repeat" },
@@ -132,16 +132,24 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
 
   const categoryInputRef = useRef<HTMLInputElement>(null);
   const speechTargetRef = useRef<"memo" | "category">("memo");
-  const getSpeechTarget = () => speechTargetRef.current === "category" ? category : memo;
+  const capturedSpeechTargetRef = useRef<"memo" | "category" | null>(null);
+  const memoSelectionRef = useRef({ start: 0, end: 0 });
+  const activeSpeechTarget = () => capturedSpeechTargetRef.current ?? speechTargetRef.current;
+  const getSpeechTarget = () => activeSpeechTarget() === "category" ? category : memo;
   const getSpeechRange = () => {
     const length = getSpeechTarget().length;
-    const input = speechTargetRef.current === "category" ? categoryInputRef.current : null;
+    if (activeSpeechTarget() === "memo") return memoSelectionRef.current;
+    const input = categoryInputRef.current;
     return { start: input?.selectionStart ?? length, end: input?.selectionEnd ?? length };
   };
   const applyTaskSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
-    const value = insertSpeechAtRange(initialText, transcript, range);
-    if (speechTargetRef.current === "category") setCategory(value);
-    else setMemo(value);
+    const insertion = buildSpeechInsertion(initialText, transcript, range);
+    if (activeSpeechTarget() === "category") {
+      setCategory(insertion.value);
+    } else {
+      setMemo(insertion.value);
+      memoSelectionRef.current = { start: insertion.insertedEnd, end: insertion.insertedEnd };
+    }
   };
   const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (t) => setMemo((prev) => (prev ? prev + " " + t : t)),
@@ -150,6 +158,10 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
     onResultAtRange: applyTaskSpeech,
     onInterimResult: applyTaskSpeech,
   });
+  const startTaskSpeech = () => {
+    capturedSpeechTargetRef.current = speechTargetRef.current;
+    void startListening(false, "task");
+  };
 
   type ReminderPreset = "1h" | "07" | "12" | "18" | "22";
 
@@ -263,6 +275,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 value={memo}
                 onChange={setMemo}
                 onFocus={() => { speechTargetRef.current = "memo"; }}
+                onSelectionRangeChange={(range) => { if (!isListening) memoSelectionRef.current = range; }}
                 placeholder="What do you want to remember?"
               />
               {isSupported && (
@@ -270,7 +283,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                   size="icon"
                   variant="ghost"
                   disabled={isProcessing}
-                  onClick={() => (isListening ? stopListening() : startListening(false, "task"))}
+                  onClick={() => (isListening ? stopListening() : startTaskSpeech())}
                   className={`absolute top-2 right-2 ${isListening ? "text-primary animate-pulse" : "text-muted-foreground"}`}
                   aria-label={isListening ? "Stop voice" : "Start voice"}
                 >
