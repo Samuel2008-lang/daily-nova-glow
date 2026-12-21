@@ -122,14 +122,15 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             <h1 className="text-base font-semibold text-success">{currentDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</h1>
             <Button variant="ghost" size="icon" aria-label="Next day" onClick={() => moveDay(1)} disabled={isToday} className="hover:text-success"><ChevronRight className="w-5 h-5" /></Button>
           </div>
-          {isSupported && (
-            <Button size="icon" variant="ghost" disabled={isProcessing} onClick={handleVoiceClick} className={isListening ? "animate-pulse-glow text-success" : "text-muted-foreground hover:text-success"} aria-label="Voice input">
-              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
-            </Button>
-          )}
         </div>
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
           <Input ref={diaryTagRef} onFocus={() => { diarySpeechTargetRef.current = "tag"; }} aria-label="Diary tag" placeholder="Optional tag (e.g. Family, School, Travel)" value={currentTag} onChange={(e) => setCurrentTag(e.target.value)} className="mb-3 bg-background/50" />
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-sm font-semibold text-muted-foreground">Start writing</h2>
+            {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={handleVoiceClick} className={isListening ? "animate-pulse-glow text-success" : "text-muted-foreground hover:text-success"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
+              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
+            </Button>}
+          </div>
           <Textarea ref={diaryEditorRef} onFocus={() => { diarySpeechTargetRef.current = "entry"; }} aria-label="Diary entry" placeholder="What's on your mind today?" value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 shrink-0">
             <span>{currentEntry.length} characters</span>
