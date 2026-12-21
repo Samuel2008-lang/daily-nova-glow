@@ -137,6 +137,8 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
               {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : isListening ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
             </Button>}
           </div>
+          {isListening && <div role="status" aria-live="polite" className="mb-2 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" />Recording — tap Stop to finish</div>}
+          {isProcessing && <div role="status" aria-live="polite" className="mb-2 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary"><LoaderCircle className="h-4 w-4 animate-spin" />Processing speech…</div>}
           <Textarea ref={diaryEditorRef} onFocus={() => { diarySpeechTargetRef.current = "entry"; }} aria-label="Diary entry" placeholder="What's on your mind today?" value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 shrink-0">
             <span>{currentEntry.length} characters</span>
