@@ -36,6 +36,7 @@ import { clearNddTaskFixtures, readNddTaskFixtures } from "@/lib/ndd/tasks-adapt
 import { getLocalDateString } from "@/lib/habit-streak";
 import { guidedNddTests } from "@/lib/ndd/guided-checks";
 import { extendedGuidedNddTests, extendedDeviceNddTests } from "@/lib/ndd/extended-checks";
+import { clearSpeechRecognitionDiagnostics, getSpeechRecognitionDiagnostics, type SpeechRecognitionDiagnostic } from "@/lib/speech-recognition-diagnostics";
 
 const automatedVisibleWebTests: NddTestDefinition[] = [
   {
@@ -332,7 +333,15 @@ const DeveloperDiagnostics = () => {
   const [mode, setMode] = useState<"manual" | "continuous">("manual");
   const [isExecuting, setIsExecuting] = useState(false);
   const [runtimeEvents, setRuntimeEvents] = useState<Array<{ type: string; at: string }>>([]);
+  const [speechDiagnostics, setSpeechDiagnostics] = useState<readonly SpeechRecognitionDiagnostic[]>(() => getSpeechRecognitionDiagnostics());
   const controllerRef = useRef<NddExecutionController | null>(null);
+
+  useEffect(() => {
+    const refreshSpeechDiagnostics = () => setSpeechDiagnostics(getSpeechRecognitionDiagnostics());
+    refreshSpeechDiagnostics();
+    window.addEventListener("dailynova:speech-diagnostics-change", refreshSpeechDiagnostics);
+    return () => window.removeEventListener("dailynova:speech-diagnostics-change", refreshSpeechDiagnostics);
+  }, []);
 
   // Keep visible progress synchronized with the persisted NDD session after
   // feature-route navigation temporarily unmounts this diagnostics page.
@@ -735,6 +744,47 @@ const DeveloperDiagnostics = () => {
         {runtimeEvents.length === 0 ? <p className="text-sm text-muted-foreground">No activity recorded yet.</p> : runtimeEvents.slice(-8).map((event, index) => (
           <p key={`${event.at}-${index}`} className="mt-1 text-xs text-muted-foreground">{event.type} · {new Date(event.at).toLocaleTimeString()}</p>
         ))}
+      </Card>
+
+      <Card className="glass mb-4 p-4" data-testid="speech-diagnostics-panel">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Speech repetition diagnostics</h2>
+          <span className="text-xs text-muted-foreground">{speechDiagnostics.length}/100 events · memory only</span>
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Speak a short synthetic phrase, stop, and compare Provider → Formatted → Insertion. Only lengths and repetition counts are shown; transcript text, audio and personal content are never saved or exported.
+        </p>
+        <div className="mb-3 flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => clearSpeechRecognitionDiagnostics()} disabled={speechDiagnostics.length === 0}>Clear diagnostics</Button>
+          <Button size="sm" variant="outline" onClick={() => {
+            const blob = new Blob([JSON.stringify({ generatedAt: new Date().toISOString(), events: speechDiagnostics }, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `daily-nova-speech-diagnostics-${new Date().toISOString().slice(0, 10)}.json`;
+            link.click();
+            URL.revokeObjectURL(url);
+          }} disabled={speechDiagnostics.length === 0}>Export metadata</Button>
+        </div>
+        {speechDiagnostics.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No speech events yet. Run a short voice test to populate this panel.</p>
+        ) : (
+          <div className="max-h-72 space-y-2 overflow-y-auto" aria-live="polite">
+            {speechDiagnostics.slice(-30).map((event, index) => (
+              <div key={`${index}-${event.source}-${event.stage}`} className="rounded-md border border-border/40 p-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">{event.source} · {event.phase} · {event.stage}</span>
+                  <span className={event.repeatedPhrasePatternCount > 0 ? "text-yellow-400" : "text-muted-foreground"}>
+                    {event.repeatedPhrasePatternCount} repeated pattern(s)
+                  </span>
+                </div>
+                <p className="mt-1 text-muted-foreground">
+                  {event.candidateCount} candidate(s) · {event.selectedLength} characters · {event.changedFromPrevious ? "changed" : "unchanged"} from previous same-stage event
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Button className="w-full gap-2" onClick={exportReport} disabled={!session?.results.length}><Download className="h-4 w-4" />Export NDD report</Button>
