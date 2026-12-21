@@ -193,8 +193,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
   const handleSave = async () => {
     if (!memo.trim()) return;
     if (learnCorrectionsEnabled) void learnCorrections(memo);
-    const title = plainText(memo.trim()).split("
-")[0].trim();
+    const title = plainText(memo.trim()).split("\n")[0].trim();
     const dueTime = `${pad(parseInt(hour, 10))}:${pad(parseInt(minute, 10))}`;
     if (!isValidFutureReminder(title, date, dueTime)) {
       toast({ title: "Add a title and choose a future date and time.", variant: "destructive" });
