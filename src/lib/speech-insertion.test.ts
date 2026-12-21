@@ -4,6 +4,7 @@ import {
   buildSpeechInsertion,
   extractSpeechInsertion,
   insertSpeechAtRange,
+  reconcileSpeechTranscript,
 } from "./speech-insertion";
 
 describe("insertSpeechAtRange", () => {
@@ -66,5 +67,33 @@ describe("speech insertion correction boundaries", () => {
     const edited = extractSpeechInsertion("one two three", insertion);
     expect(edited).toBe("one two three");
     expect(isSafeSpeechCorrectionCandidate("alpha beta gamma", edited ?? "", "")).toBe(false);
+  });
+});
+
+
+describe("live and final speech reconciliation", () => {
+  it("uses a longer final interim hypothesis when the provider has not finalized the last phrase", () => {
+    expect(reconcileSpeechTranscript("hello there", "hello there how are you"))
+      .toBe("hello there how are you");
+  });
+
+  it("does not duplicate an interim phrase already present in finalized words", () => {
+    expect(reconcileSpeechTranscript("hello there how are you", "how are you"))
+      .toBe("hello there how are you");
+  });
+
+  it("joins non-overlapping finalized and interim phrases", () => {
+    expect(reconcileSpeechTranscript("hello there", "how are you"))
+      .toBe("hello there how are you");
+  });
+
+  it("merges a shared word boundary only once", () => {
+    expect(reconcileSpeechTranscript("hello there", "there how are you"))
+      .toBe("hello there how are you");
+  });
+
+  it("handles empty recognition results", () => {
+    expect(reconcileSpeechTranscript("", "hello")).toBe("hello");
+    expect(reconcileSpeechTranscript("hello", "")).toBe("hello");
   });
 });
