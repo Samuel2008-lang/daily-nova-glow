@@ -79,7 +79,10 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
   {
     id: "WEB-TASKS-UI-001",
     label: "Create and complete a reminder through the visible Tasks screen",
-    timeoutMs: 20000,
+    // This workflow includes navigation, character-by-character editor input,
+    // save, tab navigation and a visible completion check. Keep the overall
+    // limit comfortably above the individual bounded UI waits below.
+    timeoutMs: 45000,
     run: async ({ signal, recordEvidence }) => {
       clearNddTaskFixtures();
       try {
@@ -91,7 +94,11 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
         await nddClickButtonText("In 1 hour", signal);
         await nddClickButtonText("Save", signal);
         const created = readNddTaskFixtures().find((task) => task.title === "NDD visible reminder" && !task.completed);
-        if (!created) return { outcome: "FAIL", errorCode: "TASK_CREATE_NOT_VERIFIED" };
+        if (!created) {
+          recordEvidence("The reminder editor was opened and Save was activated, but no matching active reminder appeared in NDD-only storage.");
+          return { outcome: "FAIL", errorCode: "TASK_CREATE_NOT_VERIFIED" };
+        }
+        recordEvidence("The visible reminder editor saved the synthetic reminder into isolated NDD task storage.");
         // Use the same bucket calculation as the Tasks screen. A reminder may
         // be Today, Upcoming, or Attention depending on the local clock and the
         // minute precision of the editor's saved due time.
