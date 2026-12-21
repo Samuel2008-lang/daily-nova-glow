@@ -133,7 +133,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
   const categoryInputRef = useRef<HTMLInputElement>(null);
   const speechTargetRef = useRef<"memo" | "category">("memo");
   const capturedSpeechTargetRef = useRef<"memo" | "category" | null>(null);
-  const memoSelectionRef = useRef({ start: 0, end: 0 });
+  const memoSelectionRef = useRef({ start: memo.length, end: memo.length });
   const activeSpeechTarget = () => capturedSpeechTargetRef.current ?? speechTargetRef.current;
   const getSpeechTarget = () => activeSpeechTarget() === "category" ? category : memo;
   const getSpeechRange = () => {
