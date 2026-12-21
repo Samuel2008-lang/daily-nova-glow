@@ -123,7 +123,7 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             <Button variant="ghost" size="icon" onClick={() => moveDay(1)} disabled={isToday} className="hover:text-secondary"><span className="sr-only">Next day</span>›</Button>
           </div>
           {isSupported && (
-            <Button size="icon" variant="ghost" onClick={handleVoiceClick} className={isListening ? "animate-pulse-glow text-secondary" : "text-muted-foreground hover:text-secondary"} aria-label="Voice input">
+            <Button size="icon" variant="ghost" disabled={isProcessing} onClick={handleVoiceClick} className={isListening ? "animate-pulse-glow text-secondary" : "text-muted-foreground hover:text-secondary"} aria-label="Voice input">
               {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
             </Button>
           )}
