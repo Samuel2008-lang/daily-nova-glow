@@ -75,3 +75,32 @@ export function insertSpeechAtRange(
 ): string {
   return buildSpeechInsertion(currentText, transcript, range).value;
 }
+
+
+/**
+ * Reconcile the provider's finalized words with its latest interim hypothesis.
+ * Browser engines commonly leave the last phrase interim when Stop is pressed.
+ * Prefer the longer compatible hypothesis and join only when there is no overlap.
+ */
+export function reconcileSpeechTranscript(finalized: string, interim: string): string {
+  const finalText = finalized.trim();
+  const interimText = interim.trim();
+  if (!finalText) return interimText;
+  if (!interimText) return finalText;
+  if (interimText === finalText) return finalText;
+  if (interimText.startsWith(finalText)) return interimText;
+  if (finalText.startsWith(interimText)) return finalText;
+
+  const finalLower = finalText.toLocaleLowerCase();
+  const interimLower = interimText.toLocaleLowerCase();
+  if (interimLower.includes(finalLower)) return interimText;
+  if (finalLower.includes(interimLower)) return finalText;
+
+  const maxOverlap = Math.min(finalText.length, interimText.length);
+  for (let size = maxOverlap; size > 0; size--) {
+    if (finalLower.slice(-size) === interimLower.slice(0, size)) {
+      return finalText + interimText.slice(size);
+    }
+  }
+  return finalText + " " + interimText;
+}
