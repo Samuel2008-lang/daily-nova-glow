@@ -36,7 +36,7 @@ export function recordSpeechRecognitionDiagnostic(input: {
   candidates: readonly string[];
   selected: string;
 }): void {
-  if (!import.meta.env.DEV) return;
+  if (!import.meta.env?.DEV) return;
   const previous = previousBySource[input.source];
   const event: SpeechRecognitionDiagnostic = {
     source: input.source,
@@ -52,7 +52,7 @@ export function recordSpeechRecognitionDiagnostic(input: {
   console.debug("[Daily Nova speech diagnostic]", event);
 }
 export function getSpeechRecognitionDiagnostics(): readonly SpeechRecognitionDiagnostic[] {
-  return import.meta.env.DEV ? [...events] : [];
+  return import.meta.env?.DEV ? [...events] : [];
 }
 export function clearSpeechRecognitionDiagnostics(): void {
   events.length = 0;
