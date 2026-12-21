@@ -31,7 +31,8 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const capturedJournalSpeechTargetRef = useRef<typeof journalSpeechTargetRef.current | null>(null);
   const getJournalSpeechTarget = () => (capturedJournalSpeechTargetRef.current ?? journalSpeechTargetRef.current) === "tag" ? currentTag : currentEntry;
   const getJournalSpeechRange = () => {
-    const editor = journalSpeechTargetRef.current === "tag" ? journalTagRef.current : journalEditorRef.current;
+    const target = capturedJournalSpeechTargetRef.current ?? journalSpeechTargetRef.current;
+    const editor = target === "tag" ? journalTagRef.current : journalEditorRef.current;
     const length = getJournalSpeechTarget().length;
     return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
   };
