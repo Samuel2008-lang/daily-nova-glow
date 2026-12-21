@@ -6,6 +6,7 @@ import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandida
 import { processSpeechText } from "../../packages/fsie/src/index";
 import { buildSpeechInsertion, extractSpeechInsertion, reconcileSpeechTranscript, selectLatestSpeechHypothesis, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
+import { recordSpeechRecognitionDiagnostic } from "@/lib/speech-recognition-diagnostics";
 
 function confirmSpeechProcessingDisclosure(): boolean {
   let consentStorage: Pick<Storage, "getItem" | "setItem"> | null = null;
@@ -175,6 +176,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           // Android partialResults callbacks contain a fresh full hypothesis,
           // not incremental text to append. Replace the previous snapshot.
           const text = selectLatestSpeechHypothesis(data.matches);
+          recordSpeechRecognitionDiagnostic({ source: "android", phase: "partial", candidates: data.matches ?? [], selected: text });
           if (text) {
             accumulatedRef.current = text;
             const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
@@ -346,8 +348,10 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
 
     recognition.onresult = (event: BrowserSpeechEvent) => {
       let interim = "";
+      const diagnosticCandidates: string[] = [];
       for (let i = 0; i < event.results.length; i++) {
         const chunk = event.results[i][0].transcript.trim();
+        diagnosticCandidates.push(chunk);
         if (event.results[i].isFinal) {
           if (!capturedIndicesRef.current.has(i)) {
             capturedIndicesRef.current.add(i);
@@ -359,6 +363,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       }
       latestInterimRef.current = interim;
       const liveText = reconcileSpeechTranscript(fullTranscriptRef.current, interim);
+      recordSpeechRecognitionDiagnostic({ source: "browser", phase: "partial", candidates: diagnosticCandidates, selected: liveText });
       if (liveText) {
         const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
         onInterimResult?.(liveText, range, initialContentRef.current);
