@@ -1,5 +1,5 @@
 import {useState, useEffect, useRef} from "react";
-import { Plus, Trash2, Check, Mic, Bell, LoaderCircle } from "lucide-react";
+import { Plus, Trash2, Check, Mic, Square, Bell, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -245,14 +245,14 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
                 <Button
                   size="icon"
                   variant="ghost"
-                  aria-label="Voice input for new habit"
+                  aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Voice input for new habit"} title={isListening ? "Stop recording" : isProcessing ? "Processing speech" : "Start voice input"}
                   disabled={isProcessing}
                   onClick={() => (isListening ? stopListening() : startHabitSpeech())}
                   className={`absolute top-1/2 -translate-y-1/2 right-1 ${
                     isListening ? "animate-pulse-glow text-accent" : "text-muted-foreground hover:text-accent"
                   }`}
                 >
-                  {isProcessing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
+                  {isProcessing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : isListening ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-4 h-4" />}
                 </Button>
               )}
             </div>
