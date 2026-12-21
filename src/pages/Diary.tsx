@@ -31,7 +31,8 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const capturedDiarySpeechTargetRef = useRef<typeof diarySpeechTargetRef.current | null>(null);
   const getDiarySpeechTarget = () => (capturedDiarySpeechTargetRef.current ?? diarySpeechTargetRef.current) === "tag" ? currentTag : currentEntry;
   const getDiarySpeechRange = () => {
-    const editor = diarySpeechTargetRef.current === "tag" ? diaryTagRef.current : diaryEditorRef.current;
+    const target = capturedDiarySpeechTargetRef.current ?? diarySpeechTargetRef.current;
+    const editor = target === "tag" ? diaryTagRef.current : diaryEditorRef.current;
     const length = getDiarySpeechTarget().length;
     return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
   };
