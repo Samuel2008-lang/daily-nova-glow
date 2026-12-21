@@ -22,6 +22,7 @@ import LocationPanel from "@/components/reminders/LocationPanel";
 import VisualMemoEditor from "@/components/reminders/VisualMemoEditor";
 import { plainText } from "@/lib/rich-text";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
+import { LoaderCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ensureTagExists } from "@/lib/tags";
 
@@ -129,7 +130,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
     stopSound();
   }, []);
 
-  const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
+  const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (t) => setMemo((prev) => (prev ? prev + " " + t : t)),
     getCurrentText: () => memo,
   });
@@ -251,11 +252,11 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 <Button
                   size="icon"
                   variant="ghost"
-                  onClick={() => (isListening ? stopListening() : startListening(false, "task"))}
+                  disabled={isProcessing}\n                  onClick={() => (isListening ? stopListening() : startListening(false, "task"))}
                   className={`absolute top-2 right-2 ${isListening ? "text-primary animate-pulse" : "text-muted-foreground"}`}
                   aria-label={isListening ? "Stop voice" : "Start voice"}
                 >
-                  <Mic className="w-4 h-4" />
+                  {isProcessing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
                 </Button>
               )}
             </div>
