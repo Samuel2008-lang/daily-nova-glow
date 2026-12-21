@@ -1,5 +1,5 @@
 import {useEffect, useState, useRef} from "react";
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Mic } from "lucide-react";
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Mic, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,7 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const { toast } = useToast();
 
   const diaryEditorRef = useRef<HTMLTextAreaElement>(null);
-  const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
+  const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (transcript) => setCurrentEntry((prev) => (prev ? prev + " " + transcript : transcript)),
     getCurrentText: () => currentEntry,
     getInsertionRange: () => {
@@ -115,7 +115,7 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           </div>
           {isSupported && (
             <Button size="icon" variant="ghost" onClick={handleVoiceClick} className={isListening ? "animate-pulse-glow text-success" : "text-muted-foreground hover:text-success"} aria-label="Voice input">
-              <Mic className="w-5 h-5" />
+              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
             </Button>
           )}
         </div>
