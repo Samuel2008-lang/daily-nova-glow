@@ -227,6 +227,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Input ref={habitEditorRef}
+                onFocus={() => { habitSpeechTargetRef.current = "name"; }}
                 aria-label="New habit"
                 placeholder="Add a new habit or use voice..."
                 value={newHabit}
@@ -254,6 +255,8 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             </Button>
           </div>
           <Input
+            ref={habitTagRef}
+            onFocus={() => { habitSpeechTargetRef.current = "tag"; }}
             aria-label="Optional habit tag"
             placeholder="Optional tag (e.g. Health, Learning, Faith)"
             value={newHabitTag}
