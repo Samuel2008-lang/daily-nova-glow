@@ -28,7 +28,8 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const journalEditorRef = useRef<HTMLTextAreaElement>(null);
   const journalTagRef = useRef<HTMLInputElement>(null);
   const journalSpeechTargetRef = useRef<"entry" | "tag">("entry");
-  const getJournalSpeechTarget = () => journalSpeechTargetRef.current === "tag" ? currentTag : currentEntry;
+  const capturedJournalSpeechTargetRef = useRef<typeof journalSpeechTargetRef.current | null>(null);
+  const getJournalSpeechTarget = () => (capturedJournalSpeechTargetRef.current ?? journalSpeechTargetRef.current) === "tag" ? currentTag : currentEntry;
   const getJournalSpeechRange = () => {
     const editor = journalSpeechTargetRef.current === "tag" ? journalTagRef.current : journalEditorRef.current;
     const length = getJournalSpeechTarget().length;
@@ -36,7 +37,7 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   };
   const applyJournalSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
     const value = insertSpeechAtRange(initialText, transcript, range);
-    if (journalSpeechTargetRef.current === "tag") setCurrentTag(value);
+    if ((capturedJournalSpeechTargetRef.current ?? journalSpeechTargetRef.current) === "tag") setCurrentTag(value);
     else setCurrentEntry(value);
   };
   const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
@@ -47,6 +48,10 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     onInterimResult: applyJournalSpeech,
   });
 
+  const startJournalSpeech = () => {
+    capturedJournalSpeechTargetRef.current = journalSpeechTargetRef.current;
+    void startListening(true, "journal");
+  };
   useEffect(() => setEntries(nddSandbox ? nddContentStore.getJournalEntries() : storage.getJournalEntries()), [nddSandbox]);
 
   const persistEntries = (items: JournalEntry[]) => {
@@ -87,7 +92,7 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
 
   const isToday = sameDay(currentDate, new Date());
   const moveDay = (days: number) => setCurrentDate((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days));
-  const handleVoiceClick = () => (isListening ? stopListening() : startListening(true, "journal"));
+  const handleVoiceClick = () => (isListening ? stopListening() : startJournalSpeech());
 
   if (viewMode === "read") {
     const entry = entries.find((e) => sameDay(new Date(e.createdAt), currentDate));
