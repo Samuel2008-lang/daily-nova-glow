@@ -36,7 +36,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const noteTopicRef = useRef<HTMLInputElement>(null);
   const noteTagRef = useRef<HTMLInputElement>(null);
   const noteSpeechTargetRef = useRef<"topic" | "tag" | "content">("content");
-  const getNoteSpeechTarget = () => noteSpeechTargetRef.current === "topic" ? noteTopic : noteSpeechTargetRef.current === "tag" ? noteTag : noteContent;
+  const capturedNoteSpeechTargetRef = useRef<typeof noteSpeechTargetRef.current | null>(null);
+  const getNoteSpeechTarget = () => (capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "topic" ? noteTopic : noteSpeechTargetRef.current === "tag" ? noteTag : noteContent;
   const getNoteSpeechRange = () => {
     const editor = noteSpeechTargetRef.current === "topic" ? noteTopicRef.current : noteSpeechTargetRef.current === "tag" ? noteTagRef.current : noteEditorRef.current;
     const length = getNoteSpeechTarget().length;
@@ -44,8 +45,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   };
   const applyNoteSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
     const value = insertSpeechAtRange(initialText, transcript, range);
-    if (noteSpeechTargetRef.current === "topic") setNoteTopic(value);
-    else if (noteSpeechTargetRef.current === "tag") setNoteTag(value);
+    if ((capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "topic") setNoteTopic(value);
+    else if ((capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "tag") setNoteTag(value);
     else setNoteContent(value);
   };
   const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
@@ -56,6 +57,10 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     onInterimResult: applyNoteSpeech,
   });
 
+  const startNoteSpeech = () => {
+    capturedNoteSpeechTargetRef.current = noteSpeechTargetRef.current;
+    void startListening(true, "note");
+  };
   useEffect(() => {
     setNotes(nddSandbox ? nddContentStore.getNotes() : storage.getNotes());
   }, [nddSandbox]);
@@ -338,7 +343,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           />
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold text-muted-foreground">Start writing</h2>
-            {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={() => (isListening ? stopListening() : startListening(true, "note"))} className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
+            {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={() => (isListening ? stopListening() : startNoteSpeech())} className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
               {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
             </Button>}
           </div>
