@@ -349,14 +349,14 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
         if (event.results[i].isFinal) {
           if (!capturedIndicesRef.current.has(i)) {
             capturedIndicesRef.current.add(i);
-            if (chunk) fullTranscriptRef.current += (fullTranscriptRef.current ? " " : "") + chunk;
+            if (chunk) fullTranscriptRef.current = reconcileSpeechTranscript(fullTranscriptRef.current, chunk);
           }
         } else if (chunk) {
           interim += (interim ? " " : "") + chunk;
         }
       }
       latestInterimRef.current = interim;
-      const liveText = [fullTranscriptRef.current, interim].filter(Boolean).join(" ").trim();
+      const liveText = reconcileSpeechTranscript(fullTranscriptRef.current, interim);
       if (liveText) {
         const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
         onInterimResult?.(liveText, range, initialContentRef.current);
