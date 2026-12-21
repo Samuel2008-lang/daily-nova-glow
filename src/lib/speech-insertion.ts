@@ -87,7 +87,7 @@ export function reconcileSpeechTranscript(finalized: string, interim: string): s
   const interimText = interim.trim();
   if (!finalText) return interimText;
   if (!interimText) return finalText;
-  const normalize = (value: string) => value.toLocaleLowerCase().replace(/\\s+/g, " ").trim();
+  const normalize = (value: string) => value.toLocaleLowerCase().replace(/\s+/g, " ").trim();
   const finalNormalized = normalize(finalText);
   const interimNormalized = normalize(interimText);
   if (finalNormalized === interimNormalized) return finalText;
