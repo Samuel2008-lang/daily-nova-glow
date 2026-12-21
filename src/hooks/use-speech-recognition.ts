@@ -116,6 +116,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
     accumulatedRef.current = "";
     recordingState.set(false);
     if (raw) {
+      recordSpeechRecognitionDiagnostic({ source: "android", phase: "final", stage: "provider", candidates: [raw], selected: raw });
       let processed = raw;
       try {
         processed = await processWithFSIE(raw);
@@ -123,9 +124,11 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
         console.error("Speech text processing failed:", error);
         toast({ title: "Text formatting unavailable", description: "Your recognised words were kept without automatic formatting.", variant: "destructive" });
       }
+      recordSpeechRecognitionDiagnostic({ source: "android", phase: "final", stage: "formatted", candidates: [processed], selected: processed });
       const initialText = initialContentRef.current;
       const range = capturedInsertionRangeRef.current ?? { start: initialText.length, end: initialText.length };
       const insertion = buildSpeechInsertion(initialText, processed, range);
+      recordSpeechRecognitionDiagnostic({ source: "android", phase: "final", stage: "insertion", candidates: [insertion.transcript], selected: insertion.transcript });
       emittedRef.current = [{ transcript: processed, insertion }];
       if (onResultAtRange) onResultAtRange(processed, range, initialText);
       else onResult(processed);
@@ -285,6 +288,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       stopFallbackRef.current = null;
     }
     const text = reconcileSpeechTranscript(fullTranscriptRef.current, latestInterimRef.current);
+    recordSpeechRecognitionDiagnostic({ source: "browser", phase: "final", stage: "provider", candidates: [fullTranscriptRef.current, latestInterimRef.current].filter(Boolean), selected: text });
     fullTranscriptRef.current = "";
     latestInterimRef.current = "";
     capturedIndicesRef.current.clear();
@@ -305,9 +309,11 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       console.error("Speech text processing failed:", error);
       toast({ title: "Text formatting unavailable", description: "Your recognised words were kept without automatic formatting.", variant: "destructive" });
     }
+    recordSpeechRecognitionDiagnostic({ source: "browser", phase: "final", stage: "formatted", candidates: [finalText], selected: finalText });
     const initialText = initialContentRef.current;
     const range = capturedInsertionRangeRef.current ?? { start: initialText.length, end: initialText.length };
     const insertion = buildSpeechInsertion(initialText, finalText, range);
+    recordSpeechRecognitionDiagnostic({ source: "browser", phase: "final", stage: "insertion", candidates: [insertion.transcript], selected: insertion.transcript });
     emittedRef.current = [{ transcript: finalText, insertion }];
     if (onResultAtRange) onResultAtRange(finalText, range, initialText);
     else onResult(finalText);
