@@ -430,3 +430,14 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 - This addresses the CI case that produced `hello there there how are you` instead of `hello there how are you`.
 - Commit: `a52e60d425467c9a5416c241d1161ef4390f4dd5`.
 - Verification is pending on the updated branch; do not mark Stage 5A complete until CI and manual acceptance pass.
+
+
+## 2026-12-21 — Stage 5A voice UX engineering follow-up
+
+Completed the requested engineering follow-ups on `setup/development-workspaces`:
+- **Punctuation:** the production FSIE formatter no longer invents a terminal full stop on every dictated phrase or adds one before paragraph breaks. Explicit spoken punctuation commands remain supported, capitalization remains conservative, and ordinary uses of words such as “period”, “comma”, “colon” and “question mark” remain literal when command intent is unclear. FSIE and app formatter expectations were updated.
+- **Search voice input:** the unified Search page now has a single microphone beside the search field. It uses the existing speech-recognition hook, inserts at the captured selection, shows processing state, and updates the query from interim recognition without duplicating it.
+- **Task memo caret insertion:** VisualMemoEditor reports the current Markdown caret/selection offsets from its contenteditable selection. ReminderEditor captures that range before the microphone takes focus and inserts dictated text at that range, including replacing a selected range. The memo defaults to end insertion until the user selects another position.
+- **Focus protection:** Notes, Diary, Journal, Habits and Tasks now snapshot the active destination when recording starts. Later focus changes do not redirect interim or final transcript text into a different field; each field's captured selection is used as well.
+
+Code and test changes are committed to the development branch. Fresh Full CI, Web CI and Cloudflare preview verification for this follow-up is pending; do not call these changes verified until the latest workflows finish successfully. Production `main` was not changed. No APK, merge, production deployment or release was performed.
