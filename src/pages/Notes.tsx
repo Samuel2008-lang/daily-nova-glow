@@ -355,6 +355,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             onChange={(e) => setNoteContent(e.target.value)}
             className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed focus-visible:ring-0"
           />
+          {isProcessing && <div role="status" aria-live="polite" className="flex items-center gap-2 px-3 py-2 mb-2 bg-primary/10 rounded-lg shrink-0"><LoaderCircle className="w-4 h-4 animate-spin text-primary" /><span className="text-xs text-primary font-medium">Processing speech…</span></div>}
           {isListening && (
             <div className="flex items-center gap-2 px-3 py-2 mb-2 bg-primary/10 rounded-lg shrink-0">
               <div className="w-2 h-2 bg-primary rounded-full animate-pulse" />
