@@ -34,7 +34,7 @@ Earlier baseline verification on `683eda0...` (not proof for the current repair 
 Current repair increment (verification pending):
 - Browser finalization now reconciles finalized chunks with the latest interim hypothesis to avoid dropping the last phrase or duplicating an overlapping phrase; word-boundary reconciliation tests were added.
 - Processing state is surfaced with a spinner and the mic control is disabled until processing completes.
-- Dictation target follows the last focused field: Diary/Journal entry or tag; Notes topic, tag or content; Habits name or tag; task memo or custom category.
+- Dictation target follows the last focused field: Diary/Journal entry or tag; Notes topic, tag or content; Habits name or tag; task memo or custom category. Diary, Journal and Notes mic controls now sit beside the “Start writing” heading.
 - Task memo editor now reports focus to the shared speech target.
 - These changes have not yet passed full CI, lint/build, browser preview inspection, or physical-device testing. Noise suppression and far-field recognition cannot be proven from browser CI and remain provider/device-dependent.
 
@@ -400,7 +400,7 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 - Browser recognition rebuilds the current interim segment from each recognition event while retaining each final result once; successive interim snapshots are not appended as new words.
 - Native partial results are surfaced immediately as the provider supplies them.
 - Notes, Diary, Journal and Habits render live transcript text into the editor using the captured initial value and caret/selection range. Final transcription replaces provisional text at that same range instead of appending a duplicate copy.
-- This is an initial live-transcription increment only. Stop/processing/microphone visual states, topic/tag focused-field routing, button repositioning and noise suppression remain unfinished. Distant-speech quality requires physical-device testing and cannot be guaranteed.
+- This is an initial live-transcription increment only. Stop/processing feedback, focused-field routing and the Diary/Journal/Notes microphone repositioning have now been added in the current repair increment; CI/preview verification is pending. App-level noise suppression is not exposed by the current browser/native recognition APIs and remains provider/device-dependent. Distant-speech quality requires physical-device testing and cannot be guaranteed.
 - Automated verification and preview deployment are pending. Do not claim Stage 5A acceptance until tests/builds and deployment complete. No production branch change, merge, APK, production deployment or release.
 
 
