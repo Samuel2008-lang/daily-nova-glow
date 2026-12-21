@@ -40,7 +40,8 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const capturedHabitSpeechTargetRef = useRef<typeof habitSpeechTargetRef.current | null>(null);
   const getHabitSpeechTarget = () => (capturedHabitSpeechTargetRef.current ?? habitSpeechTargetRef.current) === "tag" ? newHabitTag : newHabit;
   const getHabitSpeechRange = () => {
-    const editor = habitSpeechTargetRef.current === "tag" ? habitTagRef.current : habitEditorRef.current;
+    const target = capturedHabitSpeechTargetRef.current ?? habitSpeechTargetRef.current;
+    const editor = target === "tag" ? habitTagRef.current : habitEditorRef.current;
     const length = getHabitSpeechTarget().length;
     return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
   };
