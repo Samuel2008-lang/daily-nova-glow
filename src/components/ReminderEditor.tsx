@@ -193,7 +193,8 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
   const handleSave = async () => {
     if (!memo.trim()) return;
     if (learnCorrectionsEnabled) void learnCorrections(memo);
-    const title = plainText(memo.trim()).split("\n")[0].trim();
+    const title = plainText(memo.trim()).split("
+")[0].trim();
     const dueTime = `${pad(parseInt(hour, 10))}:${pad(parseInt(minute, 10))}`;
     if (!isValidFutureReminder(title, date, dueTime)) {
       toast({ title: "Add a title and choose a future date and time.", variant: "destructive" });
@@ -383,7 +384,9 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
               ))}
             </div>
             <Input
-              ref={categoryInputRef}\n              onFocus={() => { speechTargetRef.current = "category"; }}\n              aria-label="Task tag"
+              ref={categoryInputRef}
+              onFocus={() => { speechTargetRef.current = "category"; }}
+              aria-label="Task tag"
               placeholder="Or enter a custom tag…"
               value={category}
               onChange={(event) => setCategory(event.target.value)}
