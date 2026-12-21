@@ -428,3 +428,11 @@ Code and test changes are committed to the development branch. Fresh Full CI, We
 
 
 Follow-up on 2026-12-21: visible recording/processing status rows were also added to Habits, Tasks and unified Search, so these screens show more than a spinner-only icon. Browser transcript assembly now reconciles overlapping finalized chunks and the live finalized/interim boundary. The latest code includes these additional UI states; fresh workflow verification is running/pending.
+
+
+## 2026-12-21 — Native speech repetition investigation and snapshot handling
+
+- Confirmed the Android plugin's partialResults handler receives complete recognition hypotheses in `matches`, not incremental text deltas. The native pipeline now makes that contract explicit through `selectLatestSpeechHypothesis`: it takes only the best candidate from the latest callback and replaces the prior snapshot; it never concatenates callback snapshots or alternative candidates.
+- Added regression tests proving that successive hypotheses replace earlier snapshots, alternatives are not joined, empty hypotheses are safe, and intentional repeated words/phrases inside a single hypothesis are preserved (for example, “yes yes” and “thank you, thank you”).
+- Important limitation: if the Android recognition provider itself returns a single best hypothesis that already repeats a phrase the speaker did not say, the plugin exposes only text candidates here, not word-level timing/audio evidence. Automatically deleting repeated phrases would also delete legitimate repetition. This change prevents app-side callback accumulation but cannot honestly guarantee correction of repetition already present in one provider hypothesis. Further provider-level diagnosis needs a reproducible raw-recognition sample/device trace; do not apply a blanket deduplication filter.
+- Changes remain on `setup/development-workspaces`. Production `main` untouched; no APK, merge, production deployment or release.
