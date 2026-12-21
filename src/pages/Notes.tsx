@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { Plus, Mic, Calendar, ArrowLeft, ArrowRight, BookOpen, X, Edit2, Share2, Download, Search, LoaderCircle } from "lucide-react";
+import { Plus, Mic, Square, Calendar, ArrowLeft, ArrowRight, BookOpen, X, Edit2, Share2, Download, Search, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -345,7 +345,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-semibold text-muted-foreground">Start writing</h2>
             {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={() => (isListening ? stopListening() : startNoteSpeech())} className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
-              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : <Mic className="w-5 h-5" />}
+              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : isListening ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
             </Button>}
           </div>
           <Textarea ref={noteEditorRef} onFocus={() => { noteSpeechTargetRef.current = "content"; }}
@@ -358,7 +358,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           {isListening && (
             <div className="flex items-center gap-2 px-3 py-2 mb-2 bg-primary/10 rounded-lg shrink-0">
               <div className="w-2 h-2 bg-primary rounded-full animate-pulse" />
-              <span className="text-xs text-primary font-medium">Listening… Tap mic to stop</span>
+              <span className="text-xs text-primary font-semibold">Recording — tap the Stop button to finish</span>
             </div>
           )}
         </div>
