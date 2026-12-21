@@ -11,6 +11,7 @@ interface Props {
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
+  onFocus?: () => void;
 }
 
 const LIST_OPTIONS: { style: ListStyle; label: string; sample: string; icon: typeof List }[] = [
@@ -21,7 +22,7 @@ const LIST_OPTIONS: { style: ListStyle; label: string; sample: string; icon: typ
 ];
 
 /** Live formatting editor: what you see is what is saved. No symbols, no preview. */
-const VisualMemoEditor = ({ value, onChange, placeholder, autoFocus, className = "" }: Props) => {
+const VisualMemoEditor = ({ value, onChange, placeholder, autoFocus, className = "", onFocus }: Props) => {
   const ref = useRef<HTMLDivElement>(null);
   const lastEmitted = useRef<string | null>(null);
   const savedRange = useRef<Range | null>(null);
@@ -204,6 +205,7 @@ const VisualMemoEditor = ({ value, onChange, placeholder, autoFocus, className =
         aria-multiline="true"
         data-placeholder={placeholder}
         onInput={emit}
+        onFocus={onFocus}
         onKeyDown={onKeyDown}
         onKeyUp={refreshActive}
         onMouseUp={refreshActive}
