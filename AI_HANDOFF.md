@@ -456,3 +456,12 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - The recognizer records metadata at provider output, after FSIE formatting, and at the exact speech insertion payload. If the repeated-pattern count first appears at a later stage, that narrows the responsible layer. If it is already present at provider output, the recognition provider supplied it; the app will not automatically delete it because genuine repetition must be preserved.
 - Existing voice/NDD test catalogues were not changed. Stage 5A still requires the user's real-device acceptance checks; browser preview cannot prove Android provider behaviour or microphone quality.
 - Latest change set is on `setup/development-workspaces`. Await runner-backed Full CI, Web CI, Cloudflare preview, and preview inspection before declaring this viewer ready for user testing. No APK, merge to `main`, production deployment, or release.
+
+
+## Speech duplication follow-up — 2026-12-21
+
+The Web Speech API hook now uses `event.resultIndex` and an indexed segment snapshot. It updates only changed entries, retains stable earlier entries, and rebuilds the complete transcript in provider order. It deliberately does not use overlap-based phrase deletion when joining distinct result segments, because that can erase legitimate repetition. The parent screens already capture the editor value and caret/selection when recording starts; interim callbacks replace the dictated region using that baseline, and finalization inserts once.
+
+Native Android already uses the plugin's partial hypothesis as a replacement snapshot and does not append the `start()` promise result. Listener handles are removed per session; avoid global `removeAllListeners()`, which could remove listeners owned by other plugin consumers. A finalization guard now ignores late callbacks.
+
+New unit tests cover Web Speech changed-index updates, interim-to-final transition, repeated phrases across segments, interim replacement, and stale index cleanup. Latest verification must be checked on the resulting commit; native Android behaviour still requires a real device test.
