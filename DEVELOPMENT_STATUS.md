@@ -461,3 +461,13 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - Added regression tests proving that successive hypotheses replace earlier snapshots, alternatives are not joined, empty hypotheses are safe, and intentional repeated words/phrases inside a single hypothesis are preserved (for example, “yes yes” and “thank you, thank you”).
 - Important limitation: if the Android recognition provider itself returns a single best hypothesis that already repeats a phrase the speaker did not say, the plugin exposes only text candidates here, not word-level timing/audio evidence. Automatically deleting repeated phrases would also delete legitimate repetition. This change prevents app-side callback accumulation but cannot honestly guarantee correction of repetition already present in one provider hypothesis. Further provider-level diagnosis needs a reproducible raw-recognition sample/device trace; do not apply a blanket deduplication filter.
 - Changes remain on `setup/development-workspaces`. Production `main` untouched; no APK, merge, production deployment or release.
+
+
+## 2026-12-21 — Privacy-safe speech recognition diagnostics
+
+- Added development-only recognition diagnostics for native Android and browser speech callbacks. They record only source, callback phase, candidate count, selected transcript character length, whether the hypothesis changed, and a count of adjacent repeated word/phrase patterns.
+- Diagnostics are held in a bounded in-memory buffer (maximum 100 events) and written to the development console as metadata only. Transcript text, audio, editor content, identifiers and personal content are never stored or logged. Diagnostics are disabled outside development builds; there is no network or automatic upload path.
+- The repetition detector is diagnostic only: it does not alter transcript text. Intentional repetitions remain intact. This lets us identify whether repeated phrase patterns are already present in provider callbacks before considering any corrective strategy.
+- Added unit coverage for repeated words, repeated multi-word phrases, separated words, and ordinary unique speech.
+- Next investigation: collect a development diagnostic trace for a short controlled utterance and compare whether the repeated pattern is present in the provider candidate or introduced later by UI insertion. Do not infer a provider defect until the event trace demonstrates it.
+- CI and preview verification for these changes is pending. Changes remain on `setup/development-workspaces`; production `main` untouched. No APK, merge, production deployment or release.
