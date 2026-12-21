@@ -423,3 +423,10 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 - The earlier full CI runs were not merely cancelled: the latest completed full CI run failed at `npm test` after 161 passing tests and one failing speech reconciliation test. The overlap assertion exposed that whitespace tokenization in `reconcileSpeechTranscript` used an over-escaped regex, so a shared word boundary was duplicated.
 - Corrected the whitespace regex in `src/lib/speech-insertion.ts` for both normalization and token splitting. Fix commit: `c81e3f98f39417e41668114b874deadca16fb1df`.
 - Browser smoke tests passed on the failed run; unit tests stopped the remaining FSIE/lint/build steps. Fresh full CI and preview checks are required for this fix; do not declare success until they finish.
+
+
+### 2026-12-21 follow-up: full-CI speech reconciliation
+- Fixed the remaining over-escaped whitespace tokenization in `reconcileSpeechTranscript`: finalized and interim phrases are now split on actual whitespace before shared-word overlap detection.
+- This addresses the CI case that produced `hello there there how are you` instead of `hello there how are you`.
+- Commit: `a52e60d425467c9a5416c241d1161ef4390f4dd5`.
+- Verification is pending on the updated branch; do not mark Stage 5A complete until CI and manual acceptance pass.
