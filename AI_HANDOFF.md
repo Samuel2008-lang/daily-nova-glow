@@ -19,11 +19,11 @@ Daily Nova is a privacy-first, offline-first personal productivity app. Personal
 Features include Dashboard, separate Notes/Diary/Journal, Tasks/reminders, Habits, Quotes, Timeline, offline voice formatting/learned corrections and local backup/export. The uploaded Daily Nova Blueprint, Strategic Product Roadmap & Feature Evolution, and privacy policy in Project files are authoritative product requirements.
 
 ## Current milestone
-Product roadmap Phase 5 is Task Reminder System Upgrade. **Engineering Stage 5A voice/speech implementation fixes have been completed and automated CI/preview checks passed. Stage 5A manual acceptance testing is now the next task. Engineering Stage 5B — Nova Developer Diagnostics (NDD) is paused until the user completes and reviews Stage 5A testing.** Do not change or activate the NDD voice catalogue before that review.
+Product roadmap Phase 5 is Task Reminder System Upgrade. **Engineering Stage 5A voice/speech implementation is IN PROGRESS and NOT VERIFIED.** The latest repair increment adds live/final transcript reconciliation, processing-state UI, and focused-field routing across Notes, Diary, Journal, Habits and task memo/category. Current CI and preview checks are pending. Engineering Stage 5B — Nova Developer Diagnostics (NDD) remains paused until Stage 5A is implemented, verified and reviewed. Do not change or activate the NDD voice catalogue before that review.
 
-Latest code commit: `683eda0dab3d707c118bbbed76659291a3c15a69` on `setup/development-workspaces`.
+Inspect the live `setup/development-workspaces` branch head and Actions runs before continuing; do not rely on the older baseline SHA below.
 
-Stage 5A repairs:
+Earlier Stage 5A baseline repairs (not sufficient to call the current voice UX complete):
 - Production uses the FSIE formatter; the app compatibility formatter delegates to the same implementation.
 - Spoken punctuation is context-aware so ordinary words are not blindly converted.
 - Correction learning is restricted to the exact inserted dictation range. Surrounding editor text must remain anchored; the conservative word-count, stable-word and local-edit checks remain.
@@ -31,11 +31,18 @@ Stage 5A repairs:
 - Quick Capture uses cursor/selection-aware insertion.
 - The public privacy policy explains that text formatting and personal corrections are local, and that corrections are not sent to Daily Nova or used to train a shared model.
 
-Verification on the code commit:
+Earlier baseline verification on `683eda0...` only:
 - Full CI push run `50487402946`: success; browser smoke tests, unit tests, FSIE build, ESLint and production web build passed.
 - Full CI PR run `50487406810`: all job steps passed; run completion was still finalizing at last inspection.
 - Web CI PR run `50487406814`: success.
 - Cloudflare preview run `50487402969`: success.
+
+Latest repair increment (verification pending):
+- Browser transcript finalization reconciles finalized chunks with the latest interim hypothesis; word-boundary tests cover shared and non-overlapping phrases.
+- The voice controls display processing feedback and cannot restart capture until processing ends.
+- The focused field determines the insertion destination for Diary/Journal entry or tag, Notes topic/tag/content, Habits name/tag, and task memo/category.
+- Task memo focus is reported by the rich-text editor.
+- Do not call these changes complete until current-head CI, lint/build, preview inspection and focused browser tests pass. Native capture and Android device acceptance still require the user's device and explicit APK approval if an APK is needed.
 
 Manual Stage 5A acceptance remains outstanding: actual microphone capture, real provider behaviour, Android permissions, Nigerian-English recognition quality, and save/reopen checks on the user's device. Do not claim those are proven by CI.
 
