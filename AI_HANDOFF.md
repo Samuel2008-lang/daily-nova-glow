@@ -41,6 +41,7 @@ Latest repair increment (verification pending):
 - Browser transcript finalization reconciles finalized chunks with the latest interim hypothesis; word-boundary tests cover shared and non-overlapping phrases.
 - The voice controls display processing feedback and cannot restart capture until processing ends.
 - The focused field determines the insertion destination for Diary/Journal entry or tag, Notes topic/tag/content, Habits name/tag, and task memo/category.
+- Diary, Journal and Notes microphone controls are positioned beside the “Start writing” heading; Habits and Tasks retain their primary mic controls.
 - Task memo focus is reported by the rich-text editor.
 - Do not call these changes complete until current-head CI, lint/build, preview inspection and focused browser tests pass. Native capture and Android device acceptance still require the user's device and explicit APK approval if an APK is needed.
 
