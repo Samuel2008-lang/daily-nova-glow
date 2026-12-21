@@ -119,3 +119,44 @@ export function reconcileSpeechTranscript(finalized: string, interim: string): s
 export function selectLatestSpeechHypothesis(matches: readonly string[] | null | undefined): string {
   return (matches?.[0] ?? "").trim();
 }
+
+
+/** A stable, indexed Web Speech API result segment. */
+export interface BrowserSpeechSegment {
+  isFinal: boolean;
+  transcript: string;
+}
+
+/** Apply only changed result entries; interim snapshots replace their prior value. */
+export function updateBrowserSpeechSegments(
+  previous: ReadonlyMap<number, BrowserSpeechSegment>,
+  resultIndex: number,
+  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>,
+): Map<number, BrowserSpeechSegment> {
+  const next = new Map(previous);
+  const firstChanged = Number.isFinite(resultIndex)
+    ? Math.max(0, Math.min(results.length, Math.floor(resultIndex)))
+    : 0;
+  for (let index = firstChanged; index < results.length; index += 1) {
+    const result = results[index];
+    if (!result) continue;
+    next.set(index, { isFinal: result.isFinal, transcript: result[0]?.transcript?.trim() ?? "" });
+  }
+  for (const index of next.keys()) {
+    if (index >= results.length) next.delete(index);
+  }
+  return next;
+}
+
+/** Rebuild provider segments in order without deleting repeated words or phrases. */
+export function buildBrowserSpeechTranscript(
+  segments: ReadonlyMap<number, BrowserSpeechSegment>,
+): string {
+  return [...segments.entries()]
+    .sort(([left], [right]) => left - right)
+    .map(([, segment]) => segment.transcript)
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
