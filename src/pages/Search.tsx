@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Search as SearchIcon, FileText, CheckSquare, Target, BookOpen, BookMarked, Mic, LoaderCircle } from "lucide-react";
+import { ArrowLeft, Search as SearchIcon, FileText, CheckSquare, Target, BookOpen, BookMarked, Mic, Square, LoaderCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -87,7 +87,7 @@ const Search = () => {
           <SearchIcon className="w-7 h-7 text-primary" />
           <h1 className="text-3xl font-bold text-primary">Search Daily Nova</h1>
         </div>
-        <div className="relative mb-3"><Input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={speech.isListening ? "Listening…" : "Search notes, tasks, habits, diary and journal…"} aria-label="Search all Daily Nova content" className="bg-background/50 pr-12" />{speech.isSupported && <Button type="button" size="icon" variant="ghost" disabled={speech.isProcessing} onClick={() => speech.isListening ? speech.stopListening() : speech.startListening(true, "search")} className={"absolute right-1 top-1/2 -translate-y-1/2 " + (speech.isListening ? "animate-pulse text-primary" : "text-muted-foreground")} aria-label={speech.isListening ? "Stop voice search" : speech.isProcessing ? "Processing voice search" : "Start voice search"}>{speech.isProcessing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}</Button>}</div>
+        <div className="relative mb-3"><Input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={speech.isListening ? "Listening…" : "Search notes, tasks, habits, diary and journal…"} aria-label="Search all Daily Nova content" className="bg-background/50 pr-12" />{speech.isSupported && <Button type="button" size="icon" variant="ghost" disabled={speech.isProcessing} onClick={() => speech.isListening ? speech.stopListening() : speech.startListening(true, "search")} className={"absolute right-1 top-1/2 -translate-y-1/2 " + (speech.isListening ? "animate-pulse text-primary" : "text-muted-foreground")} aria-label={speech.isListening ? "Stop voice search" : speech.isProcessing ? "Processing voice search" : "Start voice search"} title={speech.isListening ? "Stop recording" : speech.isProcessing ? "Processing speech" : "Start voice search"}>{speech.isProcessing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : speech.isListening ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}</Button>}</div>
         <label className="sr-only" htmlFor="search-section">Filter by section</label>
         <select id="search-section" value={section} onChange={(event) => setSection(event.target.value as Section)} className="mb-6 h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
           <option value="all">All sections</option>
