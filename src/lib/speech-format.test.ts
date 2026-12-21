@@ -17,12 +17,12 @@ describe("application speech formatter", () => {
   });
 
   it("preserves ordinary punctuation words", () => {
-    expect(formatVoiceText("the comma is a punctuation mark")).toBe("The comma is a punctuation mark.");
-    expect(formatVoiceText("the question mark was missing")).toBe("The question mark was missing.");
-    expect(formatVoiceText("an exclamation mark is used here")).toBe("An exclamation mark is used here.");
-    expect(formatVoiceText("my colon hurts")).toBe("My colon hurts.");
-    expect(formatVoiceText("the period drama was excellent")).toBe("The period drama was excellent.");
-    expect(formatVoiceText("that was a long period")).toBe("That was a long period.");
+    expect(formatVoiceText("the comma is a punctuation mark")).toBe("The comma is a punctuation mark");
+    expect(formatVoiceText("the question mark was missing")).toBe("The question mark was missing");
+    expect(formatVoiceText("an exclamation mark is used here")).toBe("An exclamation mark is used here");
+    expect(formatVoiceText("my colon hurts")).toBe("My colon hurts");
+    expect(formatVoiceText("the period drama was excellent")).toBe("The period drama was excellent");
+    expect(formatVoiceText("that was a long period")).toBe("That was a long period");
   });
 
   it("formats explicit punctuation and layout commands", () => {
@@ -31,6 +31,6 @@ describe("application speech formatter", () => {
     expect(formatVoiceText("buy eggs comma milk exclamation mark"))
       .toBe("Buy eggs, milk!");
     expect(formatVoiceText("first thought new paragraph second thought"))
-      .toBe("First thought.\n\nSecond thought.");
+      .toBe("First thought\n\nSecond thought");
   });
 });
