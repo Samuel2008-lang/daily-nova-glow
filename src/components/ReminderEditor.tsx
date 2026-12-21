@@ -263,6 +263,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 autoFocus
                 value={memo}
                 onChange={setMemo}
+                onFocus={() => { speechTargetRef.current = "memo"; }}
                 placeholder="What do you want to remember?"
               />
               {isSupported && (
