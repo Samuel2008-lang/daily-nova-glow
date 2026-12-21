@@ -388,3 +388,8 @@ The development branch has an initial live-transcript implementation. Browser in
 - Added early evidence after the synthetic reminder is confirmed in NDD-only storage, so a later UI-stage failure retains useful diagnostic context.
 - This is a test-runner robustness change, not a relaxation of pass criteria. Stage 5A remains locked until all seven Phase 1 checks genuinely pass.
 - Change committed on `setup/development-workspaces`; production `main` was not modified. CI and preview verification are pending.
+
+
+## 2026-12-21 — Reminder editor build-error repair
+
+A Vite/esbuild syntax error in `src/components/ReminderEditor.tsx` was traced to a newline accidentally split across a quoted string in the task-title extraction. The source now uses `.split("\\n")`. The repair is on `setup/development-workspaces`; new CI and preview verification are pending. Do not treat Stage 5A as accepted: real microphone/provider behaviour, remaining guided observations, and native Android checks have not been completed. Production `main` remains untouched; no APK or release was made.
