@@ -398,3 +398,10 @@ A Vite/esbuild syntax error in `src/components/ReminderEditor.tsx` was traced to
 ## 2026-12-21 — Full CI speech reconciliation failure
 
 The full CI run failed at `npm test` with 161 passing tests and one failure: shared-word overlap duplicated `there`. Root cause: whitespace regexes in `reconcileSpeechTranscript` were over-escaped. Corrected normalization and word splitting in `src/lib/speech-insertion.ts` (commit `c81e3f98f39417e41668114b874deadca16fb1df`). Browser smoke tests had passed; remaining steps were skipped after the unit-test failure. Await fresh CI and preview verification.
+
+
+### 2026-12-21 follow-up: full-CI speech reconciliation
+- Fixed the remaining over-escaped whitespace tokenization in `reconcileSpeechTranscript`: finalized and interim phrases are now split on actual whitespace before shared-word overlap detection.
+- This addresses the CI case that produced `hello there there how are you` instead of `hello there how are you`.
+- Commit: `a52e60d425467c9a5416c241d1161ef4390f4dd5`.
+- Verification is pending on the updated branch; do not mark Stage 5A complete until CI and manual acceptance pass.
