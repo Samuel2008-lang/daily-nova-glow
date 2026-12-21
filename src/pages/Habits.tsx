@@ -35,16 +35,25 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const { toast } = useToast();
 
   const habitEditorRef = useRef<HTMLInputElement>(null);
+  const habitTagRef = useRef<HTMLInputElement>(null);
+  const habitSpeechTargetRef = useRef<"name" | "tag">("name");
+  const getHabitSpeechTarget = () => habitSpeechTargetRef.current === "tag" ? newHabitTag : newHabit;
+  const getHabitSpeechRange = () => {
+    const editor = habitSpeechTargetRef.current === "tag" ? habitTagRef.current : habitEditorRef.current;
+    const length = getHabitSpeechTarget().length;
+    return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
+  };
+  const applyHabitSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
+    const value = insertSpeechAtRange(initialText, transcript, range);
+    if (habitSpeechTargetRef.current === "tag") setNewHabitTag(value);
+    else setNewHabit(value);
+  };
   const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (transcript) => setNewHabit((prev) => (prev ? prev + " " + transcript : transcript)),
-    getCurrentText: () => newHabit,
-    getInsertionRange: () => {
-      const editor = habitEditorRef.current;
-      const length = newHabit.length;
-      return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
-    },
-    onResultAtRange: (transcript, range, initialText) => setNewHabit(insertSpeechAtRange(initialText, transcript, range)),
-    onInterimResult: (transcript, range, initialText) => setNewHabit(insertSpeechAtRange(initialText, transcript, range)),
+    getCurrentText: getHabitSpeechTarget,
+    getInsertionRange: getHabitSpeechRange,
+    onResultAtRange: applyHabitSpeech,
+    onInterimResult: applyHabitSpeech,
   });
 
   useEffect(() => {
