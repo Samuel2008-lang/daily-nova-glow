@@ -2,10 +2,12 @@ import { describe, expect, it } from "bun:test";
 import { isSafeSpeechCorrectionCandidate } from "./speech-corrections";
 import {
   buildSpeechInsertion,
+  buildBrowserSpeechTranscript,
   extractSpeechInsertion,
   insertSpeechAtRange,
   reconcileSpeechTranscript,
   selectLatestSpeechHypothesis,
+  updateBrowserSpeechSegments,
 } from "./speech-insertion";
 
 describe("insertSpeechAtRange", () => {
@@ -121,5 +123,59 @@ describe("native speech hypothesis snapshots", () => {
     expect(selectLatestSpeechHypothesis(undefined)).toBe("");
     expect(selectLatestSpeechHypothesis([])).toBe("");
     expect(selectLatestSpeechHypothesis(["  "])).toBe("");
+  });
+});
+
+
+describe("browser speech result snapshots", () => {
+  it("updates changed indexes while preserving earlier finalized segments", () => {
+    const first = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: true, 0: { transcript: "Thank you" } },
+      { isFinal: false, 0: { transcript: "very" } },
+    ]);
+    const revised = updateBrowserSpeechSegments(first, 1, [
+      { isFinal: true, 0: { transcript: "Thank you" } },
+      { isFinal: false, 0: { transcript: "very much" } },
+    ]);
+    expect(buildBrowserSpeechTranscript(revised)).toBe("Thank you very much");
+  });
+
+  it("commits an interim segment once when it becomes final", () => {
+    const interim = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: false, 0: { transcript: "hello there" } },
+    ]);
+    const final = updateBrowserSpeechSegments(interim, 0, [
+      { isFinal: true, 0: { transcript: "hello there" } },
+    ]);
+    expect(buildBrowserSpeechTranscript(final)).toBe("hello there");
+  });
+
+  it("preserves intentional repetition across distinct finalized segments", () => {
+    const repeated = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: true, 0: { transcript: "Thank you" } },
+      { isFinal: true, 0: { transcript: "Thank you" } },
+    ]);
+    expect(buildBrowserSpeechTranscript(repeated)).toBe("Thank you Thank you");
+  });
+
+  it("replaces interim snapshots instead of accumulating them", () => {
+    const first = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: false, 0: { transcript: "Thank" } },
+    ]);
+    const second = updateBrowserSpeechSegments(first, 0, [
+      { isFinal: false, 0: { transcript: "Thank you" } },
+    ]);
+    expect(buildBrowserSpeechTranscript(second)).toBe("Thank you");
+  });
+
+  it("removes stale indexes if the provider shortens its result list", () => {
+    const first = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: true, 0: { transcript: "one" } },
+      { isFinal: true, 0: { transcript: "two" } },
+    ]);
+    const shortened = updateBrowserSpeechSegments(first, 1, [
+      { isFinal: true, 0: { transcript: "one" } },
+    ]);
+    expect(buildBrowserSpeechTranscript(shortened)).toBe("one");
   });
 });
