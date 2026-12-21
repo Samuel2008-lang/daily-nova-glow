@@ -269,6 +269,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             onChange={(event) => setNewHabitTag(event.target.value)}
             className="mt-3 bg-background/50 border-border/50"
           />
+          {isProcessing && <div role="status" aria-live="polite" className="mt-3 flex items-center gap-2 rounded-lg bg-accent/10 px-4 py-2 text-sm text-accent"><LoaderCircle className="h-4 w-4 animate-spin" />Processing speech…</div>}
           {isListening && (
             <div className="flex items-center gap-2 mt-3 px-4 py-2 bg-accent/20 rounded-lg animate-pulse-glow">
               <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
