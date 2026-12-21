@@ -37,7 +37,8 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const habitEditorRef = useRef<HTMLInputElement>(null);
   const habitTagRef = useRef<HTMLInputElement>(null);
   const habitSpeechTargetRef = useRef<"name" | "tag">("name");
-  const getHabitSpeechTarget = () => habitSpeechTargetRef.current === "tag" ? newHabitTag : newHabit;
+  const capturedHabitSpeechTargetRef = useRef<typeof habitSpeechTargetRef.current | null>(null);
+  const getHabitSpeechTarget = () => (capturedHabitSpeechTargetRef.current ?? habitSpeechTargetRef.current) === "tag" ? newHabitTag : newHabit;
   const getHabitSpeechRange = () => {
     const editor = habitSpeechTargetRef.current === "tag" ? habitTagRef.current : habitEditorRef.current;
     const length = getHabitSpeechTarget().length;
@@ -45,7 +46,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   };
   const applyHabitSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
     const value = insertSpeechAtRange(initialText, transcript, range);
-    if (habitSpeechTargetRef.current === "tag") setNewHabitTag(value);
+    if ((capturedHabitSpeechTargetRef.current ?? habitSpeechTargetRef.current) === "tag") setNewHabitTag(value);
     else setNewHabit(value);
   };
   const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
@@ -56,6 +57,10 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     onInterimResult: applyHabitSpeech,
   });
 
+  const startHabitSpeech = () => {
+    capturedHabitSpeechTargetRef.current = habitSpeechTargetRef.current;
+    void startListening(true, "habit");
+  };
   useEffect(() => {
     const raw = loadHabits();
     const normalized = raw.map(h => ({
@@ -241,7 +246,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
                   variant="ghost"
                   aria-label="Voice input for new habit"
                   disabled={isProcessing}
-                  onClick={() => (isListening ? stopListening() : startListening(true, "habit"))}
+                  onClick={() => (isListening ? stopListening() : startHabitSpeech())}
                   className={`absolute top-1/2 -translate-y-1/2 right-1 ${
                     isListening ? "animate-pulse-glow text-accent" : "text-muted-foreground hover:text-accent"
                   }`}
