@@ -331,6 +331,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
         {/* Editor — fills available space */}
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
           <Input
+            ref={noteTopicRef}
+            onFocus={() => { noteSpeechTargetRef.current = "topic"; }}
             aria-label="Note topic"
             placeholder="Note topic..."
             value={noteTopic}
@@ -338,6 +340,8 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             className="mb-3 bg-transparent border-0 border-b border-border/30 rounded-none px-0 text-xl font-semibold focus-visible:ring-0 focus-visible:border-primary"
           />
           <Input
+            ref={noteTagRef}
+            onFocus={() => { noteSpeechTargetRef.current = "tag"; }}
             aria-label="Optional note tag"
             placeholder="Optional tag (e.g. School, Ideas, Personal)"
             value={noteTag}
