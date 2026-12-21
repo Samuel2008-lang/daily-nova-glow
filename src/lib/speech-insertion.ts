@@ -108,3 +108,14 @@ export function reconcileSpeechTranscript(finalized: string, interim: string): s
   }
   return finalText + " " + interimText;
 }
+
+
+/**
+ * Native Android partialResults are complete hypotheses, not transcript deltas.
+ * Always select the provider's current best hypothesis; never append successive
+ * callbacks. Repeated words inside one hypothesis are deliberately preserved,
+ * because text alone cannot tell a recognizer echo from intentional speech.
+ */
+export function selectLatestSpeechHypothesis(matches: readonly string[] | null | undefined): string {
+  return (matches?.[0] ?? "").trim();
+}
