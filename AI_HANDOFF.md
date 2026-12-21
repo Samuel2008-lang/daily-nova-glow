@@ -373,3 +373,10 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 ## 2026-12-21 — Live speech transcript increment (verification pending)
 
 The development branch has an initial live-transcript implementation. Browser interim text is rebuilt from each recognition event instead of appended repeatedly; final result chunks are retained once; native partial results are exposed as they arrive. Notes, Diary, Journal and Habits render provisional text at the caret/selection captured when recording began, and final text replaces that provisional region. This is not yet the complete requested voice UX. Stop/processing/microphone visual states, tag/topic focused-field routing, repositioned microphone controls and noise suppression remain pending. Automated verification and preview deployment are pending. Keep work on setup/development-workspaces; do not merge, deploy production or build an APK without explicit approval.
+
+
+## 2026-12-21 — NDD Phase 1 Tasks check stabilization
+- Increased `WEB-TASKS-UI-001` from a 20-second to a 45-second overall timeout. Its visible workflow contains several individually bounded waits, so the prior overall limit could expire before the test completed.
+- Added early evidence after the synthetic reminder is confirmed in NDD-only storage, so a later UI-stage failure retains useful diagnostic context.
+- This is a test-runner robustness change, not a relaxation of pass criteria. Stage 5A remains locked until all seven Phase 1 checks genuinely pass.
+- Change committed on `setup/development-workspaces`; production `main` was not modified. CI and preview verification are pending.
