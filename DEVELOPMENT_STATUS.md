@@ -1,9 +1,9 @@
 # Daily Nova — Development Status
 
-Last updated: 2026-12-19
+Last updated: 2026-12-21
 Repository: Samuel2008-lang/daily-nova-glow
 Active branch: `setup/development-workspaces`
-Milestone: **Product Phase 5 / Engineering Stage 5 Part B — Nova Developer Diagnostics (NDD)**
+Milestone: **Product Phase 5 / Engineering Stage 5A — Voice and speech implementation**
 
 ## Read first / continuation
 The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, AI or developer. Read it, then this file, then `docs/NDD_IMPLEMENTATION_PLAN.md`.
@@ -12,9 +12,9 @@ The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, 
 
 ## Current priority — Engineering Stage 5A voice fixes
 
-**Stage 5A implementation fixes are complete; manual acceptance testing is next. NDD Stage 5B is paused until the user completes and reviews Stage 5A testing.** Do not add, activate, or revise the NDD voice catalogue during this pause.
+**Stage 5A is IN PROGRESS and NOT VERIFIED.** The latest repair increment addresses browser final/interim reconciliation, processing-state UI, and focused-field routing in Notes, Diary, Journal, Habits and task memo/category. Automated checks and preview deployment for this increment are pending. NDD Stage 5B remains paused; do not add, activate, or revise the NDD voice catalogue during this pause.
 
-Latest code commit: `683eda0dab3d707c118bbbed76659291a3c15a69` on `setup/development-workspaces`.
+Latest voice repair increment is being committed to `setup/development-workspaces`; inspect the live branch head and Actions before claiming verification.
 
 Implemented in this repair:
 - Unified production speech formatting with the FSIE formatter. The app's `formatVoiceText` compatibility export delegates to the same formatter, so its tests exercise production behaviour.
@@ -25,11 +25,18 @@ Implemented in this repair:
 - Quick Capture now inserts speech at its captured caret/selection like Notes, Diary, Journal and Habits.
 - Updated the published privacy policy to explain local formatting/correction storage and that personal corrections are not sent to Daily Nova or used to train a shared model.
 
-Automated verification on this code commit:
+Earlier baseline verification on `683eda0...` (not proof for the current repair increment):
 - Full Daily Nova CI push run `50487402946`: success; browser smoke tests, unit tests, standalone FSIE build, ESLint, web build and artifact upload all passed.
 - Full Daily Nova CI pull-request run `50487406810`: all job steps passed (run completion was still being finalized at the time of this note).
 - Daily Nova Web CI pull-request run `50487406814`: success.
 - Cloudflare Pages Preview run `50487402969`: success.
+
+Current repair increment (verification pending):
+- Browser finalization now reconciles finalized chunks with the latest interim hypothesis to avoid dropping the last phrase or duplicating an overlapping phrase; word-boundary reconciliation tests were added.
+- Processing state is surfaced with a spinner and the mic control is disabled until processing completes.
+- Dictation target follows the last focused field: Diary/Journal entry or tag; Notes topic, tag or content; Habits name or tag; task memo or custom category.
+- Task memo editor now reports focus to the shared speech target.
+- These changes have not yet passed full CI, lint/build, browser preview inspection, or physical-device testing. Noise suppression and far-field recognition cannot be proven from browser CI and remain provider/device-dependent.
 
 **Not yet verified:** real microphone capture/transcription quality, permission behaviour on the user's Android device, Nigerian-English accuracy, and end-to-end save/reopen behaviour on physical Android. Those belong to the user-led Stage 5A acceptance test phase; green CI is not a substitute for them.
 
