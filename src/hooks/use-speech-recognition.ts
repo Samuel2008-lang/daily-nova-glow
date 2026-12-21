@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
 import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
-import { buildSpeechInsertion, extractSpeechInsertion, reconcileSpeechTranscript, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
+import { buildSpeechInsertion, extractSpeechInsertion, reconcileSpeechTranscript, selectLatestSpeechHypothesis, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 
 function confirmSpeechProcessingDisclosure(): boolean {
@@ -172,7 +172,9 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
 
       try {
         const partialListener = await SpeechRecognition.addListener("partialResults", (data: { matches?: string[] }) => {
-          const text = data.matches?.[0]?.trim();
+          // Android partialResults callbacks contain a fresh full hypothesis,
+          // not incremental text to append. Replace the previous snapshot.
+          const text = selectLatestSpeechHypothesis(data.matches);
           if (text) {
             accumulatedRef.current = text;
             const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
