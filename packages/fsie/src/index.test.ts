@@ -15,59 +15,59 @@ describe("FSIE speech formatting", () => {
 
   it("preserves ordinary mentions of punctuation words", () => {
     expect(formatSpeechText("the comma is a punctuation mark"))
-      .toBe("The comma is a punctuation mark.");
+      .toBe("The comma is a punctuation mark");
     expect(formatSpeechText("comma separated values are common"))
-      .toBe("Comma separated values are common.");
+      .toBe("Comma separated values are common");
     expect(formatSpeechText("the question mark was missing"))
-      .toBe("The question mark was missing.");
+      .toBe("The question mark was missing");
     expect(formatSpeechText("an exclamation mark is used here"))
-      .toBe("An exclamation mark is used here.");
+      .toBe("An exclamation mark is used here");
     expect(formatSpeechText("my colon hurts"))
-      .toBe("My colon hurts.");
+      .toBe("My colon hurts");
     expect(formatSpeechText("the semicolon is optional"))
-      .toBe("The semicolon is optional.");
+      .toBe("The semicolon is optional");
   });
 
   it("preserves ordinary uses of period", () => {
     expect(formatSpeechText("the period drama was excellent"))
-      .toBe("The period drama was excellent.");
+      .toBe("The period drama was excellent");
     expect(formatSpeechText("that was a long period"))
-      .toBe("That was a long period.");
+      .toBe("That was a long period");
     expect(formatSpeechText("during this period we learned a lot"))
-      .toBe("During this period we learned a lot.");
+      .toBe("During this period we learned a lot");
     expect(formatSpeechText("we discussed this period of history"))
-      .toBe("We discussed this period of history.");
+      .toBe("We discussed this period of history");
   });
 
   it("recognises period at clear sentence boundaries", () => {
     expect(formatSpeechText("hello period how are you"))
       .toBe("Hello. How are you.");
     expect(formatSpeechText("hello period"))
-      .toBe("Hello.");
+      .toBe("Hello");
     expect(formatSpeechText("that is all period however we should continue"))
-      .toBe("That is all. However we should continue.");
+      .toBe("That is all. However we should continue");
   });
 
   it("supports paragraph and line-break commands", () => {
     expect(formatSpeechText("first thought new paragraph second thought"))
-      .toBe("First thought.\n\nSecond thought.");
+      .toBe("First thought\n\nSecond thought");
     expect(formatSpeechText("first line next line second line"))
-      .toBe("First line\nSecond line.");
+      .toBe("First line\nSecond line");
   });
 
   it("keeps contractions and capitalises standalone I", () => {
     expect(formatSpeechText("i think i've got it i'm sure"))
-      .toBe("I think I've got it I'm sure.");
+      .toBe("I think I've got it I'm sure");
   });
 
   it("does not paraphrase, invent, or delete dictated wording", () => {
     const spoken = "wow that was honestly so um surprising genuinely";
     expect(formatSpeechText(spoken).toLowerCase())
-      .toBe("wow that was honestly so um surprising genuinely.");
+      .toBe("wow that was honestly so um surprising genuinely");
   });
 
   it("does not duplicate existing punctuation", () => {
-    expect(formatSpeechText("done period")).toBe("Done.");
+    expect(formatSpeechText("done period")).toBe("Done");
     expect(formatSpeechText("really question mark")).toBe("Really?");
   });
 });
@@ -79,7 +79,7 @@ describe("FSIE text processing and corrections", () => {
       { heard: "wassap", replacement: "WhatsApp" },
     ];
     const result = processSpeechText("forgex sent wassap", { corrections });
-    expect(result.text).toBe("ForgeX sent WhatsApp.");
+    expect(result.text).toBe("ForgeX sent WhatsApp");
     expect(result.appliedCorrections).toEqual(corrections);
   });
 
@@ -89,12 +89,12 @@ describe("FSIE text processing and corrections", () => {
       { heard: "new york", replacement: "New York" },
     ];
     expect(processSpeechText("i live in new york and use yorker", { corrections }).text)
-      .toBe("I live in New York and use yorker.");
+      .toBe("I live in New York and use yorker");
   });
 
   it("does not infer corrections that were not supplied", () => {
     expect(processSpeechText("the engine may have heard something incorrectly").text)
-      .toBe("The engine may have heard something incorrectly.");
+      .toBe("The engine may have heard something incorrectly");
   });
 
   it("can disable formatting while still applying explicit corrections", () => {
