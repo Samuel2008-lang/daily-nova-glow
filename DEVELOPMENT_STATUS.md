@@ -409,3 +409,10 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 - Added early evidence after the synthetic reminder is confirmed in NDD-only storage, so a later UI-stage failure retains useful diagnostic context.
 - This is a test-runner robustness change, not a relaxation of pass criteria. Stage 5A remains locked until all seven Phase 1 checks genuinely pass.
 - Change committed on `setup/development-workspaces`; production `main` was not modified. CI and preview verification are pending.
+
+
+## 2026-12-21 — Reminder editor build-error repair (verification pending)
+
+- Fixed the malformed newline string in `src/components/ReminderEditor.tsx` that caused Vite/esbuild to fail at line 196 (`Unterminated string literal`). The title extraction now splits on the escaped newline sequence.
+- The failing Web CI log identified this compile-time syntax error; dependency installation completed. The full CI run was still running browser smoke tests at the time of inspection.
+- This repair is committed to `setup/development-workspaces` only. Fresh full CI, web build, and Cloudflare preview deployment must pass before sharing the preview as current or declaring the web build ready. Stage 5A manual microphone/provider acceptance and native Android checks remain outstanding. No `main` changes, merge, APK build, production deployment, or release.
