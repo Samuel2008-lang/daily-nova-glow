@@ -416,3 +416,10 @@ The fixes are committed only to setup/development-workspaces. Full CI, web CI, C
 - Fixed the malformed newline string in `src/components/ReminderEditor.tsx` that caused Vite/esbuild to fail at line 196 (`Unterminated string literal`). The title extraction now splits on the escaped newline sequence.
 - The failing Web CI log identified this compile-time syntax error; dependency installation completed. The full CI run was still running browser smoke tests at the time of inspection.
 - This repair is committed to `setup/development-workspaces` only. Fresh full CI, web build, and Cloudflare preview deployment must pass before sharing the preview as current or declaring the web build ready. Stage 5A manual microphone/provider acceptance and native Android checks remain outstanding. No `main` changes, merge, APK build, production deployment, or release.
+
+
+## 2026-12-21 — Full CI test failure repair
+
+- The earlier full CI runs were not merely cancelled: the latest completed full CI run failed at `npm test` after 161 passing tests and one failing speech reconciliation test. The overlap assertion exposed that whitespace tokenization in `reconcileSpeechTranscript` used an over-escaped regex, so a shared word boundary was duplicated.
+- Corrected the whitespace regex in `src/lib/speech-insertion.ts` for both normalization and token splitting. Fix commit: `c81e3f98f39417e41668114b874deadca16fb1df`.
+- Browser smoke tests passed on the failed run; unit tests stopped the remaining FSIE/lint/build steps. Fresh full CI and preview checks are required for this fix; do not declare success until they finish.
