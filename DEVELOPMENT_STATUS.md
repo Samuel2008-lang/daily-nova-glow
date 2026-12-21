@@ -481,3 +481,14 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - The recognizer records metadata at provider output, after FSIE formatting, and at the exact speech insertion payload. If the repeated-pattern count first appears at a later stage, that narrows the responsible layer. If it is already present at provider output, the recognition provider supplied it; the app will not automatically delete it because genuine repetition must be preserved.
 - Existing voice/NDD test catalogues were not changed. Stage 5A still requires the user's real-device acceptance checks; browser preview cannot prove Android provider behaviour or microphone quality.
 - Latest change set is on `setup/development-workspaces`. Await runner-backed Full CI, Web CI, Cloudflare preview, and preview inspection before declaring this viewer ready for user testing. No APK, merge to `main`, production deployment, or release.
+
+
+## 2026-12-21 — Browser speech result lifecycle hardening
+
+- Reworked Web Speech API handling to apply only entries at or after `event.resultIndex`, retaining stable earlier segments and replacing changed interim snapshots by result index.
+- The live transcript is rebuilt from the ordered provider segments. Final/interim boundaries are no longer reconciled with overlap-removal heuristics, so repeated phrases spoken intentionally across segments are preserved.
+- Each recording starts with a fresh segment map; finalization reads one assembled snapshot and remains guarded against duplicate commits.
+- Browser recognition callbacks are detached before aborting during hook unmount. Native Android listeners remain per-session listener handles (not global `removeAllListeners`), and late callbacks are ignored after finalization. The Capacitor `start()` result remains unused; partial hypotheses are the sole live/final text source.
+- Added unit cases for changed-index updates, interim-to-final replacement, live snapshot replacement, stale-index cleanup, and intentional repeated segments.
+- Verification for this commit is pending. CI must pass before the change is treated as verified. Browser CI cannot establish Android-native provider accuracy; real-device acceptance remains required.
+- Changes remain on `setup/development-workspaces`; production `main` is untouched. No merge, APK build, production deployment, or release.
