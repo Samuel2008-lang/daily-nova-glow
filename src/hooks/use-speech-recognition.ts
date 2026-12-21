@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
 import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
-import { buildSpeechInsertion, extractSpeechInsertion, reconcileSpeechTranscript, selectLatestSpeechHypothesis, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
+import { buildBrowserSpeechTranscript, buildSpeechInsertion, extractSpeechInsertion, selectLatestSpeechHypothesis, updateBrowserSpeechSegments, type BrowserSpeechSegment, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 import { recordSpeechRecognitionDiagnostic } from "@/lib/speech-recognition-diagnostics";
 
@@ -58,7 +58,7 @@ async function learnFromSavedInsertion(pending: PendingSpeechCorrection[], final
   for (const fix of extractCorrections(item.transcript, editedSegment)) await recordSpeechCorrection(fix.heard, fix.corrected);
 }
 type BrowserSpeechResult = { isFinal: boolean; 0: { transcript: string } };
-type BrowserSpeechEvent = { results: ArrayLike<BrowserSpeechResult> };
+type BrowserSpeechEvent = { resultIndex: number; results: ArrayLike<BrowserSpeechResult> };
 type BrowserSpeechErrorEvent = { error: string };
 type BrowserSpeechRecognition = {
   continuous: boolean;
@@ -178,6 +178,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
         const partialListener = await SpeechRecognition.addListener("partialResults", (data: { matches?: string[] }) => {
           // Android partialResults callbacks contain a fresh full hypothesis,
           // not incremental text to append. Replace the previous snapshot.
+          if (finalizedRef.current) return;
           const text = selectLatestSpeechHypothesis(data.matches);
           recordSpeechRecognitionDiagnostic({ source: "android", phase: "partial", candidates: data.matches ?? [], selected: text });
           if (text) {
@@ -186,13 +187,19 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
             onInterimResult?.(text, range, initialContentRef.current);
           }
         });
-        const stateListener = await SpeechRecognition.addListener("listeningState", (data: { status?: "started" | "stopped" }) => {
-          if (data.status === "stopped") void finalize();
-        });
+        let stateListener: { remove: () => Promise<void> };
+        try {
+          stateListener = await SpeechRecognition.addListener("listeningState", (data: { status?: "started" | "stopped" }) => {
+            if (!finalizedRef.current && data.status === "stopped") void finalize();
+          });
+        } catch (error) {
+          await partialListener.remove();
+          throw error;
+        }
         listenerCleanupRef.current?.();
         listenerCleanupRef.current = () => {
-          partialListener.remove();
-          stateListener.remove();
+          void partialListener.remove();
+          void stateListener.remove();
         };
         await SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false });
       } catch (err) {
@@ -263,9 +270,8 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const processedRef = useRef(false);
   const stopFallbackRef = useRef<number | null>(null);
-  const fullTranscriptRef = useRef<string>("");
-  const latestInterimRef = useRef<string>("");
-  const capturedIndicesRef = useRef<Set<number>>(new Set());
+  const browserSegmentsRef = useRef<Map<number, BrowserSpeechSegment>>(new Map());
+  const latestTranscriptRef = useRef<string>("");
   const emittedRef = useRef<PendingSpeechCorrection[]>([]);
   const initialContentRef = useRef("");
   const getCurrentTextRef = useRef(getCurrentText);
@@ -287,11 +293,10 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       window.clearTimeout(stopFallbackRef.current);
       stopFallbackRef.current = null;
     }
-    const text = reconcileSpeechTranscript(fullTranscriptRef.current, latestInterimRef.current);
-    recordSpeechRecognitionDiagnostic({ source: "browser", phase: "final", stage: "provider", candidates: [fullTranscriptRef.current, latestInterimRef.current].filter(Boolean), selected: text });
-    fullTranscriptRef.current = "";
-    latestInterimRef.current = "";
-    capturedIndicesRef.current.clear();
+    const text = latestTranscriptRef.current.trim();
+    recordSpeechRecognitionDiagnostic({ source: "browser", phase: "final", stage: "provider", candidates: text ? [text] : [], selected: text });
+    browserSegmentsRef.current.clear();
+    latestTranscriptRef.current = "";
     setIsListening(false);
     recordingState.set(false);
     if (!text) {
@@ -332,9 +337,8 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
     capturedInsertionRangeRef.current = getCapturedRange(initialContentRef.current, getInsertionRangeRef.current);
 
-    fullTranscriptRef.current = "";
-    latestInterimRef.current = "";
-    capturedIndicesRef.current.clear();
+    browserSegmentsRef.current.clear();
+    latestTranscriptRef.current = "";
     emittedRef.current = [];
     processedRef.current = false;
 
@@ -353,23 +357,20 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     };
 
     recognition.onresult = (event: BrowserSpeechEvent) => {
-      let interim = "";
-      const diagnosticCandidates: string[] = [];
-      for (let i = 0; i < event.results.length; i++) {
-        const chunk = event.results[i][0].transcript.trim();
-        diagnosticCandidates.push(chunk);
-        if (event.results[i].isFinal) {
-          if (!capturedIndicesRef.current.has(i)) {
-            capturedIndicesRef.current.add(i);
-            if (chunk) fullTranscriptRef.current = reconcileSpeechTranscript(fullTranscriptRef.current, chunk);
-          }
-        } else if (chunk) {
-          interim += (interim ? " " : "") + chunk;
-        }
-      }
-      latestInterimRef.current = interim;
-      const liveText = reconcileSpeechTranscript(fullTranscriptRef.current, interim);
-      recordSpeechRecognitionDiagnostic({ source: "browser", phase: "partial", candidates: diagnosticCandidates, selected: liveText });
+      // resultIndex identifies the first changed entry. Stable earlier segments
+      // remain committed; changed interim entries replace their prior snapshot.
+      browserSegmentsRef.current = updateBrowserSpeechSegments(
+        browserSegmentsRef.current,
+        event.resultIndex,
+        event.results,
+      );
+      const orderedSegments = [...browserSegmentsRef.current.entries()]
+        .sort(([left], [right]) => left - right)
+        .map(([, segment]) => segment.transcript)
+        .filter(Boolean);
+      const liveText = buildBrowserSpeechTranscript(browserSegmentsRef.current);
+      latestTranscriptRef.current = liveText;
+      recordSpeechRecognitionDiagnostic({ source: "browser", phase: "partial", candidates: orderedSegments, selected: liveText });
       if (liveText) {
         const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
         onInterimResult?.(liveText, range, initialContentRef.current);
@@ -441,9 +442,15 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     recordingState.set(false);
     if (stopFallbackRef.current !== null) window.clearTimeout(stopFallbackRef.current);
     const inst = recognitionRef.current;
+    recognitionRef.current = null;
     if (inst) {
-      try { inst.abort(); } catch { /* The recognition engine may already have stopped. */ }
-      try { inst.stop(); } catch { /* The recognition engine may already have stopped. */ }
+      // Detach callbacks before aborting so an unmounted screen cannot receive
+      // late provider events or commit a stale transcript.
+      inst.onstart = null;
+      inst.onresult = null;
+      inst.onend = null;
+      inst.onerror = null;
+      try { inst.abort(); } catch { /* The recognition engine may have already stopped. */ }
     }
   }, []);
 
