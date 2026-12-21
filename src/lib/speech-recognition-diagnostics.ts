@@ -16,7 +16,7 @@ let previousBySource: Partial<Record<SpeechRecognitionDiagnostic["source"], stri
 
 /** Counts adjacent repeated word sequences for diagnosis only; it never edits text. */
 export function countAdjacentRepeatedPhrases(value: string): number {
-  const words = value.toLocaleLowerCase().match(/[\\p{L}\\p{N}']+/gu) ?? [];
+  const words = value.toLocaleLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
   let count = 0;
   for (let width = 1; width <= Math.floor(words.length / 2); width += 1) {
     for (let start = 0; start + width * 2 <= words.length; start += 1) {
