@@ -239,6 +239,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
                   size="icon"
                   variant="ghost"
                   aria-label="Voice input for new habit"
+                  disabled={isProcessing}
                   onClick={() => (isListening ? stopListening() : startListening(true, "habit"))}
                   className={`absolute top-1/2 -translate-y-1/2 right-1 ${
                     isListening ? "animate-pulse-glow text-accent" : "text-muted-foreground hover:text-accent"
