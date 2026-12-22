@@ -7,6 +7,7 @@ import { processSpeechText } from "../../packages/fsie/src/index";
 import { buildBrowserSpeechTranscript, buildSpeechInsertion, extractSpeechInsertion, selectLatestSpeechHypothesis, updateBrowserSpeechSegments, type BrowserSpeechSegment, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 import { recordSpeechRecognitionDiagnostic } from "@/lib/speech-recognition-diagnostics";
+import { getSpeechRestartDelay } from "@/lib/speech-session";
 
 function confirmSpeechProcessingDisclosure(): boolean {
   let consentStorage: Pick<Storage, "getItem" | "setItem"> | null = null;
@@ -225,7 +226,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
                 void finalize();
                 return;
               }
-              const delay = Math.min(1200, 250 * (2 ** restartAttemptsRef.current));
+              const delay = getSpeechRestartDelay(restartAttemptsRef.current);
               restartAttemptsRef.current += 1;
               restartTimerRef.current = window.setTimeout(() => {
                 restartTimerRef.current = null;
@@ -476,8 +477,6 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       }
       if (event.error === "no-speech") {
         toast({ title: "No speech detected", description: "Try again and speak after the microphone starts." });
-      } else if (event.error === "audio-capture") {
-        toast({ title: "Microphone unavailable", description: "The browser could not access a microphone. Check its connection and permission.", variant: "destructive" });
       } else if (event.error === "network") {
         toast({ title: "Speech service unavailable", description: "The browser speech service could not connect. Try again when it is available.", variant: "destructive" });
       } else if (event.error !== "aborted" && event.error !== "not-allowed") {
