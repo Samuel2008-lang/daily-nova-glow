@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
 import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
-import { buildBrowserSpeechTranscript, buildSpeechInsertion, extractSpeechInsertion, selectLatestSpeechHypothesis, updateBrowserSpeechSegments, type BrowserSpeechSegment, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
+import { buildBrowserSpeechTranscript, buildNativeSpeechTranscript, buildSpeechInsertion, extractSpeechInsertion, selectLatestSpeechHypothesis, updateBrowserSpeechSegments, type BrowserSpeechSegment, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 import { recordSpeechRecognitionDiagnostic } from "@/lib/speech-recognition-diagnostics";
 import { getSpeechRestartDelay } from "@/lib/speech-session";
@@ -127,8 +127,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       window.clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
     }
-    const raw = [...completedSegmentsRef.current, currentHypothesisRef.current || accumulatedRef.current]
-      .filter(Boolean).join(" ").trim();
+    const raw = buildNativeSpeechTranscript(completedSegmentsRef.current, currentHypothesisRef.current);
     completedSegmentsRef.current = [];
     currentHypothesisRef.current = "";
     accumulatedRef.current = "";
@@ -206,9 +205,11 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           if (text) {
             restartAttemptsRef.current = 0;
             currentHypothesisRef.current = text;
-            accumulatedRef.current = [...completedSegmentsRef.current, text].filter(Boolean).join(" ");
+            accumulatedRef.current = buildNativeSpeechTranscript(completedSegmentsRef.current, text);
             const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
-            onInterimResult?.(text, range, initialContentRef.current);
+            // Render all earlier pause-separated segments plus this segment.
+            // Passing only "text" here caused each resumed phrase to replace prior speech.
+            onInterimResult?.(accumulatedRef.current, range, initialContentRef.current);
           }
         });
         let stateListener: { remove: () => Promise<void> };
@@ -221,6 +222,9 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
             if (data.status === "stopped") {
               if (currentHypothesisRef.current) completedSegmentsRef.current.push(currentHypothesisRef.current);
               currentHypothesisRef.current = "";
+              // Keep the derived snapshot in sync with committed segments. It must
+              // never be used as a second copy during finalization.
+              accumulatedRef.current = buildNativeSpeechTranscript(completedSegmentsRef.current, "");
               if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
               if (restartAttemptsRef.current >= 5) {
                 void finalize();
