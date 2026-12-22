@@ -204,6 +204,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           const text = selectLatestSpeechHypothesis(data.matches);
           recordSpeechRecognitionDiagnostic({ source: "android", phase: "partial", candidates: data.matches ?? [], selected: text });
           if (text) {
+            restartAttemptsRef.current = 0;
             currentHypothesisRef.current = text;
             accumulatedRef.current = [...completedSegmentsRef.current, text].filter(Boolean).join(" ");
             const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
@@ -444,6 +445,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
         .map(([, segment]) => segment.transcript)
         .filter(Boolean);
       const liveText = buildBrowserSpeechTranscript(browserSegmentsRef.current);
+      if (liveText) restartAttemptsRef.current = 0;
       latestTranscriptRef.current = liveText;
       recordSpeechRecognitionDiagnostic({ source: "browser", phase: "partial", candidates: orderedSegments, selected: liveText });
       if (liveText) {
