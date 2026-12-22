@@ -233,7 +233,19 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
                 if (finalizedRef.current || userStoppedRef.current) return;
                 void SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false }).catch((error) => {
                   console.warn("Native speech session restart failed:", error);
-                  if (restartAttemptsRef.current >= 5) void finalize();
+                  if (restartAttemptsRef.current >= 5) {
+                    void finalize();
+                    return;
+                  }
+                  const retryDelay = getSpeechRestartDelay(restartAttemptsRef.current);
+                  restartAttemptsRef.current += 1;
+                  restartTimerRef.current = window.setTimeout(() => {
+                    restartTimerRef.current = null;
+                    if (finalizedRef.current || userStoppedRef.current) return;
+                    void SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false }).catch(() => {
+                      if (restartAttemptsRef.current >= 5) void finalize();
+                    });
+                  }, retryDelay);
                 });
               }, delay);
             }
@@ -464,6 +476,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
         } catch (error) {
           console.warn("Browser speech session restart failed:", error);
           if (restartAttemptsRef.current >= 5) void emitAndReset();
+          else recognition.onend?.();
         }
       }, delay);
     };
