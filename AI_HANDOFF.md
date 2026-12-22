@@ -483,3 +483,11 @@ New unit tests cover Web Speech changed-index updates, interim-to-final transiti
 - Latest correction is on `setup/development-workspaces`; verification of this exact commit is pending. Android device behaviour still requires manual S20 Ultra testing.
 
 - Retry budget is reset only after a non-empty speech hypothesis is received, not merely because the provider reports `started`; this bounds silent restart loops while allowing a healthy dictation session to recover after genuine speech resumes.
+
+## 2026-12-22 — Native dictation pause accumulation and duplicate-finalization repair
+
+- Corrected the Android live interim callback to render the full accumulated transcript: all completed pause-separated segments plus the current provider hypothesis. Previously it sent only the current segment, so speech after a pause replaced the earlier words in the editor until finalization.
+- Corrected final assembly to build from completed segments plus the current hypothesis only. The derived accumulated snapshot is no longer used as a fallback alongside already completed segments, which could append the same completed speech twice when the user stopped during a pause.
+- Added focused unit tests for pause-separated phrase accumulation, stopping with no active hypothesis, and preserving intentional repeated phrases across a pause.
+- This repairs two app-side state-handling defects. It does not yet prove or eliminate repetitions already present in a provider-supplied hypothesis. The existing privacy-safe diagnostics remain necessary to locate any remaining duplication at provider, formatting, or insertion stage.
+- Changes are on `setup/development-workspaces` only. Full CI, Web CI, and Cloudflare preview verification for this exact change are pending. Real-device S20 Ultra acceptance is still required. No changes to `main`, no merge, no APK build, no production deployment or release.
