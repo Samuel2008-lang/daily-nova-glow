@@ -501,3 +501,10 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - Added a shared bounded restart-backoff helper and unit tests. Existing indexed browser result snapshots, interim replacement, captured caret/selection insertion, and privacy-safe metadata diagnostics are retained.
 - This is an initial Phase 1 implementation, not yet accepted as fixed. Full CI, Web CI, Cloudflare preview, and a real-device S20 Ultra Android microphone test are still required. In particular, verify that Android plugin stopped events reliably delimit a complete speech segment and that a pause resumes without duplicate or lost words.
 - All changes remain on `setup/development-workspaces`. Production `main` remains untouched; no merge, APK build, production deployment, or release.
+
+
+### 2026-12-22 — Phase 1 CI failure correction
+- Inspected Full CI browser smoke-test logs: 62 checks passed; the browser speech permission-denial test failed in Chromium and mobile Chromium because the UI toast title no longer matched the expected accessible message (`Microphone denied`).
+- Restored the explicit `Microphone denied` title for permission/service denial while keeping `Microphone unavailable` for audio-capture failures.
+- Removed restart-attempt resets on provider `started` events in browser and Android flows so repeated short-lived sessions cannot continually reset the bounded retry counter.
+- Latest correction is on `setup/development-workspaces`; verification of this exact commit is pending. Android device behaviour still requires manual S20 Ultra testing.
