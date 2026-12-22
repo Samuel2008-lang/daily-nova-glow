@@ -465,3 +465,12 @@ The Web Speech API hook now uses `event.resultIndex` and an indexed segment snap
 Native Android already uses the plugin's partial hypothesis as a replacement snapshot and does not append the `start()` promise result. Listener handles are removed per session; avoid global `removeAllListeners()`, which could remove listeners owned by other plugin consumers. A finalization guard now ignores late callbacks.
 
 New unit tests cover Web Speech changed-index updates, interim-to-final transition, repeated phrases across segments, interim replacement, and stale index cleanup. Latest verification must be checked on the resulting commit; native Android behaviour still requires a real device test.
+
+
+## 2026-12-22 — Phase 1 speech-session resilience implementation (verification pending)
+
+- Browser Web Speech recognition now treats unexpected provider `onend` as a recoverable interruption while the user has not pressed Stop. It restarts the same recognition session with bounded exponential backoff; manual Stop, unmount, and fatal permission/audio-capture errors prevent restart and finalize once.
+- Android Capacitor recognition now treats an unexpected `listeningState: stopped` as a session boundary rather than immediately ending the user's dictation. It retains the latest complete hypothesis for that segment, starts a fresh recognition session, and combines session segments in order. Manual Stop/unmount cancels pending restarts. No automatic word/phrase deduplication is applied, so intentional repetitions are preserved.
+- Added a shared bounded restart-backoff helper and unit tests. Existing indexed browser result snapshots, interim replacement, captured caret/selection insertion, and privacy-safe metadata diagnostics are retained.
+- This is an initial Phase 1 implementation, not yet accepted as fixed. Full CI, Web CI, Cloudflare preview, and a real-device S20 Ultra Android microphone test are still required. In particular, verify that Android plugin stopped events reliably delimit a complete speech segment and that a pause resumes without duplicate or lost words.
+- All changes remain on `setup/development-workspaces`. Production `main` remains untouched; no merge, APK build, production deployment, or release.
