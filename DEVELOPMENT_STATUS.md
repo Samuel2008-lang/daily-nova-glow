@@ -508,3 +508,5 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - Restored the explicit `Microphone denied` title for permission/service denial while keeping `Microphone unavailable` for audio-capture failures.
 - Removed restart-attempt resets on provider `started` events in browser and Android flows so repeated short-lived sessions cannot continually reset the bounded retry counter.
 - Latest correction is on `setup/development-workspaces`; verification of this exact commit is pending. Android device behaviour still requires manual S20 Ultra testing.
+
+- Retry budget is reset only after a non-empty speech hypothesis is received, not merely because the provider reports `started`; this bounds silent restart loops while allowing a healthy dictation session to recover after genuine speech resumes.
