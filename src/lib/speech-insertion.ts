@@ -110,6 +110,14 @@ export function reconcileSpeechTranscript(finalized: string, interim: string): s
 }
 
 
+/** Build the complete native transcript from finished pause-separated segments and the active hypothesis. */
+export function buildNativeSpeechTranscript(
+  completedSegments: readonly string[],
+  currentHypothesis: string,
+): string {
+  return [...completedSegments, currentHypothesis].filter(Boolean).join(" ").trim();
+}
+
 /**
  * Native Android partialResults are complete hypotheses, not transcript deltas.
  * Always select the provider's current best hypothesis; never append successive
