@@ -215,7 +215,6 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           stateListener = await SpeechRecognition.addListener("listeningState", (data: { status?: "started" | "stopped" }) => {
             if (finalizedRef.current || userStoppedRef.current) return;
             if (data.status === "started") {
-              restartAttemptsRef.current = 0;
               return;
             }
             if (data.status === "stopped") {
@@ -427,7 +426,6 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     recognition.lang = getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined);
 
     recognition.onstart = () => {
-      restartAttemptsRef.current = 0;
       setIsListening(true);
       recordingState.set(true);
       recognitionRef.current = recognition;
@@ -484,7 +482,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     recognition.onerror = (event: BrowserSpeechErrorEvent) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed" || event.error === "audio-capture") {
         fatalErrorRef.current = true;
-        toast({ title: event.error === "audio-capture" ? "Microphone unavailable" : "Microphone permission denied", description: event.error === "audio-capture" ? "The browser could not access a microphone. Check its connection and permission." : "Allow microphone access in browser settings.", variant: "destructive" });
+        toast({ title: event.error === "audio-capture" ? "Microphone unavailable" : "Microphone denied", description: event.error === "audio-capture" ? "The browser could not access a microphone. Check its connection and permission." : "Allow microphone access in browser settings.", variant: "destructive" });
         emitAndReset();
         return;
       }
