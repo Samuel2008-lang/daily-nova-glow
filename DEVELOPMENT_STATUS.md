@@ -492,3 +492,12 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - Added unit cases for changed-index updates, interim-to-final replacement, live snapshot replacement, stale-index cleanup, and intentional repeated segments.
 - Verification for this commit is pending. CI must pass before the change is treated as verified. Browser CI cannot establish Android-native provider accuracy; real-device acceptance remains required.
 - Changes remain on `setup/development-workspaces`; production `main` is untouched. No merge, APK build, production deployment, or release.
+
+
+## 2026-12-22 — Phase 1 speech-session resilience implementation (verification pending)
+
+- Browser Web Speech recognition now treats unexpected provider `onend` as a recoverable interruption while the user has not pressed Stop. It restarts the same recognition session with bounded exponential backoff; manual Stop, unmount, and fatal permission/audio-capture errors prevent restart and finalize once.
+- Android Capacitor recognition now treats an unexpected `listeningState: stopped` as a session boundary rather than immediately ending the user's dictation. It retains the latest complete hypothesis for that segment, starts a fresh recognition session, and combines session segments in order. Manual Stop/unmount cancels pending restarts. No automatic word/phrase deduplication is applied, so intentional repetitions are preserved.
+- Added a shared bounded restart-backoff helper and unit tests. Existing indexed browser result snapshots, interim replacement, captured caret/selection insertion, and privacy-safe metadata diagnostics are retained.
+- This is an initial Phase 1 implementation, not yet accepted as fixed. Full CI, Web CI, Cloudflare preview, and a real-device S20 Ultra Android microphone test are still required. In particular, verify that Android plugin stopped events reliably delimit a complete speech segment and that a pause resumes without duplicate or lost words.
+- All changes remain on `setup/development-workspaces`. Production `main` remains untouched; no merge, APK build, production deployment, or release.
