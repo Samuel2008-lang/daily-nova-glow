@@ -3,6 +3,7 @@ import { isSafeSpeechCorrectionCandidate } from "./speech-corrections";
 import {
   buildSpeechInsertion,
   buildBrowserSpeechTranscript,
+  buildNativeSpeechTranscript,
   extractSpeechInsertion,
   insertSpeechAtRange,
   reconcileSpeechTranscript,
@@ -101,6 +102,23 @@ describe("live and final speech reconciliation", () => {
   });
 });
 
+
+describe("native speech segment assembly", () => {
+  it("keeps earlier speech when a new hypothesis arrives after a pause", () => {
+    expect(buildNativeSpeechTranscript(["I finished the first phrase"], "now another phrase"))
+      .toBe("I finished the first phrase now another phrase");
+  });
+
+  it("does not duplicate a completed segment when there is no active hypothesis", () => {
+    expect(buildNativeSpeechTranscript(["Thank you"], ""))
+      .toBe("Thank you");
+  });
+
+  it("preserves intentional repeated phrases across a pause", () => {
+    expect(buildNativeSpeechTranscript(["Thank you"], "Thank you"))
+      .toBe("Thank you Thank you");
+  });
+});
 
 describe("native speech hypothesis snapshots", () => {
   it("uses the latest complete Android hypothesis instead of appending callback snapshots", () => {
