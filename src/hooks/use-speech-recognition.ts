@@ -95,6 +95,11 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
   const listenerCleanupRef = useRef<(() => void) | null>(null);
   const stopFallbackRef = useRef<number | null>(null);
+  const restartTimerRef = useRef<number | null>(null);
+  const restartAttemptsRef = useRef(0);
+  const userStoppedRef = useRef(false);
+  const completedSegmentsRef = useRef<string[]>([]);
+  const currentHypothesisRef = useRef("");
   const finalizedRef = useRef(false);
 
   const learnCorrections = useCallback(async (finalText: string) => {
@@ -106,13 +111,25 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const finalize = useCallback(async () => {
     if (finalizedRef.current) return;
     finalizedRef.current = true;
+    userStoppedRef.current = true;
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     if (stopFallbackRef.current !== null) {
       window.clearTimeout(stopFallbackRef.current);
       stopFallbackRef.current = null;
     }
     listenerCleanupRef.current?.();
     listenerCleanupRef.current = null;
-    const raw = accumulatedRef.current.trim();
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    const raw = [...completedSegmentsRef.current, currentHypothesisRef.current || accumulatedRef.current]
+      .filter(Boolean).join(" ").trim();
+    completedSegmentsRef.current = [];
+    currentHypothesisRef.current = "";
     accumulatedRef.current = "";
     recordingState.set(false);
     if (raw) {
@@ -166,6 +183,10 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       }
 
       accumulatedRef.current = "";
+      completedSegmentsRef.current = [];
+      currentHypothesisRef.current = "";
+      restartAttemptsRef.current = 0;
+      userStoppedRef.current = false;
       emittedRef.current = [];
       finalizedRef.current = false;
       if (stopFallbackRef.current) window.clearTimeout(stopFallbackRef.current);
@@ -182,7 +203,8 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           const text = selectLatestSpeechHypothesis(data.matches);
           recordSpeechRecognitionDiagnostic({ source: "android", phase: "partial", candidates: data.matches ?? [], selected: text });
           if (text) {
-            accumulatedRef.current = text;
+            currentHypothesisRef.current = text;
+            accumulatedRef.current = [...completedSegmentsRef.current, text].filter(Boolean).join(" ");
             const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
             onInterimResult?.(text, range, initialContentRef.current);
           }
@@ -190,7 +212,30 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
         let stateListener: { remove: () => Promise<void> };
         try {
           stateListener = await SpeechRecognition.addListener("listeningState", (data: { status?: "started" | "stopped" }) => {
-            if (!finalizedRef.current && data.status === "stopped") void finalize();
+            if (finalizedRef.current || userStoppedRef.current) return;
+            if (data.status === "started") {
+              restartAttemptsRef.current = 0;
+              return;
+            }
+            if (data.status === "stopped") {
+              if (currentHypothesisRef.current) completedSegmentsRef.current.push(currentHypothesisRef.current);
+              currentHypothesisRef.current = "";
+              if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
+              if (restartAttemptsRef.current >= 5) {
+                void finalize();
+                return;
+              }
+              const delay = Math.min(1200, 250 * (2 ** restartAttemptsRef.current));
+              restartAttemptsRef.current += 1;
+              restartTimerRef.current = window.setTimeout(() => {
+                restartTimerRef.current = null;
+                if (finalizedRef.current || userStoppedRef.current) return;
+                void SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false }).catch((error) => {
+                  console.warn("Native speech session restart failed:", error);
+                  if (restartAttemptsRef.current >= 5) void finalize();
+                });
+              }, delay);
+            }
           });
         } catch (error) {
           await partialListener.remove();
@@ -227,6 +272,11 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
 
   const stopListening = useCallback(async () => {
     if (finalizedRef.current) return;
+    userStoppedRef.current = true;
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     recordingState.set(false);
     setIsListening(false);
     setIsProcessing(true);
@@ -243,7 +293,9 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
 
   useEffect(() => () => {
     recordingState.set(false);
+    userStoppedRef.current = true;
     finalizedRef.current = true;
+    if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
     if (stopFallbackRef.current !== null) window.clearTimeout(stopFallbackRef.current);
     listenerCleanupRef.current?.();
     listenerCleanupRef.current = null;
@@ -270,6 +322,10 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const processedRef = useRef(false);
   const stopFallbackRef = useRef<number | null>(null);
+  const restartTimerRef = useRef<number | null>(null);
+  const restartAttemptsRef = useRef(0);
+  const userStoppedRef = useRef(false);
+  const fatalErrorRef = useRef(false);
   const browserSegmentsRef = useRef<Map<number, BrowserSpeechSegment>>(new Map());
   const latestTranscriptRef = useRef<string>("");
   const emittedRef = useRef<PendingSpeechCorrection[]>([]);
@@ -289,6 +345,10 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   const emitAndReset = useCallback(async () => {
     if (processedRef.current) return;
     processedRef.current = true;
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     if (stopFallbackRef.current !== null) {
       window.clearTimeout(stopFallbackRef.current);
       stopFallbackRef.current = null;
@@ -340,6 +400,9 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     browserSegmentsRef.current.clear();
     latestTranscriptRef.current = "";
     emittedRef.current = [];
+    restartAttemptsRef.current = 0;
+    userStoppedRef.current = false;
+    fatalErrorRef.current = false;
     processedRef.current = false;
 
     const speechWindow = window as SpeechRecognitionWindow;
@@ -351,6 +414,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     recognition.lang = getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined);
 
     recognition.onstart = () => {
+      restartAttemptsRef.current = 0;
       setIsListening(true);
       recordingState.set(true);
       recognitionRef.current = recognition;
@@ -378,13 +442,35 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     };
 
     recognition.onend = () => {
-      // Providers can end automatically after silence or network interruption.
-      void emitAndReset();
+      // Keep the same user-initiated dictation session alive across provider
+      // pauses/network interruptions. Only a manual Stop or fatal error finalizes.
+      if (userStoppedRef.current || fatalErrorRef.current || processedRef.current) {
+        void emitAndReset();
+        return;
+      }
+      if (restartAttemptsRef.current >= 5) {
+        void emitAndReset();
+        return;
+      }
+      const delay = Math.min(1200, 250 * (2 ** restartAttemptsRef.current));
+      restartAttemptsRef.current += 1;
+      restartTimerRef.current = window.setTimeout(() => {
+        restartTimerRef.current = null;
+        if (userStoppedRef.current || fatalErrorRef.current || processedRef.current) return;
+        try {
+          recognition.start();
+          recognitionRef.current = recognition;
+        } catch (error) {
+          console.warn("Browser speech session restart failed:", error);
+          if (restartAttemptsRef.current >= 5) void emitAndReset();
+        }
+      }, delay);
     };
 
     recognition.onerror = (event: BrowserSpeechErrorEvent) => {
-      if (event.error === "not-allowed") {
-        toast({ title: "Microphone denied", description: "Allow microphone access in browser settings.", variant: "destructive" });
+      if (event.error === "not-allowed" || event.error === "service-not-allowed" || event.error === "audio-capture") {
+        fatalErrorRef.current = true;
+        toast({ title: event.error === "audio-capture" ? "Microphone unavailable" : "Microphone permission denied", description: event.error === "audio-capture" ? "The browser could not access a microphone. Check its connection and permission." : "Allow microphone access in browser settings.", variant: "destructive" });
         emitAndReset();
         return;
       }
@@ -398,7 +484,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
         console.error("Speech recognition error:", event.error);
         toast({ title: "Voice input stopped", description: "The browser speech service ended unexpectedly. Please try again.", variant: "destructive" });
       }
-      void emitAndReset();
+      if (event.error === "aborted" && userStoppedRef.current) void emitAndReset();
     };
 
     try {
@@ -419,6 +505,11 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
 
   const stopListening = useCallback(() => {
     if (processedRef.current) return;
+    userStoppedRef.current = true;
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     recordingState.set(false);
     setIsListening(false);
     setIsProcessing(true);
@@ -439,7 +530,9 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
 
   useEffect(() => () => {
     processedRef.current = true;
+    userStoppedRef.current = true;
     recordingState.set(false);
+    if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
     if (stopFallbackRef.current !== null) window.clearTimeout(stopFallbackRef.current);
     const inst = recognitionRef.current;
     recognitionRef.current = null;
