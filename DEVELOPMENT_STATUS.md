@@ -523,7 +523,9 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 ## 2026-12-23 Native audit fixes
 - Fixed Android manifest permission injection in `scripts/patch-native.mjs`: the insertion matcher now accepts both same-line and multiline `<application>` tags, instead of requiring a space immediately after the tag name.
 - Corrected the README storage description: primary records use local browser/device storage and reminder image attachments use IndexedDB; SQLite is not currently used.
-- The checked-in Android manifest still contains only INTERNET until the native patch script runs during `cap:sync`/postinstall. A generated/synced Android build and on-device permission verification are still required; no APK was built or released.
+- Added the currently required Android permission declarations to the checked-in source manifest as well as fixing the idempotent post-sync patcher. Kept `SCHEDULE_EXACT_ALARM` and omitted `USE_EXACT_ALARM` to avoid declaring the more restricted alternative. A generated/synced Android build and on-device permission verification are still required; no APK was built or released.
 - AdMob App Open handling and Android security flags remain under investigation; no changes were made to cleartext, mixed-content, or backup settings.
 
 - Fixed the App Open ad flow in `src/hooks/use-admob.ts`: it now uses the plugin's dedicated `loadAppOpen`, `isAppOpenLoaded`, and `showAppOpen` methods rather than routing an App Open unit through the interstitial API. SDK initialization is shared to avoid a startup/action race.
+
+- The checked-in manifest now contains 17 permission declarations from the existing feature list; the script remains idempotent. Validate the generated Android manifest and runtime permission flow on an Android device before release.
