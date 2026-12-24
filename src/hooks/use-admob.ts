@@ -15,20 +15,31 @@ const AD_CONFIG = {
 const isNative = () => Capacitor.isNativePlatform();
 type AdListener = { remove: () => void };
 
+// Share one initialization promise so the hook's mount effect and an ad action
+// cannot race by initializing the native SDK twice.
+let admobInitialization: Promise<typeof import("@capacitor-community/admob").AdMob> | null = null;
+
+const initializeAdMob = async () => {
+  if (!admobInitialization) {
+    admobInitialization = (async () => {
+      const { AdMob } = await import("@capacitor-community/admob");
+      await AdMob.initialize({ initializeForTesting: false });
+      return AdMob;
+    })().catch((error) => {
+      admobInitialization = null;
+      throw error;
+    });
+  }
+  return admobInitialization;
+};
+
 export const useAdMob = () => {
   useEffect(() => {
-    const initAdMob = async () => {
-      if (!isNative()) return;
+    if (!isNative()) return;
 
-      try {
-        const { AdMob } = await import("@capacitor-community/admob");
-        await AdMob.initialize({ initializeForTesting: false });
-      } catch (error) {
-        console.error("Failed to initialize AdMob:", error);
-      }
-    };
-
-    void initAdMob();
+    void initializeAdMob().catch((error) => {
+      console.error("Failed to initialize AdMob:", error);
+    });
   }, []);
 
   const showBanner = useCallback(async (
@@ -146,9 +157,15 @@ export const useAdMob = () => {
     if (!isNative()) return;
 
     try {
-      const { AdMob } = await import("@capacitor-community/admob");
-      await AdMob.prepareInterstitial({ adId: AD_CONFIG.appOpen });
-      await AdMob.showInterstitial();
+      const { AdMob } = await initializeAdMob();
+
+      // App Open is a separate ad format. Never load an App Open unit through
+      // the interstitial API; use the dedicated plugin methods instead.
+      await AdMob.loadAppOpen({ adId: AD_CONFIG.appOpen });
+      const { value: isLoaded } = await AdMob.isAppOpenLoaded({ adId: AD_CONFIG.appOpen });
+      if (isLoaded) {
+        await AdMob.showAppOpen({ adId: AD_CONFIG.appOpen });
+      }
     } catch (error) {
       console.error("Failed to show app-open ad:", error);
     }
