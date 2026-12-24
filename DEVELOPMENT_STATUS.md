@@ -518,3 +518,10 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - Added focused unit tests for pause-separated phrase accumulation, stopping with no active hypothesis, and preserving intentional repeated phrases across a pause.
 - This repairs two app-side state-handling defects. It does not yet prove or eliminate repetitions already present in a provider-supplied hypothesis. The existing privacy-safe diagnostics remain necessary to locate any remaining duplication at provider, formatting, or insertion stage.
 - Changes are on `setup/development-workspaces` only. Full CI, Web CI, and Cloudflare preview verification for this exact change are pending. Real-device S20 Ultra acceptance is still required. No changes to `main`, no merge, no APK build, no production deployment or release.
+
+
+## 2026-12-23 Native audit fixes
+- Fixed Android manifest permission injection in `scripts/patch-native.mjs`: the insertion matcher now accepts both same-line and multiline `<application>` tags, instead of requiring a space immediately after the tag name.
+- Corrected the README storage description: primary records use local browser/device storage and reminder image attachments use IndexedDB; SQLite is not currently used.
+- The checked-in Android manifest still contains only INTERNET until the native patch script runs during `cap:sync`/postinstall. A generated/synced Android build and on-device permission verification are still required; no APK was built or released.
+- AdMob App Open handling and Android security flags remain under investigation; no changes were made to cleartext, mixed-content, or backup settings.
