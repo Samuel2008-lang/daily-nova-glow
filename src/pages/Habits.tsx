@@ -222,9 +222,11 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             <Progress value={completionPercentage} aria-label="Today's habit completion" className="h-3" />
           </div>
           <p className="text-sm text-muted-foreground text-center">
-            {completedToday === totalHabits && totalHabits > 0
-              ? "Perfect! All habits completed today!"
-              : `Keep going! ${totalHabits - completedToday} habit${totalHabits - completedToday !== 1 ? "s" : ""} left.`}
+            {totalHabits === 0
+              ? "Add your first habit below to start tracking today."
+              : completedToday === totalHabits
+                ? "Perfect! All habits completed today!"
+                : `Keep going! ${totalHabits - completedToday} habit${totalHabits - completedToday !== 1 ? "s" : ""} left.`}
           </p>
         </Card>
 
