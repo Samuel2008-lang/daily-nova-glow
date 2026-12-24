@@ -494,9 +494,11 @@ New unit tests cover Web Speech changed-index updates, interim-to-final transiti
 
 
 ## 2026-12-23 Native audit fixes
-- Android manifest patch matcher was corrected to support multiline `<application>` opening tags. Verify the generated manifest after `npx cap sync`/postinstall; the source manifest itself is not the generated result.
+- Android manifest patch matcher was corrected to support multiline `<application>` opening tags, and the source manifest now declares the app's current permission set too. Keep the user-granted `SCHEDULE_EXACT_ALARM`; do not re-add `USE_EXACT_ALARM` without a separate Play policy review. Verify the generated manifest after `npx cap sync`/postinstall.
 - README storage wording was corrected: no SQLite implementation is present in the current storage layer; core records use local browser/device storage and reminder images use IndexedDB.
 - Do not change cleartext/mixed-content or `allowBackup` settings without a separate impact review. AdMob App Open behavior remains unmodified pending verification of the exact installed plugin API.
 - No APK build, release, production deployment, or main/Lovable branch changes were made.
 
 - Fixed the App Open ad flow in `src/hooks/use-admob.ts`: it now uses the plugin's dedicated `loadAppOpen`, `isAppOpenLoaded`, and `showAppOpen` methods rather than routing an App Open unit through the interstitial API. SDK initialization is shared to avoid a startup/action race.
+
+- The checked-in manifest now contains 17 permission declarations from the existing feature list; the script remains idempotent. Validate the generated Android manifest and runtime permission flow on an Android device before release.
