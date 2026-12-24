@@ -142,6 +142,17 @@ export function formatSpeechText(input: string): string {
   text = text.replace(/\bi\b/g, "I");
   text = text.replace(/\bi'(m|ve|ll|d|re)\b/gi, (_match, suffix: string) => "I'" + suffix.toLowerCase());
 
+  // Capitalise common proper nouns (days of the week, months, languages/nationalities).
+  // Handle "may" contextually so the modal verb ("may have") stays lowercase.
+  text = text.replace(
+    /\\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|june|july|august|september|october|november|december|english|nigeria|nigerian)\\b/gi,
+    (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+  );
+  text = text.replace(
+    /\\b(in|on|of|by|until|till|since|from|before|after|during)\\s+may\\b|\\bmay\\s+(\\d{1,2})\\b/gi,
+    (match) => match.replace(/\\bmay\\b/i, "May"),
+  );
+
   return text;
 }
 

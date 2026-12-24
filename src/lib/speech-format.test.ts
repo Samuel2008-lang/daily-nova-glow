@@ -31,6 +31,6 @@ describe("application speech formatter", () => {
     expect(formatVoiceText("buy eggs comma milk exclamation mark"))
       .toBe("Buy eggs, milk!");
     expect(formatVoiceText("first thought new paragraph second thought"))
-      .toBe("First thought\n\nSecond thought");
+      .toBe("First thought.\n\nSecond thought.");
   });
 });

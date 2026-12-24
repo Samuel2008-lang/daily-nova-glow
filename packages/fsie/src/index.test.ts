@@ -50,9 +50,9 @@ describe("FSIE speech formatting", () => {
 
   it("supports paragraph and line-break commands", () => {
     expect(formatSpeechText("first thought new paragraph second thought"))
-      .toBe("First thought\n\nSecond thought");
+      .toBe("First thought.\n\nSecond thought.");
     expect(formatSpeechText("first line next line second line"))
-      .toBe("First line\nSecond line");
+      .toBe("First line.\nSecond line.");
   });
 
   it("keeps contractions and capitalises standalone I", () => {
