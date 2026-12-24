@@ -58,7 +58,7 @@ function patchAndroidManifest() {
   for (const perm of ANDROID_PERMISSIONS) {
     if (!xml.includes(`android:name="${perm}"`)) {
       const tag = `    <uses-permission android:name="${perm}" />\n`;
-      xml = xml.replace(/(<application )/, `${tag}$1`);
+      xml = xml.replace(/(<application(?=[\\s>]))/, `${tag}$1`);
       changed = true;
     }
   }
