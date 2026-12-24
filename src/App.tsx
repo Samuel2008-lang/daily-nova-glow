@@ -6,19 +6,42 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
-import Notes from "./pages/Notes";
-import Tasks from "./pages/Tasks";
-import Habits from "./pages/Habits";
-import Diary from "./pages/Diary";
-import Journal from "./pages/Journal";
-import Quotes from "./pages/Quotes";
-import Settings from "./pages/Settings";
-import Timeline from "./pages/Timeline";
-import Tags from "./pages/Tags";
-import Search from "./pages/Search";
+const Notes = lazy(() => import("./pages/Notes"));
+const Tasks = lazy(() => import("./pages/Tasks"));
+const Habits = lazy(() => import("./pages/Habits"));
+const Diary = lazy(() => import("./pages/Diary"));
+const Journal = lazy(() => import("./pages/Journal"));
+const Quotes = lazy(() => import("./pages/Quotes"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Timeline = lazy(() => import("./pages/Timeline"));
+const Tags = lazy(() => import("./pages/Tags"));
+const Search = lazy(() => import("./pages/Search"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const DeveloperDiagnostics = lazy(() => import("./pages/DeveloperDiagnostics"));
 import NotFound from "./pages/NotFound";
+
+const prefetchCoreRoutes = () => {
+  void import("./pages/Notes");
+  void import("./pages/Tasks");
+  void import("./pages/Habits");
+  void import("./pages/Diary");
+  void import("./pages/Journal");
+  void import("./pages/Quotes");
+  void import("./pages/Settings");
+  void import("./pages/Timeline");
+  void import("./pages/Tags");
+  void import("./pages/Search");
+};
+
+if (typeof window !== "undefined") {
+  if ("requestIdleCallback" in window) {
+    (window as Window & { requestIdleCallback: (cb: () => void, options?: { timeout: number }) => number })
+      .requestIdleCallback(prefetchCoreRoutes, { timeout: 3000 });
+  } else {
+    window.setTimeout(prefetchCoreRoutes, 1500);
+  }
+}
+
 import Navigation from "./components/Navigation";
 import QuickCapture from "./components/QuickCapture";
 import DailyReset from "./components/DailyReset";
