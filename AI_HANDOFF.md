@@ -491,3 +491,10 @@ New unit tests cover Web Speech changed-index updates, interim-to-final transiti
 - Added focused unit tests for pause-separated phrase accumulation, stopping with no active hypothesis, and preserving intentional repeated phrases across a pause.
 - This repairs two app-side state-handling defects. It does not yet prove or eliminate repetitions already present in a provider-supplied hypothesis. The existing privacy-safe diagnostics remain necessary to locate any remaining duplication at provider, formatting, or insertion stage.
 - Changes are on `setup/development-workspaces` only. Full CI, Web CI, and Cloudflare preview verification for this exact change are pending. Real-device S20 Ultra acceptance is still required. No changes to `main`, no merge, no APK build, no production deployment or release.
+
+
+## 2026-12-23 Native audit fixes
+- Android manifest patch matcher was corrected to support multiline `<application>` opening tags. Verify the generated manifest after `npx cap sync`/postinstall; the source manifest itself is not the generated result.
+- README storage wording was corrected: no SQLite implementation is present in the current storage layer; core records use local browser/device storage and reminder images use IndexedDB.
+- Do not change cleartext/mixed-content or `allowBackup` settings without a separate impact review. AdMob App Open behavior remains unmodified pending verification of the exact installed plugin API.
+- No APK build, release, production deployment, or main/Lovable branch changes were made.
