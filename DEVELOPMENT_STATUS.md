@@ -525,3 +525,5 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - Corrected the README storage description: primary records use local browser/device storage and reminder image attachments use IndexedDB; SQLite is not currently used.
 - The checked-in Android manifest still contains only INTERNET until the native patch script runs during `cap:sync`/postinstall. A generated/synced Android build and on-device permission verification are still required; no APK was built or released.
 - AdMob App Open handling and Android security flags remain under investigation; no changes were made to cleartext, mixed-content, or backup settings.
+
+- Fixed the App Open ad flow in `src/hooks/use-admob.ts`: it now uses the plugin's dedicated `loadAppOpen`, `isAppOpenLoaded`, and `showAppOpen` methods rather than routing an App Open unit through the interstitial API. SDK initialization is shared to avoid a startup/action race.
