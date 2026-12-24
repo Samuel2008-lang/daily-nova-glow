@@ -153,7 +153,7 @@ Optional Daily Greeting: “Good morning! Here’s your quote and tasks for toda
 
 Offline Operation: No internet needed for core features.
 
-Unified Storage: SQLite database storing Notes, Tasks, Habits, Journals, Quotes.
+Local Storage: Notes, Tasks, Habits, Journals, and Diaries are stored locally on the device using browser storage; reminder image attachments use IndexedDB. Daily Nova does not currently use SQLite.
 
 Neon / Glow Animations: Smooth transitions, glowing buttons/icons, pulsing mic when listening.
 
