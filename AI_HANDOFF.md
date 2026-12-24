@@ -23,6 +23,13 @@ Product roadmap Phase 5 is Task Reminder System Upgrade. **Engineering Stage 5A 
 
 Inspect the live `setup/development-workspaces` branch head and Actions runs before continuing; do not rely on the older baseline SHA below.
 
+### Stage & Terminology Reference
+- **Original Blueprint Phase 5 (v1.3.0):** Task Reminder System Upgrade (separate roadmap item).
+- **Engineering Stage 5A:** Voice and speech engineering.
+- **Engineering Stage 5B:** Nova Developer Diagnostics (NDD) development and validation.
+- **NDD Stage A:** Detailed first NDD validation scope (Runner, Navigation, Habits, Tasks, Notes, Diary, Journal, Reports, Isolation) — not another name for Stage 5A.
+- **Strategic Product Roadmap PDF:** Separate 3-phase execution plan (Foundation & Feel, Security & Intelligence, Scale & Reliability).
+
 Earlier Stage 5A baseline repairs (not sufficient to call the current voice UX complete):
 - Production uses the FSIE formatter; the app compatibility formatter delegates to the same implementation.
 - Spoken punctuation is context-aware so ordinary words are not blindly converted.

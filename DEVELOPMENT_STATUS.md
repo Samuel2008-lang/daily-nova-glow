@@ -10,6 +10,13 @@ The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, 
 
 **If the user says only “continue”, inspect the live branch head and workflow runs, then resume the first unfinished item below. Do not ask the user to repeat project context or decisions.** GitHub is the source of truth; this status may lag the latest commit.
 
+## Stage & Terminology Reference
+- **Original Blueprint Phase 5 (v1.3.0):** Task Reminder System Upgrade (3-intensity reminder dashboard, strong full-screen alarms, native Android exact alarms via `AlarmManager`, per-intensity vibration, early reminders, configurable snooze). Tracked independently from Stage 5A/5B.
+- **Engineering Stage 5A:** Voice and speech engineering (transcription accuracy, automatic punctuation/capitalisation, duplicate prevention, pause/resume preservation, cursor-safe editing, and Android verification).
+- **Engineering Stage 5B:** Nova Developer Diagnostics (NDD) development and validation (developer-only automated & guided self-testing, `dailynova_ndd_*` isolation, manual report export).
+- **NDD Stage A:** Detailed first NDD validation scope within NDD (`NDD-001–016`, `NAV-001–010`, `HAB-001–012`, `TASK-001–026`, `NOTE-001–014`, `DIA-001–010`, `JOU-001–009`, `REP-001–010`, `ISO-001–009`). Not another name for Stage 5A.
+- **Strategic Product Roadmap PDF:** Separate 3-phase execution plan (Foundation & Feel, Security & Intelligence, Scale & Reliability).
+
 ## Current priority — Engineering Stage 5A voice fixes
 
 **Stage 5A is IN PROGRESS and NOT VERIFIED.** The latest repair increment addresses browser final/interim reconciliation, processing-state UI, and focused-field routing in Notes, Diary, Journal, Habits and task memo/category. Automated checks and preview deployment for this increment are pending. NDD Stage 5B remains paused; do not add, activate, or revise the NDD voice catalogue during this pause.
