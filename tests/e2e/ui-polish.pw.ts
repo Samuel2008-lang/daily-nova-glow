@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test.describe("UI Polish — Stage 5A minor quirks", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("dailynova_onboarding_done", "true");
+      localStorage.setItem("dailynova_first_launch", "false");
     });
   });
 

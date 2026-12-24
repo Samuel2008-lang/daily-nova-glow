@@ -109,6 +109,12 @@ export function formatSpeechText(input: string): string {
   text = replaceSpokenPunctuation(text, /\bcolon\b/gi, ":", "separator");
   text = replaceSpokenPunctuation(text, /\bsemicolon\b/gi, ";", "separator");
 
+  // Add greeting + vocative comma and sentence boundary when followed by a clause.
+  text = text.replace(
+    /\\b(good (?:morning|afternoon|evening)|hello|hi)\\s+(everyone|everybody|guys|friends|team|all)\\b(?=\\s+[a-z])/gi,
+    (_m, greeting: string, vocative: string) => `${greeting}, ${vocative}.`,
+  );
+
   // Convert explicit layout commands, not ordinary mentions of a new line.
   text = text.replace(/\bnew paragraph\b/gi, "\n\n");
   text = text.replace(/\b(new line|next line)\b/gi, "\n");
@@ -117,7 +123,20 @@ export function formatSpeechText(input: string): string {
   text = text.replace(/\s+([,.!?;:])/g, "$1");
   text = text.replace(/([,.!?;:])(?=[^\s\n])/g, "$1 ");
   text = text.replace(/\n{3,}/g, "\n\n");
-  text = text.split("\n").map((line) => line.trim()).join("\n").trim();
+  text = text
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return "";
+      if (/[.!?;:]$/.test(trimmed)) return trimmed;
+      const lastSegment = trimmed.split(/[.!?]\\s+/).pop()?.trim() ?? trimmed;
+      const isQuestion =
+        /^(?:are|is|was|were|do|does|did|can|could|would|should|will|have|has|had|how|what|when|where|why|who|whom|whose|which)\\b/i.test(lastSegment) ||
+        /,\\s*(?:how|what|when|where|why|who|which|are|is|do|does|did|can|could|would|should|will)\\b/i.test(lastSegment);
+      return trimmed + (isQuestion ? "?" : ".");
+    })
+    .join("\n")
+    .trim();
 
   text = text.replace(/(^|[.!?]\s+|\n+)([a-z])/g, (_match, prefix: string, letter: string) => prefix + letter.toUpperCase());
   text = text.replace(/\bi\b/g, "I");
