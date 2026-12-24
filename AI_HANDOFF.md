@@ -498,3 +498,5 @@ New unit tests cover Web Speech changed-index updates, interim-to-final transiti
 - README storage wording was corrected: no SQLite implementation is present in the current storage layer; core records use local browser/device storage and reminder images use IndexedDB.
 - Do not change cleartext/mixed-content or `allowBackup` settings without a separate impact review. AdMob App Open behavior remains unmodified pending verification of the exact installed plugin API.
 - No APK build, release, production deployment, or main/Lovable branch changes were made.
+
+- Fixed the App Open ad flow in `src/hooks/use-admob.ts`: it now uses the plugin's dedicated `loadAppOpen`, `isAppOpenLoaded`, and `showAppOpen` methods rather than routing an App Open unit through the interstitial API. SDK initialization is shared to avoid a startup/action race.
