@@ -111,7 +111,7 @@ export function formatSpeechText(input: string): string {
 
   // Add greeting + vocative comma and sentence boundary when followed by a clause.
   text = text.replace(
-    /\\b(good (?:morning|afternoon|evening)|hello|hi)\\s+(everyone|everybody|guys|friends|team|all)\\b(?=\\s+[a-z])/gi,
+    /\b(good (?:morning|afternoon|evening)|hello|hi)\s+(everyone|everybody|guys|friends|team|all)\b(?=\s+[a-z])/gi,
     (_m, greeting: string, vocative: string) => `${greeting}, ${vocative}.`,
   );
 
@@ -129,10 +129,10 @@ export function formatSpeechText(input: string): string {
       const trimmed = line.trim();
       if (!trimmed) return "";
       if (/[.!?;:]$/.test(trimmed)) return trimmed;
-      const lastSegment = trimmed.split(/[.!?]\\s+/).pop()?.trim() ?? trimmed;
+      const lastSegment = trimmed.split(/[.!?]\s+/).pop()?.trim() ?? trimmed;
       const isQuestion =
-        /^(?:are|is|was|were|do|does|did|can|could|would|should|will|have|has|had|how|what|when|where|why|who|whom|whose|which)\\b/i.test(lastSegment) ||
-        /,\\s*(?:how|what|when|where|why|who|which|are|is|do|does|did|can|could|would|should|will)\\b/i.test(lastSegment);
+        /^(?:are|is|was|were|do|does|did|can|could|would|should|will|have|has|had|how|what|when|where|why|who|whom|whose|which)\b/i.test(lastSegment) ||
+        /,\s*(?:how|what|when|where|why|who|which|are|is|do|does|did|can|could|would|should|will)\b/i.test(lastSegment);
       return trimmed + (isQuestion ? "?" : ".");
     })
     .join("\n")
