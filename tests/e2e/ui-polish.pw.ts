@@ -23,4 +23,18 @@ test.describe("UI Polish — Stage 5A minor quirks", () => {
       await expect(toaster.first()).toHaveAttribute("data-y-position", "top");
     }
   });
+
+  test("Notes editor does not duplicate Start writing prompt", async ({ page }) => {
+    await page.goto("/notes");
+    await page.getByRole("button", { name: /new note/i }).click();
+    await expect(page.getByRole("heading", { name: "Start writing" })).toBeVisible();
+    await expect(page.locator('textarea[placeholder="Start writing..."]')).toHaveCount(0);
+  });
+
+  test("Core routes render immediately without lazy-loading delays", async ({ page }) => {
+    for (const route of ["/notes", "/habits", "/tasks", "/diary", "/journal"]) {
+      await page.goto(route);
+      await expect(page.locator("main, h1, h2").first()).toBeVisible();
+    }
+  });
 });

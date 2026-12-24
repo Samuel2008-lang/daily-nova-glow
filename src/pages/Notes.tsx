@@ -350,7 +350,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           </div>
           <Textarea ref={noteEditorRef} onFocus={() => { noteSpeechTargetRef.current = "content"; }}
             aria-label="Note content"
-            placeholder="Start writing..."
+            placeholder="Write your note..."
             value={noteContent}
             onChange={(e) => setNoteContent(e.target.value)}
             className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed focus-visible:ring-0"
