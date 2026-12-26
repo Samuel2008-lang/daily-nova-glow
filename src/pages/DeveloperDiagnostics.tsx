@@ -287,15 +287,79 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
 const stage5aVoiceTests = extendedGuidedNddTests.filter((test) => test.id.startsWith("VOI-"));
 const originalNonVoiceGuidedTests = guidedNddTests.filter((test) => !test.id.startsWith("GUIDE-VOICE-"));
 const additionalNonVoiceGuidedTests = extendedGuidedNddTests.filter((test) => !test.id.startsWith("VOI-"));
-type NddSuiteId = "phase-1-automated-web" | "stage-5a-voice";
+type NddSuiteId =
+  | "phase-1-automated-web"
+  | "stage-5a-voice"
+  | "phase-2-original-guided"
+  | "phase-3-additional-guided"
+  | "phase-4-android-device"
+  | "run-all";
 
-const getNddSuiteTests = (suiteId: NddSuiteId): NddTestDefinition[] =>
-  suiteId === "stage-5a-voice" ? stage5aVoiceTests : automatedVisibleWebTests;
+const VALID_NDD_SUITE_IDS = new Set<NddSuiteId>([
+  "phase-1-automated-web",
+  "stage-5a-voice",
+  "phase-2-original-guided",
+  "phase-3-additional-guided",
+  "phase-4-android-device",
+  "run-all",
+]);
 
-const getNddSuiteLabel = (suiteId: NddSuiteId): string =>
-  suiteId === "stage-5a-voice"
-    ? "Engineering Stage 5A — Voice and speech verification"
-    : "Phase 1 — Automated visible web checks";
+const resolveNddSuiteId = (value?: string | null): NddSuiteId =>
+  value && VALID_NDD_SUITE_IDS.has(value as NddSuiteId)
+    ? (value as NddSuiteId)
+    : "phase-1-automated-web";
+
+const getAllUniqueNddTests = (): NddTestDefinition[] => {
+  const seen = new Set<string>();
+  const combined: NddTestDefinition[] = [];
+  for (const test of [
+    ...automatedVisibleWebTests,
+    ...stage5aVoiceTests,
+    ...originalNonVoiceGuidedTests,
+    ...additionalNonVoiceGuidedTests,
+    ...extendedDeviceNddTests,
+  ]) {
+    if (!seen.has(test.id)) {
+      seen.add(test.id);
+      combined.push(test);
+    }
+  }
+  return combined;
+};
+
+const getNddSuiteTests = (suiteId: NddSuiteId): NddTestDefinition[] => {
+  switch (suiteId) {
+    case "stage-5a-voice":
+      return stage5aVoiceTests;
+    case "phase-2-original-guided":
+      return originalNonVoiceGuidedTests;
+    case "phase-3-additional-guided":
+      return additionalNonVoiceGuidedTests;
+    case "phase-4-android-device":
+      return extendedDeviceNddTests;
+    case "run-all":
+      return getAllUniqueNddTests();
+    default:
+      return automatedVisibleWebTests;
+  }
+};
+
+const getNddSuiteLabel = (suiteId: NddSuiteId): string => {
+  switch (suiteId) {
+    case "stage-5a-voice":
+      return "Engineering Stage 5A — Voice and speech verification";
+    case "phase-2-original-guided":
+      return "Phase 2 — Remaining original guided checks";
+    case "phase-3-additional-guided":
+      return "Phase 3 — Additional guided checks";
+    case "phase-4-android-device":
+      return "Phase 4 — Android device checks";
+    case "run-all":
+      return "All NDD Suites — Consolidated Run";
+    default:
+      return "Phase 1 — Automated visible web checks";
+  }
+};
 
 const nddPhaseGroups = [
   { id: "phase-1-automated-web", title: "Phase 1 — Automated visible web checks", count: automatedVisibleWebTests.length, detail: "Seven automated checks run first." },
@@ -485,7 +549,7 @@ const DeveloperDiagnostics = () => {
 
   const startManual = async () => {
     if (isExecuting) return;
-    const suiteId: NddSuiteId = session?.suiteId === "stage-5a-voice" ? "stage-5a-voice" : "phase-1-automated-web";
+    const suiteId: NddSuiteId = resolveNddSuiteId(session?.suiteId);
     const runner = controllerRef.current ?? createRunner("manual", suiteId);
     setIsExecuting(true);
     try {
@@ -498,7 +562,7 @@ const DeveloperDiagnostics = () => {
 
   const startContinuous = async () => {
     if (isExecuting) return;
-    const suiteId: NddSuiteId = session?.suiteId === "stage-5a-voice" ? "stage-5a-voice" : "phase-1-automated-web";
+    const suiteId: NddSuiteId = resolveNddSuiteId(session?.suiteId);
     const runner = controllerRef.current ?? createRunner("continuous", suiteId);
     setIsExecuting(true);
     try {
@@ -593,7 +657,7 @@ const DeveloperDiagnostics = () => {
   const stage5aPassed = stage5aResults.length === stage5aVoiceTests.length
     && stage5aResults.every((result) => result.outcome === "PASS"
       || (result.outcome === "SKIPPED" && result.errorCode === "NOT_APPLICABLE_BY_DESIGN"));
-  const activeSuiteId: NddSuiteId = session?.suiteId === "stage-5a-voice" ? "stage-5a-voice" : "phase-1-automated-web";
+  const activeSuiteId: NddSuiteId = resolveNddSuiteId(session?.suiteId);
   const activeTests = getNddSuiteTests(activeSuiteId);
   const activeTestIds = new Set(activeTests.map((test) => test.id));
   const results = (session?.results ?? []).filter((result) => activeTestIds.has(result.testId));
@@ -663,6 +727,27 @@ const DeveloperDiagnostics = () => {
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="sm" aria-pressed={mode === "manual"} variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
           <Button size="sm" aria-pressed={mode === "continuous"} variant={mode === "continuous" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("continuous")}>Continuous</Button>
+        </div>
+        <div className="mb-4 flex flex-wrap gap-2">
+          {nddPhaseGroups.map((group) => (
+            <Button
+              key={group.id}
+              size="sm"
+              variant={activeSuiteId === group.id ? "secondary" : "outline"}
+              disabled={isExecuting || Boolean(session && !isTerminal)}
+              onClick={() => void startSuite(group.id)}
+            >
+              {group.title.split(" — ")[0]} ({group.count})
+            </Button>
+          ))}
+          <Button
+            size="sm"
+            variant={activeSuiteId === "run-all" ? "secondary" : "outline"}
+            disabled={isExecuting || Boolean(session && !isTerminal)}
+            onClick={() => void startSuite("run-all")}
+          >
+            Run All ({getAllUniqueNddTests().length})
+          </Button>
         </div>
         <div className="flex flex-wrap gap-2">
           {!session || (isTerminal && activeSuiteId === "phase-1-automated-web" && !phaseOnePassed) ? (

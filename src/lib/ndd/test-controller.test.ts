@@ -182,4 +182,22 @@ describe("NDD execution controller", () => {
     expect(second.results[1]?.outcome).toBe("PASS");
     expect(second.state).toBe("completed");
   });
+  test("Run All executes unique tests in one consolidated session and marks Android checks NEEDS_DEVICE_TEST", async () => {
+    const controller = new NddExecutionController(
+      createNddSession("continuous"),
+      [
+        makeTest("WEB-001"),
+        { ...makeTest("GUIDE-001"), run: async () => ({ outcome: "PASS", summary: "Guided confirmed" }) },
+        { ...makeTest("AND-001"), run: async () => ({ outcome: "NEEDS_DEVICE_TEST", summary: "Requires physical Android device" }) },
+      ],
+    );
+
+    const final = await controller.runContinuous();
+    expect(final.state).toBe("completed");
+    expect(final.results.map((r) => [r.testId, r.outcome])).toEqual([
+      ["WEB-001", "PASS"],
+      ["GUIDE-001", "PASS"],
+      ["AND-001", "NEEDS_DEVICE_TEST"],
+    ]);
+  });
 });
