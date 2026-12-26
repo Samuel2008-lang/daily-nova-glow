@@ -93,8 +93,10 @@ export const reminderImages = {
 
   async remove(id: string): Promise<void> {
     try {
-      await tx("readwrite", (s) => s.delete(id) as unknown as IDBRequest<any>);
-    } catch {}
+      await tx("readwrite", (s) => s.delete(id) as IDBRequest<undefined>);
+    } catch {
+      // IndexedDB cleanup can fail when storage is unavailable or already closed.
+    }
   },
 
   async removeMany(ids: string[]): Promise<void> {
@@ -129,7 +131,7 @@ export const pickImages = async (source: "camera" | "library"): Promise<StoredIm
     input.type = "file";
     input.accept = "image/*";
     input.multiple = source === "library";
-    if (source === "camera") input.capture = "environment" as any;
+    if (source === "camera") input.capture = "environment";
     input.onchange = async () => {
       const files = Array.from(input.files || []);
       const out: StoredImage[] = [];

@@ -6,7 +6,6 @@ import { useToast } from "@/hooks/use-toast";
 import { RewardedAdButton } from "@/components/RewardedAdButton";
 import { BannerAd } from "@/components/BannerAd";
 import { useQuoteShareImage } from "@/components/QuoteShareImage";
-import { supabase } from "@/integrations/supabase/client";
 import {
   ALL_QUOTES_KEY,
   QUOTES_DATE_KEY,
@@ -37,6 +36,7 @@ const Quotes = () => {
   const [showNavigation, setShowNavigation] = useState(false);
   const [dailyQuotesFetched, setDailyQuotesFetched] = useState(false);
   const rewardInProgress = useRef(false);
+  const checkAndFetchDailyQuotesRef = useRef<(() => Promise<void>) | null>(null);
   const { toast } = useToast();
   const { shareAsImage } = useQuoteShareImage();
 
@@ -57,9 +57,9 @@ const Quotes = () => {
 
   useEffect(() => {
     if (isOnline && !dailyQuotesFetched) {
-      checkAndFetchDailyQuotes();
+      void checkAndFetchDailyQuotesRef.current?.();
     }
-  }, [isOnline]);
+  }, [isOnline, dailyQuotesFetched]);
 
   const loadQuotes = () => {
     try {
@@ -154,6 +154,7 @@ const Quotes = () => {
       }
     }
   };
+  checkAndFetchDailyQuotesRef.current = checkAndFetchDailyQuotes;
 
   const fetchNewQuotes = async (count = DAILY_QUOTE_LIMIT, replaceToday = false, retries = 3): Promise<boolean> => {
     if (!isOnline) {
@@ -163,25 +164,28 @@ const Quotes = () => {
 
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("fetch-quotes");
-
-      if (error) {
-        if (retries > 0) {
-          console.log(`Retrying fetch-quotes... (${retries} left)`);
-          await new Promise(r => setTimeout(r, 2000));
-          setIsLoading(false);
-          return fetchNewQuotes(count, replaceToday, retries - 1);
-        }
-        throw error;
-      }
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
+      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      if (!supabaseUrl || !supabaseKey) throw new Error("The quote service is not configured.");
+      const response = await fetch(`${supabaseUrl}/functions/v1/fetch-quotes`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+      });
+      if (!response.ok) throw new Error(`Quote service request failed (${response.status}).`);
+      const data: { quotes?: unknown } = await response.json();
 
       if (data?.quotes && Array.isArray(data.quotes) && data.quotes.length > 0) {
         const seen = getSeenQuotes();
-        const newQuotes: Quote[] = data.quotes.map((q: any) => ({
+        type QuoteApiItem = { text?: string; q?: string; author?: string; a?: string; category?: string; type?: string };
+        const newQuotes: Quote[] = (data.quotes as QuoteApiItem[]).map((q) => ({
           text: q.text || q.q || "",
           author: q.author || q.a || "Unknown",
           category: q.category || q.type || "Inspiration",
-        })).filter((q: Quote) => q.text && !seen.has(q.text)); // filter out previously-seen quotes
+        })).filter((q) => q.text && !seen.has(q.text)); // filter out previously-seen quotes
 
         const pickedQuotes = newQuotes.slice(0, count);
 

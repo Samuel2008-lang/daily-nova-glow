@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
-import { Plus, Mic, Calendar, ArrowLeft, ArrowRight, BookOpen, X, Edit2, Share2, Download, Search } from "lucide-react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { Plus, Mic, Square, Calendar, ArrowLeft, ArrowRight, BookOpen, X, Edit2, Share2, Download, Search, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,11 +15,15 @@ import { BannerAd } from "@/components/BannerAd";
 import { haptics } from "@/lib/haptics";
 import { saveNoteFile, shareNoteFile, type NoteExportFormat } from "@/lib/note-export";
 import { pickFormat } from "@/components/FormatPicker";
+import { ensureTagExists } from "@/lib/tags";
+import { insertSpeechAtRange } from "@/lib/speech-insertion";
+import { nddContentStore } from "@/lib/ndd/content-adapter";
 
-const Notes = () => {
+const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [noteTopic, setNoteTopic] = useState("");
   const [noteContent, setNoteContent] = useState("");
+  const [noteTag, setNoteTag] = useState("");
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [viewMode, setViewMode] = useState<'closed' | 'write' | 'read'>('closed');
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
@@ -28,15 +32,44 @@ const Notes = () => {
   const [emptyDatePromptOpen, setEmptyDatePromptOpen] = useState(false);
   const { toast } = useToast();
 
-  const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
-    onResult: (transcript) => {
-      setNoteContent((prev) => (prev ? prev + " " + transcript : transcript));
-    },
+  const noteEditorRef = useRef<HTMLTextAreaElement>(null);
+  const noteTopicRef = useRef<HTMLInputElement>(null);
+  const noteTagRef = useRef<HTMLInputElement>(null);
+  const noteSpeechTargetRef = useRef<"topic" | "tag" | "content">("content");
+  const capturedNoteSpeechTargetRef = useRef<typeof noteSpeechTargetRef.current | null>(null);
+  const getNoteSpeechTarget = () => (capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "topic" ? noteTopic : (capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "tag" ? noteTag : noteContent;
+  const getNoteSpeechRange = () => {
+    const target = capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current;
+    const editor = target === "topic" ? noteTopicRef.current : target === "tag" ? noteTagRef.current : noteEditorRef.current;
+    const length = getNoteSpeechTarget().length;
+    return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
+  };
+  const applyNoteSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
+    const value = insertSpeechAtRange(initialText, transcript, range);
+    if ((capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "topic") setNoteTopic(value);
+    else if ((capturedNoteSpeechTargetRef.current ?? noteSpeechTargetRef.current) === "tag") setNoteTag(value);
+    else setNoteContent(value);
+  };
+  const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
+    onResult: (transcript) => setNoteContent((prev) => (prev ? prev + " " + transcript : transcript)),
+    getCurrentText: getNoteSpeechTarget,
+    getInsertionRange: getNoteSpeechRange,
+    onResultAtRange: applyNoteSpeech,
+    onInterimResult: applyNoteSpeech,
   });
 
+  const startNoteSpeech = () => {
+    capturedNoteSpeechTargetRef.current = noteSpeechTargetRef.current;
+    void startListening(true, "note");
+  };
   useEffect(() => {
-    setNotes(storage.getNotes());
-  }, []);
+    setNotes(nddSandbox ? nddContentStore.getNotes() : storage.getNotes());
+  }, [nddSandbox]);
+
+  const persistNotes = (items: Note[]) => {
+    if (nddSandbox) nddContentStore.saveNotes(items);
+    else storage.saveNotes(items);
+  };
 
   const dateKey = format(selectedDate, "yyyy-MM-dd");
   const notesForDate = notes.filter(note => {
@@ -51,8 +84,7 @@ const Notes = () => {
 
   const saveNote = () => {
     if (!noteContent.trim()) return;
-    void learnCorrections(noteContent);
-    haptics.success();
+    if (!nddSandbox) { void learnCorrections(noteContent); haptics.success(); }
 
     const topic = noteTopic.trim() || `Note - ${format(selectedDate, "MMM d, yyyy")}`;
     
@@ -60,11 +92,11 @@ const Notes = () => {
       // Update existing note
       const updatedNotes = notes.map((note) =>
         note.id === selectedNote.id 
-          ? { ...note, topic, content: noteContent, updatedAt: new Date().toISOString() } 
+          ? { ...note, topic, content: noteContent, category: noteTag.trim() || undefined, updatedAt: new Date().toISOString() } 
           : note
       );
       setNotes(updatedNotes);
-      storage.saveNotes(updatedNotes);
+      persistNotes(updatedNotes);
     } else {
       // Create new note
       // If writing for "today", stamp with the real current time so the timeline
@@ -78,13 +110,16 @@ const Notes = () => {
         id: Date.now().toString(),
         topic,
         content: noteContent,
+        category: noteTag.trim() || undefined,
         createdAt,
         updatedAt: new Date().toISOString(),
       };
       const updatedNotes = [note, ...notes];
       setNotes(updatedNotes);
-      storage.saveNotes(updatedNotes);
+      persistNotes(updatedNotes);
     }
+
+    if (noteTag.trim() && !nddSandbox) ensureTagExists(noteTag);
 
     toast({
       title: "Note saved",
@@ -93,6 +128,7 @@ const Notes = () => {
     setViewMode('closed');
     setNoteTopic("");
     setNoteContent("");
+    setNoteTag("");
     setSelectedNote(null);
   };
 
@@ -119,6 +155,7 @@ const Notes = () => {
       if (isToday(date)) {
         setNoteTopic("");
         setNoteContent("");
+        setNoteTag("");
         setSelectedNote(null);
         setViewMode('write');
       } else {
@@ -149,6 +186,7 @@ const Notes = () => {
     setSelectedDate(today);
     setNoteTopic("");
     setNoteContent("");
+    setNoteTag("");
     setSelectedNote(null);
     setViewMode('write');
   };
@@ -158,6 +196,7 @@ const Notes = () => {
     setSelectedDate(new Date(note.createdAt));
     setNoteTopic(note.topic);
     setNoteContent(note.content);
+    setNoteTag(note.category || "");
     setViewMode('read');
   };
 
@@ -165,11 +204,21 @@ const Notes = () => {
     setViewMode('write');
   };
 
+  useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (!entryId) return;
+    const note = notes.find((item) => item.id === entryId);
+    if (note) {
+      viewNote(note);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [notes]);
+
   const deleteNote = (noteId: string) => {
     const updatedNotes = notes.filter(n => n.id !== noteId);
     setNotes(updatedNotes);
-    storage.saveNotes(updatedNotes);
-    haptics.warning();
+    persistNotes(updatedNotes);
+    if (!nddSandbox) haptics.warning();
     toast({ title: "Note deleted", description: "Your note has been removed." });
     if (selectedNote?.id === noteId) {
       setViewMode('closed');
@@ -185,7 +234,7 @@ const Notes = () => {
       if (result === "copied") {
         toast({ title: "Copied!", description: "Note copied to clipboard for sharing." });
       }
-    } catch (err: any) {
+    } catch {
       toast({ title: "Share failed", description: "Could not share note.", variant: "destructive" });
     }
   };
@@ -253,7 +302,7 @@ const Notes = () => {
               </h1>
             ) : (
               <>
-                <Button variant="ghost" size="icon" onClick={() => navigateDay('prev')}>
+                <Button variant="ghost" size="icon" aria-label="Previous day" onClick={() => navigateDay('prev')}>
                   <ArrowLeft className="w-5 h-5" />
                 </Button>
                 <h1 className="text-base font-semibold text-primary">
@@ -262,6 +311,7 @@ const Notes = () => {
                 <Button
                   variant="ghost"
                   size="icon"
+                  aria-label="Next day"
                   onClick={() => navigateDay('next')}
                   disabled={isToday(selectedDate)}
                 >
@@ -270,37 +320,46 @@ const Notes = () => {
               </>
             )}
           </div>
-          {isSupported && (
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => (isListening ? stopListening() : startListening(true, "note"))}
-              className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"}
-              aria-label="Voice input"
-            >
-              <Mic className="w-5 h-5" />
-            </Button>
-          )}
         </div>
 
         {/* Editor — fills available space */}
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
           <Input
+            ref={noteTopicRef}
+            onFocus={() => { noteSpeechTargetRef.current = "topic"; }}
+            aria-label="Note topic"
             placeholder="Note topic..."
             value={noteTopic}
             onChange={(e) => setNoteTopic(e.target.value)}
             className="mb-3 bg-transparent border-0 border-b border-border/30 rounded-none px-0 text-xl font-semibold focus-visible:ring-0 focus-visible:border-primary"
           />
-          <Textarea
-            placeholder="Start writing..."
+          <Input
+            ref={noteTagRef}
+            onFocus={() => { noteSpeechTargetRef.current = "tag"; }}
+            aria-label="Optional note tag"
+            placeholder="Optional tag (e.g. School, Ideas, Personal)"
+            value={noteTag}
+            onChange={(e) => setNoteTag(e.target.value)}
+            className="mb-3 bg-background/50"
+          />
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-sm font-semibold text-muted-foreground">Start writing</h2>
+            {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={() => (isListening ? stopListening() : startNoteSpeech())} className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
+              {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : isListening ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
+            </Button>}
+          </div>
+          <Textarea ref={noteEditorRef} onFocus={() => { noteSpeechTargetRef.current = "content"; }}
+            aria-label="Note content"
+            placeholder="Write your note..."
             value={noteContent}
             onChange={(e) => setNoteContent(e.target.value)}
             className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed focus-visible:ring-0"
           />
+          {isProcessing && <div role="status" aria-live="polite" className="flex items-center gap-2 px-3 py-2 mb-2 bg-primary/10 rounded-lg shrink-0"><LoaderCircle className="w-4 h-4 animate-spin text-primary" /><span className="text-xs text-primary font-medium">Processing speech…</span></div>}
           {isListening && (
             <div className="flex items-center gap-2 px-3 py-2 mb-2 bg-primary/10 rounded-lg shrink-0">
               <div className="w-2 h-2 bg-primary rounded-full animate-pulse" />
-              <span className="text-xs text-primary font-medium">Listening… Tap mic to stop</span>
+              <span className="text-xs text-primary font-semibold">Recording — tap the Stop button to finish</span>
             </div>
           )}
         </div>
@@ -312,7 +371,7 @@ const Notes = () => {
         >
           <Button
             variant="outline"
-            onClick={() => { setViewMode('closed'); setSelectedNote(null); setNoteTopic(""); setNoteContent(""); }}
+            onClick={() => { setViewMode('closed'); setSelectedNote(null); setNoteTopic(""); setNoteContent(""); setNoteTag(""); }}
             className="flex-1"
           >
             Cancel
@@ -459,7 +518,7 @@ const Notes = () => {
         </div>
       )}
 
-      <BannerAd position="bottom" />
+      {!nddSandbox && <BannerAd position="bottom" />}
     </div>
   );
 };

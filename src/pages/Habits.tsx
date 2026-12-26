@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Plus, Trash2, Check, Mic, Bell } from "lucide-react";
+import {useState, useEffect, useRef} from "react";
+import { Plus, Trash2, Check, Mic, Square, Bell, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -15,23 +15,55 @@ import { habitTrash, softDelete, restore, purge, DeletedHabit, PERMANENT_HABIT_D
 import DeleteConfirmation from "@/components/DeleteConfirmation";
 import { RotateCcw } from "lucide-react";
 import { HabitStreakCalendar } from "@/components/HabitStreakCalendar";
+import { calculateHabitStreak, getLocalDateString } from "@/lib/habit-streak";
+import { ensureTagExists } from "@/lib/tags";
+import { insertSpeechAtRange } from "@/lib/speech-insertion";
+import { nddHabitsStore } from "@/lib/ndd/habits-adapter";
 
-const Habits = () => {
+const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
+  const loadHabits = () => nddSandbox ? nddHabitsStore.get() : storage.getHabits();
+  const persistHabits = (items: Habit[]) => nddSandbox ? nddHabitsStore.save(items) : storage.saveHabits(items);
+  const loadTrash = () => nddSandbox ? nddHabitsStore.getTrash() : habitTrash.get();
+  const persistTrash = (items: DeletedHabit[]) => nddSandbox ? nddHabitsStore.saveTrash(items) : habitTrash.save(items);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [newHabit, setNewHabit] = useState("");
-  const [trash, setTrash] = useState<DeletedHabit[]>(() => habitTrash.get());
+  const [newHabitTag, setNewHabitTag] = useState("");
+  const [trash, setTrash] = useState<DeletedHabit[]>(() => loadTrash());
   const [showTrash, setShowTrash] = useState(false);
   const [purgeId, setPurgeId] = useState<string | null>(null);
+  const [highlightedHabitId, setHighlightedHabitId] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
-    onResult: (transcript) => {
-      setNewHabit((prev) => (prev ? (prev + " " + transcript).trim() : transcript));
-    },
+  const habitEditorRef = useRef<HTMLInputElement>(null);
+  const habitTagRef = useRef<HTMLInputElement>(null);
+  const habitSpeechTargetRef = useRef<"name" | "tag">("name");
+  const capturedHabitSpeechTargetRef = useRef<typeof habitSpeechTargetRef.current | null>(null);
+  const getHabitSpeechTarget = () => (capturedHabitSpeechTargetRef.current ?? habitSpeechTargetRef.current) === "tag" ? newHabitTag : newHabit;
+  const getHabitSpeechRange = () => {
+    const target = capturedHabitSpeechTargetRef.current ?? habitSpeechTargetRef.current;
+    const editor = target === "tag" ? habitTagRef.current : habitEditorRef.current;
+    const length = getHabitSpeechTarget().length;
+    return { start: editor?.selectionStart ?? length, end: editor?.selectionEnd ?? length };
+  };
+  const applyHabitSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
+    const value = insertSpeechAtRange(initialText, transcript, range);
+    if ((capturedHabitSpeechTargetRef.current ?? habitSpeechTargetRef.current) === "tag") setNewHabitTag(value);
+    else setNewHabit(value);
+  };
+  const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
+    onResult: (transcript) => setNewHabit((prev) => (prev ? prev + " " + transcript : transcript)),
+    getCurrentText: getHabitSpeechTarget,
+    getInsertionRange: getHabitSpeechRange,
+    onResultAtRange: applyHabitSpeech,
+    onInterimResult: applyHabitSpeech,
   });
 
+  const startHabitSpeech = () => {
+    capturedHabitSpeechTargetRef.current = habitSpeechTargetRef.current;
+    void startListening(true, "habit");
+  };
   useEffect(() => {
-    const raw = storage.getHabits();
+    const raw = loadHabits();
     const normalized = raw.map(h => ({
       ...h,
       completedDates: h.completedDates.map(d => {
@@ -44,16 +76,27 @@ const Habits = () => {
     // Newest habits first (most recently created on top)
     normalized.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     setHabits(normalized);
-    storage.saveHabits(normalized);
+    persistHabits(normalized);
   }, []);
+
+  useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (!entryId) return;
+    const habit = habits.find((item) => item.id === entryId);
+    if (habit) {
+      setHighlightedHabitId(habit.id);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [habits]);
 
   const addHabit = () => {
     if (!newHabit.trim()) return;
-    void learnCorrections(newHabit);
-    haptics.success();
+    if (!nddSandbox) void learnCorrections(newHabit);
+    if (!nddSandbox) haptics.success();
     const habit: Habit = {
       id: Date.now().toString(),
       name: newHabit,
+      category: newHabitTag.trim() || undefined,
       completedDates: [],
       lastMarkedDate: undefined,
       streak: 0,
@@ -62,14 +105,11 @@ const Habits = () => {
     // Prepend so the newest habit is on top
     const updatedHabits = [habit, ...habits];
     setHabits(updatedHabits);
-    storage.saveHabits(updatedHabits);
+    persistHabits(updatedHabits);
+    if (newHabitTag.trim() && !nddSandbox) ensureTagExists(newHabitTag);
     setNewHabit("");
+    setNewHabitTag("");
     toast({ title: "Habit added", description: "Start building your streak!" });
-  };
-
-  const getLocalDateString = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   };
 
   const toggleHabitToday = (id: string) => {
@@ -79,19 +119,19 @@ const Habits = () => {
       const isCompletedToday = habit.completedDates.includes(today);
       if (isCompletedToday) {
         const completedDates = habit.completedDates.filter((date) => date !== today);
-        const streak = calculateStreak(completedDates);
+        const streak = calculateHabitStreak(completedDates);
         return { ...habit, completedDates, lastMarkedDate: completedDates.length > 0 ? completedDates[completedDates.length - 1] : undefined, streak };
       } else {
         const completedDates = [...habit.completedDates, today].sort();
-        const streak = calculateStreak(completedDates);
+        const streak = calculateHabitStreak(completedDates);
         return { ...habit, completedDates, lastMarkedDate: today, streak };
       }
     });
     setHabits(updatedHabits);
-    storage.saveHabits(updatedHabits);
+    persistHabits(updatedHabits);
     const habit = updatedHabits.find((h) => h.id === id);
     const isNowCompleted = habit?.completedDates.includes(today);
-    if (isNowCompleted) haptics.success(); else haptics.light();
+    if (!nddSandbox) { if (isNowCompleted) haptics.success(); else haptics.light(); }
     toast({
       title: isNowCompleted ? "Great job!" : "Unmarked",
       description: isNowCompleted ? `Keep building your streak! Current: ${habit?.streak || 0} days` : "Habit unmarked for today.",
@@ -99,13 +139,13 @@ const Habits = () => {
   };
 
   const deleteHabit = async (id: string) => {
-    await notificationService.cancelHabitReminder(id);
+    if (!nddSandbox) await notificationService.cancelHabitReminder(id);
     const r = softDelete(habits, trash, id);
     setHabits(r.active);
     setTrash(r.trash);
-    storage.saveHabits(r.active);
-    habitTrash.save(r.trash);
-    haptics.warning();
+    persistHabits(r.active);
+    persistTrash(r.trash);
+    if (!nddSandbox) haptics.warning();
     toast({ title: "Moved to Recently Deleted", description: "You can restore it anytime." });
   };
 
@@ -113,12 +153,12 @@ const Habits = () => {
     const r = restore(habits, trash, id);
     setHabits(r.active);
     setTrash(r.trash);
-    storage.saveHabits(r.active);
-    habitTrash.save(r.trash);
-    if (r.restored?.reminderEnabled) {
+    persistHabits(r.active);
+    persistTrash(r.trash);
+    if (!nddSandbox && r.restored?.reminderEnabled) {
       await notificationService.scheduleHabitReminder(r.restored.id, r.restored.name, r.restored.reminderHour ?? 8, r.restored.reminderMinute ?? 0);
     }
-    haptics.success();
+    if (!nddSandbox) haptics.success();
     toast({ title: "Habit restored" });
   };
 
@@ -126,9 +166,9 @@ const Habits = () => {
     if (!purgeId) return;
     const next = purge(trash, purgeId);
     setTrash(next);
-    habitTrash.save(next);
+    persistTrash(next);
     setPurgeId(null);
-    haptics.warning();
+    if (!nddSandbox) haptics.warning();
     toast({ title: "Habit permanently deleted" });
   };
 
@@ -137,15 +177,15 @@ const Habits = () => {
       if (h.id !== id) return h;
       const updated = { ...h, reminderEnabled: enabled, reminderHour: h.reminderHour ?? 8, reminderMinute: h.reminderMinute ?? 0 };
       if (enabled) {
-        notificationService.scheduleHabitReminder(id, h.name, updated.reminderHour!, updated.reminderMinute!);
+        if (!nddSandbox) notificationService.scheduleHabitReminder(id, h.name, updated.reminderHour!, updated.reminderMinute!);
       } else {
-        notificationService.cancelHabitReminder(id);
+        if (!nddSandbox) notificationService.cancelHabitReminder(id);
       }
       return updated;
     });
     setHabits(updatedHabits);
-    storage.saveHabits(updatedHabits);
-    if (enabled) haptics.success(); else haptics.light();
+    persistHabits(updatedHabits);
+    if (!nddSandbox) { if (enabled) haptics.success(); else haptics.light(); }
   };
 
   const updateHabitReminderTime = async (id: string, hour: number, minute: number) => {
@@ -153,34 +193,13 @@ const Habits = () => {
       if (h.id !== id) return h;
       const updated = { ...h, reminderHour: hour, reminderMinute: minute };
       if (h.reminderEnabled) {
-        notificationService.scheduleHabitReminder(id, h.name, hour, minute);
+        if (!nddSandbox) notificationService.scheduleHabitReminder(id, h.name, hour, minute);
       }
       return updated;
     });
     setHabits(updatedHabits);
-    storage.saveHabits(updatedHabits);
-    haptics.success();
-  };
-
-  const calculateStreak = (completedDates: string[]): number => {
-    if (completedDates.length === 0) return 0;
-    const sorted = [...completedDates].sort().reverse();
-    const today = getLocalDateString();
-    const yesterday = (() => {
-      const d = new Date();
-      d.setDate(d.getDate() - 1);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    })();
-    if (sorted[0] !== today && sorted[0] !== yesterday) return 0;
-    let streak = 1;
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const current = new Date(sorted[i]);
-      const next = new Date(sorted[i + 1]);
-      const diffDays = Math.floor((current.getTime() - next.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) streak++;
-      else break;
-    }
-    return streak;
+    persistHabits(updatedHabits);
+    if (!nddSandbox) haptics.success();
   };
 
   const today = getLocalDateString();
@@ -200,12 +219,14 @@ const Habits = () => {
               <span className="text-sm font-medium text-accent">Today's Progress</span>
               <span className="text-sm font-bold text-accent">{completedToday}/{totalHabits}</span>
             </div>
-            <Progress value={completionPercentage} className="h-3" />
+            <Progress value={completionPercentage} aria-label="Today's habit completion" className="h-3" />
           </div>
           <p className="text-sm text-muted-foreground text-center">
-            {completedToday === totalHabits && totalHabits > 0
-              ? "Perfect! All habits completed today!"
-              : `Keep going! ${totalHabits - completedToday} habit${totalHabits - completedToday !== 1 ? "s" : ""} left.`}
+            {totalHabits === 0
+              ? "Add your first habit below to start tracking today."
+              : completedToday === totalHabits
+                ? "Perfect! All habits completed today!"
+                : `Keep going! ${totalHabits - completedToday} habit${totalHabits - completedToday !== 1 ? "s" : ""} left.`}
           </p>
         </Card>
 
@@ -213,7 +234,9 @@ const Habits = () => {
         <Card className="glass glow-pink p-6 mb-8">
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Input
+              <Input ref={habitEditorRef}
+                onFocus={() => { habitSpeechTargetRef.current = "name"; }}
+                aria-label="New habit"
                 placeholder="Add a new habit or use voice..."
                 value={newHabit}
                 onChange={(e) => setNewHabit(e.target.value)}
@@ -224,19 +247,31 @@ const Habits = () => {
                 <Button
                   size="icon"
                   variant="ghost"
-                  onClick={() => (isListening ? stopListening() : startListening(true, "habit"))}
+                  aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Voice input for new habit"} title={isListening ? "Stop recording" : isProcessing ? "Processing speech" : "Start voice input"}
+                  disabled={isProcessing}
+                  onClick={() => (isListening ? stopListening() : startHabitSpeech())}
                   className={`absolute top-1/2 -translate-y-1/2 right-1 ${
                     isListening ? "animate-pulse-glow text-accent" : "text-muted-foreground hover:text-accent"
                   }`}
                 >
-                  <Mic className="w-4 h-4" />
+                  {isProcessing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : isListening ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-4 h-4" />}
                 </Button>
               )}
             </div>
-            <Button onClick={addHabit} className="glow-pink">
+            <Button onClick={addHabit} aria-label="Add habit" className="glow-pink">
               <Plus className="w-4 h-4" />
             </Button>
           </div>
+          <Input
+            ref={habitTagRef}
+            onFocus={() => { habitSpeechTargetRef.current = "tag"; }}
+            aria-label="Optional habit tag"
+            placeholder="Optional tag (e.g. Health, Learning, Faith)"
+            value={newHabitTag}
+            onChange={(event) => setNewHabitTag(event.target.value)}
+            className="mt-3 bg-background/50 border-border/50"
+          />
+          {isProcessing && <div role="status" aria-live="polite" className="mt-3 flex items-center gap-2 rounded-lg bg-accent/10 px-4 py-2 text-sm text-accent"><LoaderCircle className="h-4 w-4 animate-spin" />Processing speech…</div>}
           {isListening && (
             <div className="flex items-center gap-2 mt-3 px-4 py-2 bg-accent/20 rounded-lg animate-pulse-glow">
               <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
@@ -254,12 +289,13 @@ const Habits = () => {
           ) : (
             habits.map((habit) => {
               const isCompletedToday = habit.completedDates.includes(today);
-              const streak = calculateStreak(habit.completedDates);
+              const streak = calculateHabitStreak(habit.completedDates);
 
               return (
                 <Card
                   key={habit.id}
-                  className={`glass p-6 group transition-all duration-300 ${isCompletedToday ? "border-success/30" : ""}`}
+                  data-habit-id={habit.id}
+                  className={`glass p-6 group transition-all duration-300 ${isCompletedToday ? "border-success/30" : ""} ${highlightedHabitId === habit.id ? "border-primary ring-1 ring-primary/50" : ""}`}
                 >
                   <div className="flex items-center gap-4">
                     <Button
@@ -278,7 +314,7 @@ const Habits = () => {
                         <span className={`text-xs ${isCompletedToday ? "text-success font-medium" : "text-muted-foreground"}`}>
                           {isCompletedToday ? "Done today" : "Due today"}
                         </span>
-                        <HabitStreakCalendar streak={streak} completedDates={habit.completedDates} createdAt={(habit as any).createdAt} />
+                        <HabitStreakCalendar streak={streak} completedDates={habit.completedDates} createdAt={habit.createdAt} />
                       </div>
                       
                       {/* Per-habit reminder — collapsible */}

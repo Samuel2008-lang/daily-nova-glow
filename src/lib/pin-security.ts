@@ -2,6 +2,8 @@ const APP_PIN_KEY = "dailynova_app_pin";
 const PIN_FORMAT = "pbkdf2-sha256";
 const PIN_ITERATIONS = 600_000;
 const PIN_LENGTH = 4;
+const FAILED_ATTEMPTS_KEY = "dailynova_pin_failed_attempts";
+const LOCKED_UNTIL_KEY = "dailynova_pin_locked_until";
 const encoder = new TextEncoder();
 
 interface PinRecord {
@@ -47,16 +49,59 @@ const getCrypto = (): Crypto => {
   return globalThis.crypto;
 };
 
-export const hasStoredPin = (key: string): boolean => Boolean(localStorage.getItem(key));
+export const getPinLockoutRemainingMs = (now = Date.now()): number => {
+  try {
+    const lockedUntil = Number.parseInt(localStorage.getItem(LOCKED_UNTIL_KEY) || "0", 10);
+    return Number.isFinite(lockedUntil) ? Math.max(0, lockedUntil - now) : 0;
+  } catch {
+    return 0;
+  }
+};
+
+export const recordFailedPinAttempt = (now = Date.now()): number => {
+  try {
+    const previous = Number.parseInt(localStorage.getItem(FAILED_ATTEMPTS_KEY) || "0", 10);
+    const attempts = (Number.isFinite(previous) ? previous : 0) + 1;
+    localStorage.setItem(FAILED_ATTEMPTS_KEY, String(attempts));
+    if (attempts >= 5 && attempts % 5 === 0) {
+      const lockMinutes = attempts >= 20 ? 15 : attempts >= 15 ? 5 : attempts >= 10 ? 2 : 0.5;
+      const lockedUntil = now + lockMinutes * 60_000;
+      localStorage.setItem(LOCKED_UNTIL_KEY, String(lockedUntil));
+      return lockedUntil - now;
+    }
+  } catch {
+    // PIN verification remains available if attempt tracking cannot be persisted.
+  }
+  return getPinLockoutRemainingMs(now);
+};
+
+export const clearPinLockout = (): void => {
+  try {
+    localStorage.removeItem(FAILED_ATTEMPTS_KEY);
+    localStorage.removeItem(LOCKED_UNTIL_KEY);
+  } catch {
+    // A successful PIN check should not fail just because the counter cannot clear.
+  }
+};
+
+export const hasStoredPin = (key: string): boolean => {
+  try {
+    return Boolean(localStorage.getItem(key));
+  } catch {
+    return false;
+  }
+};
 
 export const savePin = async (key: string, pin: string): Promise<void> => {
   if (!new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin)) throw new Error("PIN must contain four digits.");
   const salt = getCrypto().getRandomValues(new Uint8Array(16));
   const digest = await derivePinDigest(pin, salt);
-  localStorage.setItem(key, `${PIN_FORMAT}$${PIN_ITERATIONS}$${bytesToHex(salt)}$${digest}`);
+  localStorage.setItem(key, [PIN_FORMAT, String(PIN_ITERATIONS), bytesToHex(salt), digest].join("$"));
+  clearPinLockout();
 };
 
 export const verifyPin = async (pinKey: string, enteredPin: string): Promise<boolean> => {
+  if (getPinLockoutRemainingMs() > 0) return false;
   if (!new RegExp(`^\\d{${PIN_LENGTH}}$`).test(enteredPin)) return false;
 
   const storedValue = localStorage.getItem(pinKey);
@@ -65,7 +110,12 @@ export const verifyPin = async (pinKey: string, enteredPin: string): Promise<boo
   if (!selectedValue) return false;
 
   const record = parsePinRecord(selectedValue);
-  if (record) return (await derivePinDigest(enteredPin, record.salt)) === record.digest;
+  if (record) {
+    const valid = (await derivePinDigest(enteredPin, record.salt)) === record.digest;
+    if (valid) clearPinLockout();
+    else recordFailedPinAttempt();
+    return valid;
+  }
 
   // Upgrade previously saved four-digit PINs the first time they are entered correctly.
   if (/^\d{4}$/.test(selectedValue) && selectedValue === enteredPin) {
@@ -74,7 +124,9 @@ export const verifyPin = async (pinKey: string, enteredPin: string): Promise<boo
     } catch {
       // A verified legacy PIN remains usable if storage cannot fit the upgraded record.
     }
+    clearPinLockout();
     return true;
   }
+  recordFailedPinAttempt();
   return false;
 };

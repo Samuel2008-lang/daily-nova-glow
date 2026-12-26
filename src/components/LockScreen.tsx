@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Lock, Delete, Fingerprint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { biometricService } from "@/lib/biometric";
 import { haptics } from "@/lib/haptics";
-import { verifyPin } from "@/lib/pin-security";
+import { getPinLockoutRemainingMs, verifyPin } from "@/lib/pin-security";
 
 interface LockScreenProps {
   onUnlock: () => void;
@@ -14,27 +14,36 @@ interface LockScreenProps {
 const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN" }: LockScreenProps) => {
   const [pin, setPin] = useState("");
   const [error, setError] = useState(false);
+  const [lockoutRemaining, setLockoutRemaining] = useState(() => getPinLockoutRemainingMs());
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const biometricEnabled = localStorage.getItem("dailynova_biometric_enabled") === "true";
 
   useEffect(() => {
-    if (biometricEnabled) {
-      biometricService.isAvailable().then((result) => {
-        setBiometricAvailable(result.available);
-        if (result.available) {
-          handleBiometric();
-        }
-      });
-    }
+    const timer = window.setInterval(() => setLockoutRemaining(getPinLockoutRemainingMs()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
-  const handleBiometric = async () => {
+  const handleBiometric = useCallback(async () => {
     const success = await biometricService.authenticate();
     if (success) onUnlock();
-  };
+  }, [onUnlock]);
+
+  useEffect(() => {
+    if (!biometricEnabled) return;
+    let active = true;
+    biometricService.isAvailable().then((result) => {
+      if (!active) return;
+      setBiometricAvailable(result.available);
+      if (result.available) void handleBiometric();
+    }).catch((error) => {
+      console.error("Biometric availability check failed:", error);
+      if (active) setBiometricAvailable(false);
+    });
+    return () => { active = false; };
+  }, [biometricEnabled, handleBiometric]);
 
   const handleDigit = (digit: string) => {
-    if (pin.length >= 4) return;
+    if (pin.length >= 4 || getPinLockoutRemainingMs() > 0) return;
     haptics.light();
     const newPin = pin + digit;
     setPin(newPin);
@@ -49,6 +58,7 @@ const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN
           return;
         }
         haptics.error();
+        setLockoutRemaining(getPinLockoutRemainingMs());
         setError(true);
         setTimeout(() => {
           setPin("");
@@ -56,6 +66,7 @@ const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN
         }, 800);
       }).catch(() => {
         haptics.error();
+        setLockoutRemaining(getPinLockoutRemainingMs());
         setError(true);
         setTimeout(() => {
           setPin("");
@@ -94,8 +105,12 @@ const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN
 
         <div className="flex gap-4 mb-4">{dots}</div>
 
-        {error && (
-          <p className="text-destructive text-sm -mt-2">Wrong PIN</p>
+        {(error || lockoutRemaining > 0) && (
+          <p className="text-destructive text-sm -mt-2" role="status">
+            {lockoutRemaining > 0
+              ? `Too many attempts. Try again in ${Math.ceil(lockoutRemaining / 1000)} seconds.`
+              : "Wrong PIN"}
+          </p>
         )}
 
         <div className="grid grid-cols-3 gap-4">
@@ -108,6 +123,7 @@ const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN
                   variant="ghost"
                   className="w-16 h-16 rounded-full text-muted-foreground"
                   onClick={handleDelete}
+                  disabled={lockoutRemaining > 0}
                 >
                   <Delete className="w-6 h-6" />
                 </Button>
@@ -117,6 +133,7 @@ const LockScreen = ({ onUnlock, pinKey = "dailynova_app_pin", title = "Enter PIN
                 key={i}
                 className="w-16 h-16 rounded-full text-xl font-semibold glass border border-border/50 text-foreground active:bg-primary active:text-primary-foreground active:scale-95 transition-transform duration-75"
                 onClick={() => handleDigit(d)}
+                disabled={lockoutRemaining > 0}
               >
                 {d}
               </button>

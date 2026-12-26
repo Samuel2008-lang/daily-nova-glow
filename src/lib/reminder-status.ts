@@ -45,3 +45,29 @@ export const EARLY_REMINDER_OPTIONS: { value: number; label: string }[] = [
 ];
 
 export const SNOOZE_OPTIONS = [5, 10, 15, 30];
+
+/** Count badges are intentionally hidden when their count is zero. */
+export const shouldShowReminderCount = (count: number): boolean => count > 0;
+
+export type ReminderNavigationTarget = {
+  tab: "today" | "upcoming" | "attention" | "done";
+  attentionFilter: "all" | "missed" | "paused" | "unscheduled";
+};
+
+/** Maps a reminder deep link to its dashboard tab and Attention filter. */
+export const getReminderNavigationTarget = (
+  task: Task,
+  now: Date = new Date(),
+): ReminderNavigationTarget => {
+  const bucket = getReminderBucket(task, now);
+  if (bucket === "today" || bucket === "upcoming") {
+    return { tab: bucket, attentionFilter: "all" };
+  }
+  if (bucket === "completed") {
+    return { tab: "done", attentionFilter: "all" };
+  }
+  return {
+    tab: "attention",
+    attentionFilter: bucket === "disabled" ? "paused" : bucket === "nodate" ? "unscheduled" : "missed",
+  };
+};

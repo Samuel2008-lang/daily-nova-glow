@@ -24,7 +24,7 @@ All colors MUST be HSL.
     --secondary-foreground: 240 10% 3.9%;
 
     --muted: 240 5% 20%;
-    --muted-foreground: 210 40% 70%;
+    --muted-foreground: 210 40% 74%;
 
     --accent: 330 100% 70%;
     --accent-foreground: 240 10% 3.9%;
@@ -32,8 +32,8 @@ All colors MUST be HSL.
     --success: 142 76% 60%;
     --success-foreground: 240 10% 3.9%;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 100% 95%;
+    --destructive: 0 84% 50%;
+    --destructive-foreground: 0 0% 100%;
 
     --border: 240 8% 15%;
     --input: 240 8% 15%;
@@ -67,12 +67,16 @@ All colors MUST be HSL.
     tap-highlight-color: transparent;
   }
 
-  button:focus, button:active,
-  [role="button"]:focus, [role="button"]:active,
-  a:focus, a:active {
-    outline: none !important;
-    box-shadow: none !important;
-    -webkit-tap-highlight-color: transparent !important;
+  button:focus:not(:focus-visible),
+  [role="button"]:focus:not(:focus-visible),
+  a:focus:not(:focus-visible) {
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(button, a, [role="button"], input, textarea, select, [contenteditable="true"]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
   }
 
   body {
@@ -83,27 +87,11 @@ All colors MUST be HSL.
     min-height: 100vh;
   }
 
-  input:focus, input:focus-visible,
-  textarea:focus, textarea:focus-visible,
-  select:focus, select:focus-visible,
-  [contenteditable="true"]:focus, [contenteditable="true"]:focus-visible {
-    outline: none !important;
-    box-shadow: none !important;
-    border-color: hsl(var(--border)) !important;
-    --tw-ring-shadow: 0 0 #0000 !important;
-    --tw-ring-offset-shadow: 0 0 #0000 !important;
-  }
-
-  button:focus, button:active {
-    outline: none !important;
-    box-shadow: none !important;
-  }
-
-  button:focus:not(:focus-visible),
-  a:focus:not(:focus-visible),
-  [role="button"]:focus:not(:focus-visible) {
-    outline: none !important;
-    box-shadow: none !important;
+  input:focus:not(:focus-visible),
+  textarea:focus:not(:focus-visible),
+  select:focus:not(:focus-visible),
+  [contenteditable="true"]:focus:not(:focus-visible) {
+    outline: none;
   }
 
   /* On touch devices, neutralize sticky :hover/focus visuals that linger after tap in webviews. */
@@ -129,15 +117,9 @@ All colors MUST be HSL.
       color: inherit !important;
     }
 
-    button:focus, button:focus-visible,
-    a:focus, a:focus-visible,
-    [role="button"]:focus, [role="button"]:focus-visible,
-    [data-radix-collection-item]:focus,
-    [data-state]:focus {
-      outline: none !important;
-      box-shadow: none !important;
-      --tw-ring-shadow: 0 0 #0000 !important;
-      --tw-ring-offset-shadow: 0 0 #0000 !important;
+    :where(button, a, [role="button"], input, textarea, select, [contenteditable="true"]):focus-visible {
+      outline: 2px solid hsl(var(--ring));
+      outline-offset: 3px;
     }
   }
 

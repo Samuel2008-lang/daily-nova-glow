@@ -8,7 +8,9 @@ export const recordingState = {
     isRecording = v;
     try {
       window.dispatchEvent(new CustomEvent("dn-recording-change", { detail: v }));
-    } catch {}
+    } catch {
+      // The recording flag remains updated even when window events are unavailable.
+    }
   },
   isActive() {
     return isRecording;

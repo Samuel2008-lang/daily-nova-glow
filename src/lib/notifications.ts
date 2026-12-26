@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import type { ReminderSound } from "@/lib/storage";
+import { storage, type ReminderSound } from "@/lib/storage";
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -230,7 +230,7 @@ export const notificationService = {
             lights: true,
             lightColor: "#ff69b4",
             sound: soundFileFor(sound),
-          } as any);
+          } as unknown as Parameters<typeof LocalNotifications.createChannel>[0]);
 
           await LocalNotifications.createChannel?.({
             id: channelForAlert("medium", sound, vibrationEnabled),
@@ -242,7 +242,7 @@ export const notificationService = {
             lights: true,
             lightColor: "#ff69b4",
             sound: soundFileFor(sound),
-          } as any);
+          } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
 
           await LocalNotifications.createChannel?.({
             id: channelForAlert("strong", sound, vibrationEnabled),
@@ -254,7 +254,7 @@ export const notificationService = {
             lights: true,
             lightColor: "#ff69b4",
             sound: soundFileFor(sound),
-          } as any);
+          } as unknown as Parameters<typeof LocalNotifications.createChannel>[0]);
         }
       }
     } catch (err) {
@@ -267,7 +267,7 @@ export const notificationService = {
     try {
       const ids = Array.from({ length: 500 }, (_, i) => ({ id: id + i }));
       await LocalNotifications.cancel({ notifications: ids });
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: ids } as any);
+      await LocalNotifications.removeDeliveredNotifications?.({ notifications: ids } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
     } catch (err) {
       console.error("Failed to cancel notification:", err);
     }
@@ -276,8 +276,10 @@ export const notificationService = {
   async clearVisibleNotification(id: number) {
     if (!isNative) return;
     try {
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as any);
-    } catch {}
+      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
+    } catch (error) {
+      console.error("Failed to clear visible notification:", error);
+    }
   },
 
   async cancelAll() {
@@ -344,9 +346,8 @@ export const notificationService = {
 
   async cancelAllHabitReminders() {
     if (!isNative) return;
-    const habits = JSON.parse(localStorage.getItem("dailynova_habits") || "[]") as { id?: string }[];
-    for (const habit of habits) {
-      if (habit.id) await this.cancelHabitReminder(habit.id);
+    for (const habit of storage.getHabits()) {
+      await this.cancelHabitReminder(habit.id);
     }
   },
 
@@ -357,13 +358,19 @@ export const notificationService = {
   async ensureExactAlarms() {
     if (!isNative) return;
     try {
-      const check = await (LocalNotifications as any).checkExactNotificationSetting?.();
+      const exactAlarmNotifications = LocalNotifications as typeof LocalNotifications & {
+        checkExactNotificationSetting?: () => Promise<{ exact_alarm?: string }>;
+        changeExactNotificationSetting?: () => Promise<void>;
+      };
+      const check = await exactAlarmNotifications.checkExactNotificationSetting?.();
       if (check && check.exact_alarm !== "granted") {
         if (localStorage.getItem("dailynova_exact_alarm_asked") === "true") return;
         localStorage.setItem("dailynova_exact_alarm_asked", "true");
-        await (LocalNotifications as any).changeExactNotificationSetting?.();
+        await exactAlarmNotifications.changeExactNotificationSetting?.();
       }
-    } catch {}
+    } catch (error) {
+      console.error("Notification cleanup failed:", error);
+    }
   },
 
   async setupDailyReminders() {

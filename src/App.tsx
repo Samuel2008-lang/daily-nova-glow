@@ -1,9 +1,10 @@
 import { useState, useEffect, lazy, Suspense } from "react";
+import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 const Notes = lazy(() => import("./pages/Notes"));
 const Tasks = lazy(() => import("./pages/Tasks"));
@@ -11,13 +12,36 @@ const Habits = lazy(() => import("./pages/Habits"));
 const Diary = lazy(() => import("./pages/Diary"));
 const Journal = lazy(() => import("./pages/Journal"));
 const Quotes = lazy(() => import("./pages/Quotes"));
-const Premium = lazy(() => import("./pages/Premium"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Timeline = lazy(() => import("./pages/Timeline"));
-const Feedback = lazy(() => import("./pages/Feedback"));
 const Tags = lazy(() => import("./pages/Tags"));
+const Search = lazy(() => import("./pages/Search"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const DeveloperDiagnostics = lazy(() => import("./pages/DeveloperDiagnostics"));
 import NotFound from "./pages/NotFound";
+
+const prefetchCoreRoutes = () => {
+  void import("./pages/Notes");
+  void import("./pages/Tasks");
+  void import("./pages/Habits");
+  void import("./pages/Diary");
+  void import("./pages/Journal");
+  void import("./pages/Quotes");
+  void import("./pages/Settings");
+  void import("./pages/Timeline");
+  void import("./pages/Tags");
+  void import("./pages/Search");
+};
+
+if (typeof window !== "undefined") {
+  if ("requestIdleCallback" in window) {
+    (window as Window & { requestIdleCallback: (cb: () => void, options?: { timeout: number }) => number })
+      .requestIdleCallback(prefetchCoreRoutes, { timeout: 3000 });
+  } else {
+    window.setTimeout(prefetchCoreRoutes, 1500);
+  }
+}
+
 import Navigation from "./components/Navigation";
 import QuickCapture from "./components/QuickCapture";
 import DailyReset from "./components/DailyReset";
@@ -26,7 +50,8 @@ import SplashScreen from "./components/SplashScreen";
 import WelcomeScreen from "./components/WelcomeScreen";
 import LockScreen from "./components/LockScreen";
 import PinGate from "./components/PinGate";
-import { storage } from "./lib/storage";
+import { storage, STORAGE_ISSUE_EVENT, type StorageIssue } from "./lib/storage";
+import { useToast } from "./hooks/use-toast";
 import { notificationService } from "./lib/notifications";
 import { rescheduleAllTaskNotifications } from "./lib/task-reminders";
 import { completeReminder, snoozeReminder } from "./lib/reminder-actions";
@@ -34,13 +59,37 @@ import type { ReminderActionPayload } from "./lib/reminder-actions";
 import { Button } from "./components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
 import FormatPickerHost from "./components/FormatPicker";
-import { AlarmClock, BellRing, Bell, CalendarDays, Clock3 } from "lucide-react";
+import { AlarmClock, BellRing, Bell, CalendarDays, Clock3, Mic, MicOff } from "lucide-react";
 import { playSound, startVibration, stopVibration } from "./lib/alarm-audio";
 import { plainText } from "./lib/rich-text";
 import { SNOOZE_OPTIONS } from "./lib/reminder-status";
 import { hasStoredPin } from "./lib/pin-security";
+import { isNddExclusiveModeActive, NDD_SESSION_CHANGE_EVENT } from "./lib/ndd/session-store";
+import type { NddGuidedPrompt, NddGuidedResponse } from "./lib/ndd/guided-checks";
 
 const queryClient = new QueryClient();
+
+const StorageIssueNotifier = () => {
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const handleIssue = (event: Event) => {
+      const issue = (event as CustomEvent<StorageIssue>).detail;
+      const isWrite = issue.kind === "write";
+      toast({
+        title: isWrite ? "Changes could not be saved" : "Saved data needs attention",
+        description: isWrite
+          ? "Your device could not save this change. Check available storage and try again. Existing saved data has not been deliberately cleared."
+          : "Some saved information could not be read. The original data has been preserved, and this section may be temporarily read-only until the data is restored.",
+        variant: "destructive",
+      });
+    };
+    window.addEventListener(STORAGE_ISSUE_EVENT, handleIssue);
+    return () => window.removeEventListener(STORAGE_ISSUE_EVENT, handleIssue);
+  }, [toast]);
+
+  return null;
+};
 
 const NotificationRouter = () => {
   const navigate = useNavigate();
@@ -98,7 +147,9 @@ const NotificationRouter = () => {
             }));
           }
         });
-      } catch {}
+      } catch (error) {
+        console.error("Failed to register notification listeners:", error);
+      }
     })();
     return () => {
       handle?.remove();
@@ -106,6 +157,173 @@ const NotificationRouter = () => {
     };
   }, [navigate]);
   return null;
+};
+
+const NddGuidedCheckOverlay = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [prompt, setPrompt] = useState<NddGuidedPrompt | null>(null);
+  const [feedback, setFeedback] = useState("");
+  const [promptHidden, setPromptHidden] = useState(false);
+  const [promptRoute, setPromptRoute] = useState("/__developer/notes-sandbox");
+  const speech = useSpeechRecognition({
+    onResult: (transcript) => setFeedback((current) => [current.trim(), transcript.trim()].filter(Boolean).join(" ")),
+  });
+  useEffect(() => {
+    const onRequest = (event: Event) => {
+      const next = (event as CustomEvent<NddGuidedPrompt>).detail;
+      if (!next?.requestId) return;
+      setFeedback("");
+      setPromptRoute(window.location.pathname);
+      setPromptHidden(false);
+      setPrompt(next);
+    };
+    window.addEventListener("dailynova:ndd-guided-request", onRequest);
+    return () => window.removeEventListener("dailynova:ndd-guided-request", onRequest);
+  }, []);
+  useEffect(() => {
+    if (!prompt) return;
+    if (location.pathname === promptRoute) {
+      setPromptHidden(false);
+    } else if (location.pathname === "/__developer/diagnostics") {
+      // Browser Back from a guided feature screen should pause, not strand the
+      // user on the runner while the prompt is still waiting for an answer.
+      window.dispatchEvent(new Event("dailynova:ndd-pause-session"));
+      setPromptHidden(true);
+    } else if (!location.pathname.startsWith("/__developer/")) {
+      setPromptHidden(true);
+    }
+  }, [location.pathname, prompt?.requestId, promptRoute]);
+  const submit = (outcome: NddGuidedResponse["outcome"]) => {
+    if (!prompt) return;
+    if (speech.isListening) speech.stopListening();
+    window.dispatchEvent(new CustomEvent<NddGuidedResponse>("dailynova:ndd-guided-response", {
+      detail: { requestId: prompt.requestId, outcome, feedback: feedback.trim().slice(0, 180) },
+    }));
+    setPrompt(null);
+    setPromptHidden(false);
+    setFeedback("");
+  };
+  const pauseAndLeave = () => {
+    if (speech.isListening) speech.stopListening();
+    window.dispatchEvent(new Event("dailynova:ndd-pause-session"));
+    setPromptHidden(true);
+  };
+  if (!prompt || import.meta.env.MODE !== "development") return null;
+  if (promptHidden) return (
+    <Button className="fixed bottom-20 right-4 z-[260] shadow-xl" onClick={() => {
+      navigate(promptRoute);
+      window.dispatchEvent(new Event("dailynova:ndd-resume-session"));
+      setPromptHidden(false);
+    }}>Resume pending NDD check</Button>
+  );
+  return (
+    <section role="dialog" aria-modal="true" aria-labelledby="ndd-guided-title"
+      className="fixed inset-x-3 bottom-3 z-[250] mx-auto max-h-[78dvh] max-w-xl overflow-y-auto rounded-2xl border border-primary/40 bg-background p-4 shadow-2xl">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-primary">NDD guided check · {prompt.testId}</span>
+        <span className="rounded-full bg-primary/10 px-2 py-1 text-xs">{prompt.screen}</span>
+      </div>
+      <h2 id="ndd-guided-title" className="text-lg font-semibold">{prompt.title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Follow these steps, then report what happened. You can pause and leave without losing this question.</p>
+      <ol className="my-3 list-decimal space-y-2 pl-5 text-sm">{prompt.instructions.map((instruction, index) => <li key={index}>{instruction}</li>)}</ol>
+      <div className="rounded-lg bg-muted/50 p-3 text-sm"><strong>What NDD expects:</strong> {prompt.expected}</div>
+      <label className="mt-3 block text-sm font-medium" htmlFor="ndd-guided-feedback">Your observation / feedback (optional)</label>
+      <textarea id="ndd-guided-feedback" value={feedback} onChange={(event) => setFeedback(event.target.value)}
+        maxLength={180} rows={2} placeholder="Tell NDD what happened or what needs improvement…"
+        className="mt-1 w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm" />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" disabled={!speech.isSupported || speech.isProcessing} onClick={() => {
+          if (speech.isListening) speech.stopListening(); else void speech.startListening();
+        }}>
+          {speech.isListening ? <MicOff className="mr-2 h-4 w-4" /> : <Mic className="mr-2 h-4 w-4" />}
+          {speech.isListening ? "Stop dictation" : speech.isProcessing ? "Processing voice…" : "Dictate feedback"}
+        </Button>
+        {!speech.isSupported && <span className="text-xs text-muted-foreground">Voice feedback is unavailable in this browser; you can type instead.</span>}
+      </div>
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <Button disabled={speech.isListening || speech.isProcessing} onClick={() => submit("PASS")}>It worked</Button>
+        <Button variant="destructive" disabled={speech.isListening || speech.isProcessing} onClick={() => submit("FAIL")}>It didn't work</Button>
+        <Button variant="outline" disabled={speech.isListening || speech.isProcessing} onClick={() => submit("SKIPPED")}>Can't complete</Button>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Your answer is recorded as user-reported evidence, not independent browser proof.</p>
+        <Button type="button" size="sm" variant="ghost" onClick={pauseAndLeave}>Pause &amp; leave testing</Button>
+      </div>
+    </section>
+  );
+};
+const NddExclusiveRouteGuard = ({ active }: { active: boolean }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // All NDD route changes use this single React Router bridge. This keeps
+  // forward navigation and the return to Diagnostics on the same code path.
+  useEffect(() => {
+    const navigateToNddRoute = (event: Event) => {
+      const path = (event as CustomEvent<{ path?: string }>).detail?.path;
+      const allowedRoutes = [
+        "/__developer/diagnostics",
+        "/__developer/habits-sandbox",
+        "/__developer/tasks-sandbox",
+        "/__developer/notes-sandbox",
+        "/__developer/diary-sandbox",
+        "/__developer/journal-sandbox",
+      ];
+      if (typeof path === "string" && allowedRoutes.includes(path)) {
+        navigate(path, { replace: path === "/__developer/diagnostics" });
+      }
+    };
+    window.addEventListener("dailynova:ndd-navigate", navigateToNddRoute);
+    return () => window.removeEventListener("dailynova:ndd-navigate", navigateToNddRoute);
+  }, [navigate]);
+
+  useEffect(() => {
+    const allowedRoutes = ["/__developer/diagnostics", "/__developer/habits-sandbox", "/__developer/tasks-sandbox", "/__developer/notes-sandbox", "/__developer/diary-sandbox", "/__developer/journal-sandbox"];
+    if (active && !allowedRoutes.includes(location.pathname)) {
+      window.dispatchEvent(new Event("dailynova:ndd-pause-session"));
+    }
+  }, [active, location.pathname]);
+  return null;
+};
+
+// Keep one diagnostics instance mounted across every NDD route transition.
+// The runner owns in-memory execution state and callbacks; unmounting it when
+// the visible feature sandbox changes routes can detach the UI from that run.
+const NddDiagnosticsHost = () => {
+  const location = useLocation();
+  const [hasMounted, setHasMounted] = useState(() => location.pathname.startsWith("/__developer/"));
+  useEffect(() => {
+    if (location.pathname.startsWith("/__developer/")) setHasMounted(true);
+  }, [location.pathname]);
+  if (import.meta.env.MODE !== "development" || !hasMounted) return null;
+  const isDiagnosticsRoute = location.pathname === "/__developer/diagnostics";
+  return (
+    <div style={!isDiagnosticsRoute ? { display: "none" } : undefined} aria-hidden={!isDiagnosticsRoute}>
+      <DeveloperDiagnostics />
+    </div>
+  );
+};
+const AppChrome = ({ nddExclusive }: { nddExclusive: boolean }) => {
+  const location = useLocation();
+  if (nddExclusive) return null;
+
+  // Developer sandboxes must remain isolated from normal-app prompts and
+  // productivity flows. Daily Reset is a full-screen modal that can otherwise
+  // cover the sandbox controls during automated or supervised NDD checks.
+  const isDeveloperRoute = location.pathname.startsWith("/__developer/");
+
+  return (
+    <>
+      <FormatPickerHost />
+      <Navigation />
+      <NotificationRouter />
+      <FullScreenReminderOverlay />
+      <InterstitialAdManager />
+      <QuickCapture />
+      {!isDeveloperRoute && <DailyReset />}
+    </>
+  );
 };
 
 const FullScreenReminderOverlay = () => {
@@ -127,7 +345,7 @@ const FullScreenReminderOverlay = () => {
     if (!reminder) return;
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
-  }, [reminder?.taskId, reminder?.visibleId]);
+  }, [reminder]);
 
   useEffect(() => {
     if (!reminder || reminder.alertLevel !== "strong") return;
@@ -137,7 +355,7 @@ const FullScreenReminderOverlay = () => {
       stopAlarm();
       stopVibration();
     };
-  }, [reminder?.taskId, reminder?.visibleId, reminder?.alertLevel, reminder?.notificationSound, reminder?.vibrationEnabled]);
+  }, [reminder]);
 
   if (!reminder) return null;
 
@@ -194,12 +412,26 @@ const App = () => {
   // Splash is session-scoped; app unlock remains in memory and resets on page reload.
   const [showSplash, setShowSplash] = useState(() => sessionStorage.getItem("dailynova_splash_shown") !== "true");
   const [showWelcome, setShowWelcome] = useState(false);
+  const [nddExclusive, setNddExclusive] = useState(() => isNddExclusiveModeActive());
   const [isLocked, setIsLocked] = useState(() => {
     const lockEnabled = localStorage.getItem("dailynova_lock_enabled") === "true";
     return hasStoredPin("dailynova_app_pin") && lockEnabled;
   });
 
   useEffect(() => {
+    const refreshNddLock = () => setNddExclusive(isNddExclusiveModeActive());
+    window.addEventListener(NDD_SESSION_CHANGE_EVENT, refreshNddLock);
+    window.addEventListener("storage", refreshNddLock);
+    return () => {
+      window.removeEventListener(NDD_SESSION_CHANGE_EVENT, refreshNddLock);
+      window.removeEventListener("storage", refreshNddLock);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Developer diagnostics and the isolated Tasks sandbox must not trigger
+    // normal-app reminder reads, scheduling, geofences or widget synchronization.
+    if (window.location.pathname.startsWith("/__developer/")) return;
     if (storage.isFirstLaunch()) setShowWelcome(true);
     notificationService.setupDailyReminders();
     rescheduleAllTaskNotifications();
@@ -257,29 +489,36 @@ const App = () => {
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <StorageIssueNotifier />
         <BrowserRouter>
-            <FormatPickerHost />
-          <Navigation />
-          <NotificationRouter />
-          <FullScreenReminderOverlay />
-          <InterstitialAdManager />
-          <QuickCapture />
-          <DailyReset />
-           <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
+          <NddExclusiveRouteGuard active={nddExclusive} />
+          <AppChrome nddExclusive={nddExclusive} />
+          {/* Keep the lazy-loaded diagnostics controller in its own Suspense
+              boundary so lazy feature routes cannot hide/unmount the runner. */}
+          <Suspense fallback={null}>
+            <NddDiagnosticsHost />
+          </Suspense>
+          <NddGuidedCheckOverlay />
+          <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
            <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/notes" element={<Notes />} />
             <Route path="/tasks" element={<Tasks />} />
+            {import.meta.env.MODE === "development" && <Route path="/__developer/tasks-sandbox" element={<Tasks nddSandbox />} />}
+            {import.meta.env.MODE === "development" && <Route path="/__developer/habits-sandbox" element={<Habits nddSandbox />} />}
+            {import.meta.env.MODE === "development" && <Route path="/__developer/notes-sandbox" element={<Notes nddSandbox />} />}
+            {import.meta.env.MODE === "development" && <Route path="/__developer/diary-sandbox" element={<Diary nddSandbox />} />}
+            {import.meta.env.MODE === "development" && <Route path="/__developer/journal-sandbox" element={<Journal nddSandbox />} />}
             <Route path="/habits" element={<Habits />} />
             <Route path="/timeline" element={<Timeline />} />
             <Route path="/diary" element={<PinGate storageKey="dailynova_diary_lock" pinKey="dailynova_diary_pin" title="Unlock Diary"><Diary /></PinGate>} />
             <Route path="/journal" element={<PinGate storageKey="dailynova_journal_lock" pinKey="dailynova_journal_pin" title="Unlock Journal"><Journal /></PinGate>} />
             <Route path="/quotes" element={<Quotes />} />
-            <Route path="/premium" element={<Premium />} />
             <Route path="/settings" element={<Settings />} />
-            <Route path="/feedback" element={<Feedback />} />
             <Route path="/tags" element={<Tags />} />
+            <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            {import.meta.env.MODE === "development" && <Route path="/__developer/diagnostics" element={null} />}
             <Route path="*" element={<NotFound />} />
           </Routes>
            </Suspense>

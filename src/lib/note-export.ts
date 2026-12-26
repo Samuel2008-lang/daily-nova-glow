@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 import { Filesystem, Directory } from "@capacitor/filesystem";
+import { createPdfBlob } from "@/lib/data-export";
 
 export type NoteExportFormat = "pdf" | "text" | "image";
 
@@ -27,30 +28,7 @@ const blobToBase64 = (blob: Blob): Promise<string> => new Promise((resolve, reje
 
 const makeTextBlob = (note: NoteExportData) => new Blob([textContent(note)], { type: "text/plain;charset=utf-8" });
 
-const makePdfBlob = (note: NoteExportData) => {
-  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
-  const lines = textContent(note).split(/\n/).flatMap((line) => {
-    const chunks: string[] = [];
-    for (let i = 0; i < line.length; i += 74) chunks.push(line.slice(i, i + 74));
-    return chunks.length ? chunks : [""];
-  }).slice(0, 46);
-  // 50pt top padding (y=730 on a 792pt page) so the title is never cut off;
-  // 46 lines * 15pt leading = 690pt, which fits within the page.
-  const stream = [`BT`, `/F1 16 Tf`, `50 730 Td`, `15 TL`, ...lines.map((l) => `(${esc(l)}) Tj T*`), `ET`].join("\n");
-  const objects = [
-    `1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj`,
-    `2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj`,
-    `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj`,
-    `4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj`,
-    `5 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj`,
-  ];
-  let pdf = "%PDF-1.4\n";
-  const offsets = [0];
-  for (const obj of objects) { offsets.push(pdf.length); pdf += obj + "\n"; }
-  const xref = pdf.length;
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n` + offsets.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n `).join("\n") + `\ntrailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  return new Blob([pdf], { type: "application/pdf" });
-};
+const makePdfBlob = (note: NoteExportData) => createPdfBlob(textContent(note));
 
 const makeImageBlob = async (note: NoteExportData): Promise<Blob> => {
   const canvas = document.createElement("canvas");

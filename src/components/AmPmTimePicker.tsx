@@ -52,7 +52,7 @@ export const AmPmTimePicker = ({ hour, minute, onTimeChange, className }: AmPmTi
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => (
+          {Array.from({ length: 60 }, (_, m) => m).map((m) => (
             <SelectItem key={m} value={String(m)} className="text-xs">{String(m).padStart(2, "0")}</SelectItem>
           ))}
         </SelectContent>

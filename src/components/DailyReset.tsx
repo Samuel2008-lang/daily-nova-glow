@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { storage } from "@/lib/storage";
 import { Moon, X, ChevronRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +14,15 @@ interface ResetData {
   improve: string;
   tomorrow: string;
 }
+
+const isResetData = (value: unknown): value is ResetData => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return typeof record.date === "string" &&
+    typeof record.wentWell === "string" &&
+    typeof record.improve === "string" &&
+    typeof record.tomorrow === "string";
+};
 
 const DailyReset = () => {
   const [isVisible, setIsVisible] = useState(false);
@@ -33,22 +43,30 @@ const DailyReset = () => {
     if (hour < 20) return;
 
     const today = now.toDateString();
-    const dismissed = localStorage.getItem(RESET_DISMISSED_KEY);
-    const existing = localStorage.getItem(RESET_KEY);
+    let dismissed: string | null;
+    try {
+      dismissed = localStorage.getItem(RESET_DISMISSED_KEY);
+    } catch {
+      console.warn("Daily Reset could not read its saved settings.");
+      return;
+    }
+    const existing = storage.getJsonValue(RESET_KEY, isResetData, null);
+    if (storage.hasReadIssue(RESET_KEY)) return;
 
     if (dismissed === today) return;
-    if (existing) {
-      const data: ResetData = JSON.parse(existing);
-      if (data.date === today) return;
-    }
+    if (existing?.date === today) return;
 
     // Show after a short delay
     setTimeout(() => setIsVisible(true), 2000);
   };
 
   const handleSkip = () => {
-    localStorage.setItem(RESET_DISMISSED_KEY, new Date().toDateString());
-    setIsVisible(false);
+    try {
+      localStorage.setItem(RESET_DISMISSED_KEY, new Date().toDateString());
+      setIsVisible(false);
+    } catch {
+      console.warn("Daily Reset could not save the dismissal setting.");
+    }
   };
 
   const handleSave = () => {
@@ -58,7 +76,7 @@ const DailyReset = () => {
       improve,
       tomorrow,
     };
-    localStorage.setItem(RESET_KEY, JSON.stringify(data));
+    if (!storage.setJsonValue(RESET_KEY, data, isResetData)) return;
     setIsVisible(false);
   };
 

@@ -17,11 +17,11 @@ serve(async (req) => {
         headers: { "User-Agent": "DailyNova/1.0" },
       });
       if (resp.ok) {
-        const data = await resp.json();
-        if (Array.isArray(data) && data.length > 0 && data[0].q) {
-          const quotes = data.map((q: any) => ({
-            text: q.q,
-            author: q.a || "Unknown",
+        const data: unknown = await resp.json();
+        if (Array.isArray(data) && data.length > 0 && typeof data[0]?.q === "string") {
+          const quotes = data.map((item: { q: string; a?: string }) => ({
+            text: item.q,
+            author: item.a || "Unknown",
           }));
           return new Response(JSON.stringify({ quotes }), {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
