@@ -5,6 +5,7 @@ import {
   isNddSuiteAuthorized,
   assertNddSuiteAuthorized,
   getNddSuiteLockReason,
+  getNddResultsForNextSuite,
   type NddTestDefinition,
 } from "./test-controller";
 
@@ -237,4 +238,40 @@ describe("NDD execution controller", () => {
       expect(() => assertNddSuiteAuthorized(suite, { phaseOnePassed: true, stage5aPassed: true })).not.toThrow();
     }
   });
+
+  test("carries completed prerequisite results into later suites but starts Run All fresh", () => {
+    const previousResults = [
+      { testId: "WEB-001", outcome: "PASS" },
+      { testId: "VOI-001", outcome: "PASS" },
+      { testId: "GUIDE-001", outcome: "PASS" },
+    ];
+    expect(getNddResultsForNextSuite(
+      "phase-2-original-guided",
+      "completed",
+      previousResults,
+      new Set(["GUIDE-001"]),
+    )).toEqual([
+      { testId: "WEB-001", outcome: "PASS" },
+      { testId: "VOI-001", outcome: "PASS" },
+    ]);
+    expect(getNddResultsForNextSuite(
+      "phase-3-additional-guided",
+      "running",
+      previousResults,
+      new Set(),
+    )).toEqual([]);
+    expect(getNddResultsForNextSuite(
+      "run-all",
+      "completed",
+      previousResults,
+      new Set(),
+    )).toEqual([]);
+    expect(getNddResultsForNextSuite(
+      "phase-1-automated-web",
+      "completed",
+      previousResults,
+      new Set(),
+    )).toEqual([]);
+  });
+
 });

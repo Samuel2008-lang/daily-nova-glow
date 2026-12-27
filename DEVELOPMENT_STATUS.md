@@ -537,3 +537,10 @@ Follow-up on 2026-12-21: visible recording/processing status rows were also adde
 - Fixed the App Open ad flow in `src/hooks/use-admob.ts`: it now uses the plugin's dedicated `loadAppOpen`, `isAppOpenLoaded`, and `showAppOpen` methods rather than routing an App Open unit through the interstitial API. SDK initialization is shared to avoid a startup/action race.
 
 - The checked-in manifest now contains 17 permission declarations from the existing feature list; the script remains idempotent. Validate the generated Android manifest and runtime permission flow on an Android device before release.
+
+
+## 2026-12-27 — Preserve NDD prerequisites between sequential suites
+
+- Fixed a state-continuity defect found during Android-readiness review: starting Phase 2, Phase 3 or Android checks previously created a fresh session that discarded the completed Phase 1 / Stage 5A results. That could make the next suite appear locked again.
+- Completed prerequisite results now carry forward into subsequent individual suites; results belonging to the suite being rerun are filtered out. Phase 1 and Run All still start fresh.
+- Added a unit test for prerequisite-result carry-forward and fresh Run All behaviour. Await the current branch CI result before treating this follow-up as verified.

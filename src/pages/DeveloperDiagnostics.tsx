@@ -27,6 +27,7 @@ import {
   isNddSuiteAuthorized,
   assertNddSuiteAuthorized,
   getNddSuiteLockReason,
+  getNddResultsForNextSuite,
   type NddTestDefinition,
 } from "@/lib/ndd/test-controller";
 import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
@@ -507,19 +508,24 @@ const DeveloperDiagnostics = () => {
     const selectedTests = getNddSuiteTests(suiteId);
     const previousSession = loadNddSession();
     const baseSession = createNddSession(selectedMode);
-    const carryForwardPhaseOne = suiteId === "stage-5a-voice"
-      && previousSession?.suiteId === "phase-1-automated-web"
-      && previousSession.state === "completed";
+    const selectedTestIds = new Set(selectedTests.map((test) => test.id));
+    const carriedResults = getNddResultsForNextSuite(
+      suiteId,
+      previousSession?.state,
+      previousSession?.results ?? [],
+      selectedTestIds,
+    );
+    const carryForwardPrerequisites = carriedResults.length > 0;
     const nextSession: NddSession = {
       ...baseSession,
-      ...(carryForwardPhaseOne && previousSession ? {
+      ...(carryForwardPrerequisites && previousSession ? {
         sessionId: previousSession.sessionId,
         createdAt: previousSession.createdAt,
-        results: previousSession.results,
+        results: carriedResults,
         events: [...previousSession.events, {
           type: "suite-started",
           at: baseSession.createdAt,
-          detail: "Engineering Stage 5A voice/speech verification started after Phase 1 completed.",
+          detail: `NDD suite "${suiteId}" started while preserving completed prerequisite results.`,
         }],
       } : {}),
       suiteId,

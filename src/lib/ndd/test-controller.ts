@@ -400,3 +400,19 @@ export function assertNddSuiteAuthorized(
     throw new Error(`Suite "${suiteId}" is not authorized: ${reason}`);
   }
 }
+
+export function getNddResultsForNextSuite<T extends { testId: string }>(
+  suiteId: string,
+  previousSessionState: string | null | undefined,
+  previousResults: readonly T[],
+  selectedTestIds: ReadonlySet<string>,
+): T[] {
+  if (
+    suiteId === "phase-1-automated-web"
+    || suiteId === "run-all"
+    || previousSessionState !== "completed"
+  ) {
+    return [];
+  }
+  return previousResults.filter((result) => !selectedTestIds.has(result.testId));
+}
