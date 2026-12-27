@@ -509,3 +509,38 @@ New unit tests cover Web Speech changed-index updates, interim-to-final transiti
 - Fixed the App Open ad flow in `src/hooks/use-admob.ts`: it now uses the plugin's dedicated `loadAppOpen`, `isAppOpenLoaded`, and `showAppOpen` methods rather than routing an App Open unit through the interstitial API. SDK initialization is shared to avoid a startup/action race.
 
 - The checked-in manifest now contains 17 permission declarations from the existing feature list; the script remains idempotent. Validate the generated Android manifest and runtime permission flow on an Android device before release.
+
+
+## 2026-12-27 — Android-first APK readiness handoff
+
+Current development branch head at this handoff: `427270e43caf4bb1ef472a07532fbb50e5a5aea6`.
+The final transfer archive was inspected (SHA-256: `384623f248481968aafe78f4ad6f44ff0a4098adf6cbca6e4afbc4e3ccb8f311`). Its staged NDD changes were committed on the development branch; production `main` was not changed.
+
+### Current implementation boundaries
+
+- Engineering Stage 5A voice code exists, including native Capacitor speech recognition, pause/restart handling, transcript assembly and the 49-check voice catalogue. The catalogue contains 45 user-guided observations and four `NOT_APPLICABLE_BY_DESIGN` checks. Actual Android microphone/provider behaviour and speech quality are not accepted until tested on the physical S20 Ultra.
+- Engineering Stage 5B NDD sequencing is implemented on the development branch. Phase 1 unlocks Stage 5A; Stage 5A then unlocks the later guided suites, Android suite and Run All Web. Run All Web excludes the 11 Android-only checks.
+- Completed prerequisite results are now carried into later individual suites so Phase 1 / Stage 5A do not become falsely locked after switching suites. Run All and Phase 1 start fresh.
+- NDD Stage A (the 220 web/voice/methodology checks) is not marked accepted here. The user has explicitly prioritised Android validation over web-preview acceptance; do not spend time on preview acceptance unless asked.
+- NDD Stage B is separate from Engineering Stage 5B. The 11 `AND-001`–`AND-011` definitions currently return `NEEDS_DEVICE_TEST` placeholders. They are not a working Android instrumentation suite.
+- Source audit found no custom NDD foreground service or native NDD notification instrumentation in the Android Java/Kotlin source. `MainActivity` is the standard Capacitor `BridgeActivity`; Local Notifications and Speech Recognition are Capacitor plugins. The planned ongoing NDD notification actions and native observation hooks remain unimplemented.
+
+### Test APK build requirements
+
+NDD diagnostics and the guided-check overlay are development-only (`import.meta.env.MODE === "development"`). A normal production-mode web build hides them. To create a **debug test APK with NDD visible**, build the web assets in development mode before syncing Android:
+
+```bash
+npm ci
+npm run build:dev
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+Expected APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+The Android project uses JDK 21, compile/target SDK 36 and Gradle wrapper 8.14.3. Confirm the matching Android SDK platform/build-tools are installed on the build machine. This environment did not have Android SDK/ADB available, so no APK was built in this session.
+
+### Acceptance boundary
+
+Do not call Engineering Stage 5A, Engineering Stage 5B, NDD Stage A, or NDD Stage B fully accepted solely from source implementation or unit tests. A debug APK is the required test artifact for the physical-device checks; it is not a release APK. Do not merge to `main`, create a release, or publish without separate approval.
