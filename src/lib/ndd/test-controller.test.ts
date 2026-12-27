@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createNddSession } from "./session-store";
-import { NddExecutionController, type NddTestDefinition } from "./test-controller";
+import {
+  NddExecutionController,
+  isNddSuiteAuthorized,
+  assertNddSuiteAuthorized,
+  getNddSuiteLockReason,
+  type NddTestDefinition,
+} from "./test-controller";
 
 const makeTest = (id: string, run?: NddTestDefinition["run"]): NddTestDefinition => ({
   id,
@@ -199,5 +205,36 @@ describe("NDD execution controller", () => {
       ["GUIDE-001", "PASS"],
       ["AND-001", "NEEDS_DEVICE_TEST"],
     ]);
+  });
+
+  test("enforces staged NDD prerequisites (Phase 1 -> Stage 5A -> Remaining Guided / Run All / Android)", () => {
+    // Phase 1 is always authorized
+    expect(isNddSuiteAuthorized("phase-1-automated-web", { phaseOnePassed: false, stage5aPassed: false })).toBe(true);
+    expect(getNddSuiteLockReason("phase-1-automated-web", { phaseOnePassed: false, stage5aPassed: false })).toBeNull();
+
+    // Before Phase 1 passes, Stage 5A and all later suites are locked
+    for (const suite of [
+      "stage-5a-voice",
+      "phase-2-original-guided",
+      "phase-3-additional-guided",
+      "phase-4-android-device",
+      "run-all",
+    ]) {
+      expect(isNddSuiteAuthorized(suite, { phaseOnePassed: false, stage5aPassed: false })).toBe(false);
+      expect(() => assertNddSuiteAuthorized(suite, { phaseOnePassed: false, stage5aPassed: false })).toThrow();
+    }
+
+    // After Phase 1 passes, Stage 5A unlocks, but Phase 2/3/4 and Run All remain locked until Stage 5A passes
+    expect(isNddSuiteAuthorized("stage-5a-voice", { phaseOnePassed: true, stage5aPassed: false })).toBe(true);
+    for (const suite of ["phase-2-original-guided", "phase-3-additional-guided", "phase-4-android-device", "run-all"]) {
+      expect(isNddSuiteAuthorized(suite, { phaseOnePassed: true, stage5aPassed: false })).toBe(false);
+      expect(() => assertNddSuiteAuthorized(suite, { phaseOnePassed: true, stage5aPassed: false })).toThrow();
+    }
+
+    // After both Phase 1 and Stage 5A pass, all suites are authorized
+    for (const suite of ["stage-5a-voice", "phase-2-original-guided", "phase-3-additional-guided", "phase-4-android-device", "run-all"]) {
+      expect(isNddSuiteAuthorized(suite, { phaseOnePassed: true, stage5aPassed: true })).toBe(true);
+      expect(() => assertNddSuiteAuthorized(suite, { phaseOnePassed: true, stage5aPassed: true })).not.toThrow();
+    }
   });
 });

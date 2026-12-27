@@ -1,9 +1,10 @@
 # Daily Nova — Development Status
 
-Last updated: 2026-12-21
+Last updated: 2026-12-26
 Repository: Samuel2008-lang/daily-nova-glow
 Active branch: `setup/development-workspaces`
-Milestone: **Product Phase 5 / Engineering Stage 5A — Voice and speech implementation**
+Milestone: **Engineering Stage 5A / Stage 5B / NDD Stage A — Prerequisite-enforced NDD & FSIE**
+Verification status: **Unit-tested** (`bun test src/lib/ndd/ packages/fsie/ src/lib/speech-format.test.ts`: 40 pass, 0 fail). **Not yet browser-verified** (Cloudflare Pages Preview manual acceptance pending). **Not yet physically Android-verified** (S20 Ultra mic, permissions, and 11 `AND-*` checks pending). `npm ci`/`build`/`lint` in this VM blocked by `EALLOWREMOTE` on `package-lock.json`.
 
 ## Read first / continuation
 The root `AI_HANDOFF.md` is the canonical onboarding document for any new chat, AI or developer. Read it, then this file, then `docs/NDD_IMPLEMENTATION_PLAN.md`.

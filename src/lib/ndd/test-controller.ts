@@ -355,3 +355,48 @@ export class NddExecutionController {
     return this.session;
   }
 }
+
+export interface NddSuitePrerequisites {
+  phaseOnePassed: boolean;
+  stage5aPassed?: boolean;
+}
+
+export function getNddSuiteLockReason(
+  suiteId: string,
+  prereqs: NddSuitePrerequisites,
+): string | null {
+  if (suiteId === "phase-1-automated-web") return null;
+  if (!prereqs.phaseOnePassed) {
+    return "Locked until all Phase 1 automated web checks pass.";
+  }
+  if (suiteId === "stage-5a-voice") return null;
+  if (!prereqs.stage5aPassed) {
+    return "Locked until Engineering Stage 5A voice/speech checks pass.";
+  }
+  return null;
+}
+
+export function isNddSuiteAuthorized(
+  suiteId: string,
+  prereqs: NddSuitePrerequisites | boolean,
+): boolean {
+  const normalized: NddSuitePrerequisites =
+    typeof prereqs === "boolean"
+      ? { phaseOnePassed: prereqs, stage5aPassed: false }
+      : prereqs;
+  return getNddSuiteLockReason(suiteId, normalized) === null;
+}
+
+export function assertNddSuiteAuthorized(
+  suiteId: string,
+  prereqs: NddSuitePrerequisites | boolean,
+): void {
+  const normalized: NddSuitePrerequisites =
+    typeof prereqs === "boolean"
+      ? { phaseOnePassed: prereqs, stage5aPassed: false }
+      : prereqs;
+  const reason = getNddSuiteLockReason(suiteId, normalized);
+  if (reason) {
+    throw new Error(`Suite "${suiteId}" is not authorized: ${reason}`);
+  }
+}

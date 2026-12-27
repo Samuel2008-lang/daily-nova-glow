@@ -24,6 +24,9 @@ import {
 } from "@/lib/ndd/session-store";
 import {
   NddExecutionController,
+  isNddSuiteAuthorized,
+  assertNddSuiteAuthorized,
+  getNddSuiteLockReason,
   type NddTestDefinition,
 } from "@/lib/ndd/test-controller";
 import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
@@ -317,7 +320,6 @@ const getAllUniqueNddTests = (): NddTestDefinition[] => {
     ...stage5aVoiceTests,
     ...originalNonVoiceGuidedTests,
     ...additionalNonVoiceGuidedTests,
-    ...extendedDeviceNddTests,
   ]) {
     if (!seen.has(test.id)) {
       seen.add(test.id);
@@ -501,6 +503,7 @@ const DeveloperDiagnostics = () => {
   }, [navigate]);
 
   const createRunner = (selectedMode: "manual" | "continuous", suiteId: NddSuiteId = "phase-1-automated-web") => {
+    assertNddSuiteAuthorized(suiteId, { phaseOnePassed, stage5aPassed });
     const selectedTests = getNddSuiteTests(suiteId);
     const previousSession = loadNddSession();
     const baseSession = createNddSession(selectedMode);
@@ -729,25 +732,38 @@ const DeveloperDiagnostics = () => {
           <Button size="sm" aria-pressed={mode === "continuous"} variant={mode === "continuous" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("continuous")}>Continuous</Button>
         </div>
         <div className="mb-4 flex flex-wrap gap-2">
-          {nddPhaseGroups.map((group) => (
-            <Button
-              key={group.id}
-              size="sm"
-              variant={activeSuiteId === group.id ? "secondary" : "outline"}
-              disabled={isExecuting || Boolean(session && !isTerminal)}
-              onClick={() => void startSuite(group.id)}
-            >
-              {group.title.split(" — ")[0]} ({group.count})
-            </Button>
-          ))}
-          <Button
-            size="sm"
-            variant={activeSuiteId === "run-all" ? "secondary" : "outline"}
-            disabled={isExecuting || Boolean(session && !isTerminal)}
-            onClick={() => void startSuite("run-all")}
-          >
-            Run All ({getAllUniqueNddTests().length})
-          </Button>
+          {nddPhaseGroups.map((group) => {
+            const prereqs = { phaseOnePassed, stage5aPassed };
+            const lockReason = getNddSuiteLockReason(group.id, prereqs);
+            const authorized = lockReason === null;
+            return (
+              <Button
+                key={group.id}
+                size="sm"
+                variant={activeSuiteId === group.id ? "secondary" : "outline"}
+                disabled={!authorized || isExecuting || Boolean(session && !isTerminal)}
+                title={lockReason ?? undefined}
+                onClick={() => void startSuite(group.id)}
+              >
+                {group.title.split(" — ")[0]} ({group.count}){!authorized ? " 🔒" : ""}
+              </Button>
+            );
+          })}
+          {(() => {
+            const lockReason = getNddSuiteLockReason("run-all", { phaseOnePassed, stage5aPassed });
+            const authorized = lockReason === null;
+            return (
+              <Button
+                size="sm"
+                variant={activeSuiteId === "run-all" ? "secondary" : "outline"}
+                disabled={!authorized || isExecuting || Boolean(session && !isTerminal)}
+                title={lockReason ?? undefined}
+                onClick={() => void startSuite("run-all")}
+              >
+                Run All Web ({getAllUniqueNddTests().length}){!authorized ? " 🔒" : ""}
+              </Button>
+            );
+          })()}
         </div>
         <div className="flex flex-wrap gap-2">
           {!session || (isTerminal && activeSuiteId === "phase-1-automated-web" && !phaseOnePassed) ? (
