@@ -19,6 +19,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class DailyNovaRingtonePickerPlugin extends Plugin {
 
     private MediaPlayer previewPlayer;
+    private PluginCall previewCall;
 
     @PluginMethod
     public void preview(PluginCall call) {
@@ -30,6 +31,7 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
         stopPreviewPlayer();
         MediaPlayer player = new MediaPlayer();
         previewPlayer = player;
+        previewCall = call;
         try {
             player.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
@@ -37,8 +39,13 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
                 .build());
             player.setDataSource(getContext(), Uri.parse(uriValue));
             player.setOnPreparedListener(prepared -> {
-                if (previewPlayer != prepared) return;
+                if (previewPlayer != prepared) {
+                    if (previewCall == call) previewCall = null;
+                    call.resolve();
+                    return;
+                }
                 prepared.start();
+                if (previewCall == call) previewCall = null;
                 call.resolve();
             });
             player.setOnCompletionListener(completed -> {
@@ -49,6 +56,7 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
             });
             player.setOnErrorListener((failed, what, extra) -> {
                 if (previewPlayer == failed) previewPlayer = null;
+                if (previewCall == call) previewCall = null;
                 failed.release();
                 call.reject("The selected reminder sound could not be previewed.");
                 return true;
@@ -69,6 +77,9 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
     private synchronized void stopPreviewPlayer() {
         MediaPlayer current = previewPlayer;
         previewPlayer = null;
+        PluginCall pendingCall = previewCall;
+        previewCall = null;
+        if (pendingCall != null) pendingCall.resolve();
         if (current != null) {
             try {
                 if (current.isPlaying()) current.stop();
