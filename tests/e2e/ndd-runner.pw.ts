@@ -11,7 +11,7 @@ const PHASE_ONE_TEST_IDS = [
   "WEB-JOURNAL-WORDCOUNT-001",
 ];
 
-test("NDD Phase 1 runs only seven automated visible web checks and exports a private report", async ({ page }) => {
+test("NDD Phase 1 runs only seven automated visible app checks and exports a private report", async ({ page }) => {
   test.setTimeout(10 * 60 * 1000);
   await page.addInitScript(() => {
     localStorage.clear();
@@ -21,8 +21,8 @@ test("NDD Phase 1 runs only seven automated visible web checks and exports a pri
 
   await page.goto("/__developer/diagnostics");
   await expect(page.getByRole("heading", { name: "Nova Developer Diagnostics" })).toBeVisible();
-  await expect(page.getByText("224 catalogued tests")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Phase 1 — Automated visible web checks" })).toBeVisible();
+  await expect(page.getByText("231 catalogued tests")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Phase 1 — Automated visible app checks" })).toBeVisible();
   await expect(page.getByText("Phase 2 — Remaining original guided checks")).toBeVisible();
   await expect(page.getByText("Phase 3 — Additional guided checks")).toBeVisible();
   await expect(page.getByText("Phase 4 — Android device checks")).toBeVisible();
@@ -116,7 +116,7 @@ test("Stage 5A unlocks after Phase 1 and prompts the user for a voice check", as
       sessionId: "ndd-stage5a-playwright-seed",
       mode: "manual",
       suiteId: "phase-1-automated-web",
-      suiteLabel: "Phase 1 — Automated visible web checks",
+      suiteLabel: "Phase 1 — Automated visible app checks",
       suiteTestCount: 7,
       state: "completed",
       createdAt: timestamp,
