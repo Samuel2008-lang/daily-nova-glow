@@ -6,6 +6,7 @@ interface RingtonePickerResult {
 
 interface DailyNovaRingtonePickerPlugin {
   pick(options?: { title?: string }): Promise<RingtonePickerResult>;
+  pickAudioFile(): Promise<RingtonePickerResult>;
 }
 
 export const DailyNovaRingtonePicker = registerPlugin<DailyNovaRingtonePickerPlugin>(
