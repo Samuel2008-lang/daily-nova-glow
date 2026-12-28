@@ -56,14 +56,14 @@ export const AlarmSoundPicker = ({
       <select
         id="daily-nova-reminder-sound"
         aria-label="Reminder sound"
-        value={hasCustomSound ? "custom-selected" : value}
+        value={value}
         onChange={(event) => onChange?.(event.target.value as ReminderSound)}
         className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-foreground"
       >
         {SOUND_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>{option.label}</option>
         ))}
-        {hasCustomSound && <option value="custom-selected">Custom phone sound selected</option>}
+        {hasCustomSound && <option value={value}>Custom phone sound selected</option>}
       </select>
       {Capacitor.isNativePlatform() && (
         <button
