@@ -30,9 +30,7 @@ const Navigation = () => {
     { to: "/tags", icon: Tags, label: "Tags" },
     { to: "/search", icon: Search, label: "Search" },
     { to: "/settings", icon: Settings, label: "Settings" },
-    ...(import.meta.env.MODE === "development"
-      ? [{ to: "/__developer/diagnostics", icon: Activity, label: "NDD" }]
-      : []),
+    { to: "/__developer/diagnostics", icon: Activity, label: "NDD" },
   ];
 
   return (
