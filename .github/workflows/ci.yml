@@ -150,5 +150,33 @@ jobs:
       - name: Sync and apply native patches
         run: npx cap sync android && node scripts/patch-native.mjs
 
+      - name: Generate merged Android debug manifest
+        run: bash android/gradlew -p android --no-daemon processDebugMainManifest
+
+      - name: Verify local notification boot restoration is merged
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find android/app/build/intermediates -type f -path '*/merged_manifest/*/processDebugMainManifest/AndroidManifest.xml' -print -quit)"
+          if [ -z "$MANIFEST" ]; then
+            echo "Merged Android manifest was not generated."
+            find android/app/build/intermediates -type f -name AndroidManifest.xml -print
+            exit 1
+          fi
+          echo "Checking merged manifest: $MANIFEST"
+          grep -q 'LocalNotificationRestoreReceiver' "$MANIFEST" || {
+            echo "Capacitor Local Notifications boot restore receiver is missing from the merged manifest."
+            exit 1
+          }
+          grep -q 'android.intent.action.BOOT_COMPLETED' "$MANIFEST" || {
+            echo "BOOT_COMPLETED action is missing from the merged notification receiver."
+            exit 1
+          }
+          grep -q 'android.permission.RECEIVE_BOOT_COMPLETED' "$MANIFEST" || {
+            echo "RECEIVE_BOOT_COMPLETED permission is missing from the merged manifest."
+            exit 1
+          }
+          echo "Merged manifest contains the Capacitor notification boot receiver and required permission."
+
       - name: Compile Android debug Java sources
         run: bash android/gradlew -p android --no-daemon compileDebugJavaWithJavac
