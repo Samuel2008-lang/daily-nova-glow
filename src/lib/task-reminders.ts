@@ -66,6 +66,11 @@ export const scheduleTaskNotifications = async (task: Task) => {
   // the occurrences that have already elapsed so a past reminder cannot gain
   // extra repeats when it is reconciled after a long absence.
   if (repeat?.count) repeat.count = Math.max(1, repeat.count - occurrence.index);
+  const remainingRepeatDuration = repeat?.count
+    ? { type: "count" as const, count: repeat.count }
+    : repeat?.until
+      ? { type: "until" as const, until: repeat.until }
+      : undefined;
   const description = task.description?.trim();
 
   await notificationService.scheduleTaskAlarm({
@@ -83,13 +88,42 @@ export const scheduleTaskNotifications = async (task: Task) => {
   });
 
   if (task.reminderBefore) {
-    const beforeTime = new Date(taskTime.getTime() - minutes(task.reminderBefore));
-    if (beforeTime > new Date()) {
+    const offsetMs = minutes(task.reminderBefore);
+    let earlyAnchor = taskTime;
+    let earlyTime = new Date(taskTime.getTime() - offsetMs);
+    let earlyRepeat = repeat;
+
+    // If the next due time is already inside its early-reminder window,
+    // skip that early alert but retain the early alerts for later repetitions.
+    if (earlyTime <= new Date() && repeat) {
+      let searchAfter = taskTime;
+      let found = false;
+      for (let attempts = 0; attempts < 2_000; attempts += 1) {
+        const next = getNextRepeatOccurrenceInfo(taskTime, task.repeat, remainingRepeatDuration, searchAfter);
+        if (!next) break;
+        earlyAnchor = next.date;
+        earlyTime = new Date(earlyAnchor.getTime() - offsetMs);
+        if (earlyTime > new Date()) {
+          earlyRepeat = repeat.count
+            ? { ...repeat, count: Math.max(1, repeat.count - next.index) }
+            : repeat;
+          found = true;
+          break;
+        }
+        searchAfter = next.date;
+      }
+      if (!found) earlyTime = new Date(0);
+    }
+
+    if (earlyTime > new Date()) {
       await notificationService.scheduleTaskAlarm({
         id: getTaskNotificationId(task.id, 3000),
         title: task.title,
         body: `Reminder in ${task.reminderBefore} minutes${description ? ` · ${description}` : ""}`,
-        at: beforeTime,
+        at: earlyTime,
+        repeat: earlyRepeat,
+        repeatAnchorAt: earlyAnchor,
+        repeatOffsetMs: -offsetMs,
         alertLevel: earlyReminderLevel(),
         notificationSound: task.notificationSound || 'gentle',
         vibrationEnabled: task.vibrationEnabled !== false,
@@ -101,11 +135,15 @@ export const scheduleTaskNotifications = async (task: Task) => {
   }
 
   if (task.reminderAfter) {
+    const offsetMs = minutes(task.reminderAfter);
     await notificationService.scheduleTaskAlarm({
       id: getTaskNotificationId(task.id, 4000),
       title: task.title,
       body: `Did you complete it?`,
-      at: new Date(taskTime.getTime() + minutes(task.reminderAfter)),
+      at: new Date(taskTime.getTime() + offsetMs),
+      repeat,
+      repeatAnchorAt: taskTime,
+      repeatOffsetMs: offsetMs,
       alertLevel: task.alertLevel || 'light',
       notificationSound: task.notificationSound || 'gentle',
       vibrationEnabled: task.vibrationEnabled !== false,
