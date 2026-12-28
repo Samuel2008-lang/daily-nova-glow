@@ -213,20 +213,28 @@ function patchNotificationPlugin() {
                 } catch (Exception ignored) {}
                 if (interval <= 0L) return;
                 notificationIntent.putExtra("DN_REPEAT_INTERVAL_MS", interval);
-                notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());
-                // DN_CALENDAR_REPEAT_METADATA_PATCH: preserve the selected recurrence unit and local calendar anchor.
+                // DN_CALENDAR_REPEAT_METADATA_PATCH: preserve the original due-date anchor and offset.
                 JSObject dnRepeatMetadata = request.getExtra();
                 if (dnRepeatMetadata != null) {
                     String dnRepeatUnit = dnRepeatMetadata.getString("repeatUnit", null);
                     Integer dnRepeatEvery = dnRepeatMetadata.getInteger("repeatEvery", 1);
+                    Long dnAnchorValue = dnRepeatMetadata.getLong("repeatAnchorAt", at.getTime());
+                    Long dnOffsetValue = dnRepeatMetadata.getLong("repeatOffsetMs", 0L);
+                    long dnAnchorTime = dnAnchorValue == null ? at.getTime() : dnAnchorValue;
+                    long dnOffset = dnOffsetValue == null ? 0L : dnOffsetValue;
+                    notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", dnAnchorTime);
+                    notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", dnOffset);
                     if (dnRepeatUnit != null) {
                         notificationIntent.putExtra("DN_REPEAT_UNIT", dnRepeatUnit);
                         notificationIntent.putExtra("DN_REPEAT_EVERY", dnRepeatEvery == null ? 1 : Math.max(1, dnRepeatEvery));
                         java.util.Calendar dnAnchor = java.util.Calendar.getInstance();
-                        dnAnchor.setTime(at);
+                        dnAnchor.setTimeInMillis(dnAnchorTime);
                         notificationIntent.putExtra("DN_REPEAT_ANCHOR_DAY", dnAnchor.get(java.util.Calendar.DAY_OF_MONTH));
                         notificationIntent.putExtra("DN_REPEAT_ANCHOR_MONTH", dnAnchor.get(java.util.Calendar.MONTH));
                     }
+                } else {
+                    notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());
+                    notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", 0L);
                 }
                 PendingIntent dnExactPendingIntent = PendingIntent.getBroadcast(
                     context, request.getId(), notificationIntent,
@@ -258,29 +266,28 @@ function patchNotificationPlugin() {
       const exactRearm = `        // DN_EXACT_REARM_PATCH: re-arm indefinite intervals as exact one-shot wake-up alarms.
         long repeatInterval = intent.getLongExtra("DN_REPEAT_INTERVAL_MS", 0L);
         if (repeatInterval > 0L) {
-            long previousTrigger = intent.getLongExtra("DN_REPEAT_NEXT_TRIGGER_AT", System.currentTimeMillis());
+            long previousAnchor = intent.getLongExtra("DN_REPEAT_NEXT_TRIGGER_AT", System.currentTimeMillis());
+            long repeatOffset = intent.getLongExtra("DN_REPEAT_OFFSET_MS", 0L);
             long now = System.currentTimeMillis();
             String repeatUnit = intent.getStringExtra("DN_REPEAT_UNIT");
             int repeatEvery = Math.max(1, intent.getIntExtra("DN_REPEAT_EVERY", 1));
-            long nextTrigger;
+            long nextAnchor;
             if (repeatUnit == null) {
-                nextTrigger = previousTrigger + repeatInterval;
-                while (nextTrigger <= now) nextTrigger += repeatInterval;
+                nextAnchor = previousAnchor + repeatInterval;
+                while (nextAnchor + repeatOffset <= now) nextAnchor += repeatInterval;
             } else if ("minute".equals(repeatUnit) || "hour".equals(repeatUnit)) {
                 long unitMillis = "minute".equals(repeatUnit) ? 60_000L : 3_600_000L;
                 long intervalMillis = unitMillis * repeatEvery;
-                long missedSteps = Math.max(1L, (now - previousTrigger) / intervalMillis + 1L);
-                nextTrigger = previousTrigger + missedSteps * intervalMillis;
+                long missedSteps = Math.max(1L, (now - (previousAnchor + repeatOffset)) / intervalMillis + 1L);
+                nextAnchor = previousAnchor + missedSteps * intervalMillis;
             } else {
                 // DN_CALENDAR_REARM_PATCH: use local calendar arithmetic for DST-safe day/week/month/year recurrence.
                 java.util.Calendar nextCalendar = java.util.Calendar.getInstance();
-                nextCalendar.setTimeInMillis(previousTrigger);
+                nextCalendar.setTimeInMillis(previousAnchor);
                 int anchorDay = intent.getIntExtra("DN_REPEAT_ANCHOR_DAY", nextCalendar.get(java.util.Calendar.DAY_OF_MONTH));
                 int anchorMonth = intent.getIntExtra("DN_REPEAT_ANCHOR_MONTH", nextCalendar.get(java.util.Calendar.MONTH));
                 do {
                     switch (repeatUnit) {
-                        case "minute": nextCalendar.add(java.util.Calendar.MINUTE, repeatEvery); break;
-                        case "hour": nextCalendar.add(java.util.Calendar.HOUR_OF_DAY, repeatEvery); break;
                         case "day": nextCalendar.add(java.util.Calendar.DAY_OF_MONTH, repeatEvery); break;
                         case "week": nextCalendar.add(java.util.Calendar.WEEK_OF_YEAR, repeatEvery); break;
                         case "month":
@@ -296,11 +303,12 @@ function patchNotificationPlugin() {
                             break;
                         default: nextCalendar.add(java.util.Calendar.MILLISECOND, (int) Math.min(repeatInterval, Integer.MAX_VALUE)); break;
                     }
-                    nextTrigger = nextCalendar.getTimeInMillis();
-                } while (nextTrigger <= now);
+                    nextAnchor = nextCalendar.getTimeInMillis();
+                } while (nextAnchor + repeatOffset <= now);
             }
+            long nextTrigger = nextAnchor + repeatOffset;
             Intent nextIntent = (Intent) intent.clone();
-            nextIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", nextTrigger);
+            nextIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", nextAnchor);
             int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) pendingFlags |= PendingIntent.FLAG_MUTABLE;
             PendingIntent nextPendingIntent = PendingIntent.getBroadcast(context, id, nextIntent, pendingFlags);
