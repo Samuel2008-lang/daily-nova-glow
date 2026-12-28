@@ -261,15 +261,9 @@ function patchNotificationPlugin() {
                 if (dnRepeatMetadata != null) {
                     String dnRepeatUnit = dnRepeatMetadata.getString("repeatUnit", null);
                     Integer dnRepeatEvery = dnRepeatMetadata.getInteger("repeatEvery", 1);
-                    // DN_REPEAT_METADATA_GETLONG_PATCH: JSONObject has getLong(key), not a default-value overload.
-                    long dnAnchorTime = at.getTime();
-                    long dnOffset = 0L;
-                    if (dnRepeatMetadata.has("repeatAnchorAt") && !dnRepeatMetadata.isNull("repeatAnchorAt")) {
-                        dnAnchorTime = dnRepeatMetadata.getLong("repeatAnchorAt");
-                    }
-                    if (dnRepeatMetadata.has("repeatOffsetMs") && !dnRepeatMetadata.isNull("repeatOffsetMs")) {
-                        dnOffset = dnRepeatMetadata.getLong("repeatOffsetMs");
-                    }
+                    // DN_REPEAT_METADATA_OPT_LONG_PATCH: use non-throwing JSON accessors in the alarm scheduler.
+                    long dnAnchorTime = dnRepeatMetadata.optLong("repeatAnchorAt", at.getTime());
+                    long dnOffset = dnRepeatMetadata.optLong("repeatOffsetMs", 0L);
                     notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", dnAnchorTime);
                     notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", dnOffset);
                     if (dnRepeatUnit != null) {
@@ -292,7 +286,7 @@ function patchNotificationPlugin() {
       changed = true;
     }
 
-    if (!java.includes('DN_REPEAT_METADATA_GETLONG_PATCH')) {
+    if (!java.includes('DN_REPEAT_METADATA_OPT_LONG_PATCH')) {
       const oldGetLong = `                    // DN_REPEAT_METADATA_GETLONG_PATCH: JSONObject has getLong(key), not a default-value overload.
                     long dnAnchorTime = at.getTime();
                     long dnOffset = 0L;
