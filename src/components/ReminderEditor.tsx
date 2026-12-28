@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { ArrowLeft, Star, Camera, ListChecks, Clock, Repeat as RepeatIcon, AlarmClock, Volume2, Mic, Tag, Plus, Trash2, Bell, BellRing, Play, Square, ChevronDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ensureTagExists } from "@/lib/tags";
 import { buildSpeechInsertion } from "@/lib/speech-insertion";
 import { AlarmSoundPicker } from "@/components/AlarmSoundPicker";
+import { DailyNovaRingtonePicker } from "@/lib/native-ringtone-picker";
 
 const REPEAT_UNITS: { value: RepeatUnit; label: string }[] = [
   { value: "none", label: "Don't repeat" },
@@ -187,8 +189,26 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
     setIsPreviewing(false);
   };
 
-  const previewSound = () => {
+  const previewSound = async () => {
     stopPreview();
+    if (notificationSound.startsWith("custom:") && Capacitor.getPlatform() === "android") {
+      const stop = () => { void DailyNovaRingtonePicker.stopPreview(); };
+      previewStopRef.current = stop;
+      try {
+        const uri = decodeURIComponent(notificationSound.slice("custom:".length));
+        await DailyNovaRingtonePicker.preview({ uri });
+        if (previewStopRef.current !== stop) return;
+        setIsPreviewing(true);
+        previewTimerRef.current = window.setTimeout(() => {
+          if (previewStopRef.current === stop) stopPreview();
+        }, 1800);
+      } catch (error) {
+        previewStopRef.current = null;
+        const message = error instanceof Error ? error.message : "The selected sound could not be previewed.";
+        toast({ title: "Sound preview unavailable", description: message, variant: "destructive" });
+      }
+      return;
+    }
     const stop = playSound(notificationSound);
     previewStopRef.current = stop;
     setIsPreviewing(true);
