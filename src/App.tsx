@@ -104,6 +104,12 @@ const NotificationRouter = () => {
         handle = await LocalNotifications.addListener("localNotificationActionPerformed", async (event) => {
           const extra = event.notification.extra || {};
           const actionId = event.actionId;
+          if (extra.nddSession) {
+            const nddAction = ["pause", "resume", "stop", "open"].includes(actionId) ? actionId : "open";
+            window.dispatchEvent(new CustomEvent("dailynova:ndd-notification-action", { detail: { actionId: nddAction } }));
+            navigate("/__developer/diagnostics");
+            return;
+          }
           const payload: ReminderActionPayload = {
             taskId: extra.taskId,
             visibleId: Number(extra.visibleId || extra.taskGroupId || event.notification.id),
