@@ -387,7 +387,7 @@ const syncNddNativeNotification = async (session: NddSession): Promise<void> => 
     const { LocalNotifications } = await import("@capacitor/local-notifications");
 
     if (!nddNativeNotificationSetup) {
-      nddNativeNotificationSetup = (async () => {
+      const setup = (async () => {
         await LocalNotifications.registerActionTypes({
           types: [{
             id: NDD_NATIVE_ACTION_TYPE,
@@ -409,6 +409,11 @@ const syncNddNativeNotification = async (session: NddSession): Promise<void> => 
           lights: false,
         });
       })();
+      nddNativeNotificationSetup = setup.catch((error) => {
+        // A transient native setup failure must not poison every later sync.
+        nddNativeNotificationSetup = null;
+        throw error;
+      });
     }
     await nddNativeNotificationSetup;
 
