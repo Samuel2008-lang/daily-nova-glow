@@ -186,6 +186,22 @@ function patchNotificationPlugin() {
     writeWav(join(rawDir, 'dailynova_alarm_classic.wav'), 0.55, 1040);
     changed = true;
   }
+  // Fail loudly when an upstream Capacitor update changes a patch anchor.
+  // Without these checks, String.replace() can silently do nothing while the
+  // script still reports success and the Android build ships without the fix.
+  const assertPatchMarker = (filePath, marker, description) => {
+    if (!existsSync(filePath)) return;
+    const source = readFileSync(filePath, 'utf8');
+    if (!source.includes(marker)) {
+      throw new Error(`Daily Nova native patch was not applied: ${description}. Expected marker "${marker}" in ${filePath}. Check the installed Capacitor Local Notifications source before building.`);
+    }
+  };
+
+  assertPatchMarker(channelManagerPath, 'DN_SYSTEM_SOUND_PATCH', 'system notification sound resolution');
+  assertPatchMarker(managerPath, 'DN_FULLSCREEN_PATCH', 'full-screen alarm notification support');
+  assertPatchMarker(managerPath, 'DN_SYSTEM_SOUND_PATCH', 'system sound URI handling');
+  assertPatchMarker(publisherPath, 'DN_VISIBLE_ID_PATCH', 'stable visible notification IDs');
+
   if (changed) console.log('✓ Patched local notifications (replace repeats + full-screen alerts + sounds)');
   return changed;
 }
