@@ -289,7 +289,7 @@ const automatedVisibleWebTests: NddTestDefinition[] = [
 ];
 
 const stage5aVoiceTests = extendedGuidedNddTests.filter((test) => test.id.startsWith("VOI-"));
-const originalNonVoiceGuidedTests = guidedNddTests.filter((test) => !test.id.startsWith("GUIDE-VOICE-"));
+const originalGuidedTests = guidedNddTests;
 const additionalNonVoiceGuidedTests = extendedGuidedNddTests.filter((test) => !test.id.startsWith("VOI-"));
 type NddSuiteId =
   | "phase-1-automated-web"
@@ -319,7 +319,7 @@ const getAllUniqueNddTests = (): NddTestDefinition[] => {
   for (const test of [
     ...automatedVisibleWebTests,
     ...stage5aVoiceTests,
-    ...originalNonVoiceGuidedTests,
+    ...originalGuidedTests,
     ...additionalNonVoiceGuidedTests,
   ]) {
     if (!seen.has(test.id)) {
@@ -335,7 +335,7 @@ const getNddSuiteTests = (suiteId: NddSuiteId): NddTestDefinition[] => {
     case "stage-5a-voice":
       return stage5aVoiceTests;
     case "phase-2-original-guided":
-      return originalNonVoiceGuidedTests;
+      return originalGuidedTests;
     case "phase-3-additional-guided":
       return additionalNonVoiceGuidedTests;
     case "phase-4-android-device":
@@ -367,7 +367,7 @@ const getNddSuiteLabel = (suiteId: NddSuiteId): string => {
 const nddPhaseGroups = [
   { id: "phase-1-automated-web", title: "Phase 1 — Automated visible web checks", count: automatedVisibleWebTests.length, detail: "Seven automated checks run first." },
   { id: "stage-5a-voice", title: "Engineering Stage 5A — Voice and speech", count: stage5aVoiceTests.length, detail: "Unlocks after all seven Phase 1 checks pass; each manual check gives you instructions." },
-  { id: "phase-2-original-guided", title: "Phase 2 — Remaining original guided checks", count: originalNonVoiceGuidedTests.length, detail: "Separate NDD coverage, not required for Stage 5A sign-off." },
+  { id: "phase-2-original-guided", title: "Phase 2 — Remaining original guided checks", count: originalGuidedTests.length, detail: "All 20 original guided checks, including the original cross-feature voice observations; separate from Stage 5A sign-off." },
   { id: "phase-3-additional-guided", title: "Phase 3 — Additional guided checks", count: additionalNonVoiceGuidedTests.length, detail: "Separate extended NDD coverage, not required for Stage 5A sign-off." },
   { id: "phase-4-android-device", title: "Phase 4 — Android device checks", count: extendedDeviceNddTests.length, detail: "Requires a separately approved Android test build and physical device." },
 ] as const;
