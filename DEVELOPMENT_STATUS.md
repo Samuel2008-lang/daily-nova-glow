@@ -652,3 +652,11 @@ Verified against implementation code head 47b887e2b1953b0a346b28329a6e4156273c75
 - This closes the previous source-only evidence gap for manifest merging. The new check has been committed but must pass on the current workflow run before the merged-manifest condition is marked verified.
 - The app still reconciles schedules from saved task data at normal app startup, and the startup ordering fix runs notification initialization before task schedule reconciliation.
 - Actual reboot delivery, exact-alarm behaviour under Android settings/Doze, and no-duplicate delivery remain physical-device behaviours; CI cannot prove them. No APK is assembled by this workflow.
+
+
+## Verification result — merged boot receiver and Android compile
+
+- The CI run for the current implementation completed the Android native job successfully: Capacitor sync/native patches passed, Gradle generated the merged debug manifest, the assertion found `LocalNotificationRestoreReceiver`, `BOOT_COMPLETED`, and `RECEIVE_BOOT_COMPLETED`, and `compileDebugJavaWithJavac` passed.
+- The separate Web CI and Cloudflare Pages Preview workflows also completed successfully for the same source revision.
+- The full Daily Nova CI browser-smoke/unit/lint/build job was still running at the time of this documentation update; do not mark that overall workflow green until it completes.
+- These checks do not assemble an APK and do not replace a physical reboot/delivery acceptance test.
