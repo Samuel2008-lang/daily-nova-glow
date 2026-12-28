@@ -109,6 +109,10 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
                 target
             );
             getContext().grantUriPermission("com.android.systemui", stableUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            android.content.SharedPreferences preferences = getContext().getSharedPreferences("dailynova_reminder_sounds", android.content.Context.MODE_PRIVATE);
+            java.util.Set<String> savedUris = new java.util.HashSet<>(preferences.getStringSet("uris", java.util.Collections.emptySet()));
+            savedUris.add(stableUri.toString());
+            preferences.edit().putStringSet("uris", savedUris).apply();
             JSObject response = new JSObject();
             response.put("uri", stableUri.toString());
             call.resolve(response);
@@ -116,4 +120,5 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
             if (target != null && target.exists()) target.delete();
             call.reject("Daily Nova could not import that audio file. Choose another audio file.", error);
         }
-    }}
+    }
+}
