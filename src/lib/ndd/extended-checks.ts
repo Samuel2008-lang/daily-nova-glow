@@ -373,7 +373,7 @@ const nativeAndroidCheck = (check: Check): NddTestDefinition => ({
         const setting = await api.checkExactNotificationSetting();
         const state = setting.exact_alarm ?? "unknown";
         recordEvidence("Android exact-alarm permission: " + state);
-        return { outcome: state === "granted" ? "PASS" : state === "denied" ? "FAIL" : "NEEDS_DEVICE_TEST" };
+        return { outcome: state === "denied" ? "FAIL" : "NEEDS_DEVICE_TEST", evidence: [state === "granted" ? "Exact-alarm access is granted, but this API reports permission only; it does not prove AlarmManager exact delivery on the device." : "Exact-alarm permission state is unknown; native exact scheduling remains unverified."] };
       }
       if (check.id === "AND-011") {
         await LocalNotifications.schedule({ notifications: [{ id, title: "Daily Nova diagnostic", body: "Temporary NDD cleanup check.", schedule: { at: new Date(Date.now() + 120_000), allowWhileIdle: true }, extra: { ndd: true } }] });
