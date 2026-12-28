@@ -162,22 +162,41 @@ export const notificationService = {
           ? Math.min(config.repeat.count, MAX)
           : MAX;
 
-        const stepFromUnit = (d: Date): Date => {
-          const next = new Date(d);
+        const stepFromUnit = (stepIndex: number): Date => {
+          const next = new Date(repeatAnchorAt);
+          const steps = repeatEvery * stepIndex;
           switch (config.repeat!.unit) {
-            case "minute": next.setMinutes(next.getMinutes() + repeatEvery); break;
-            case "hour":   next.setHours(next.getHours() + repeatEvery); break;
-            case "day":    next.setDate(next.getDate() + repeatEvery); break;
-            case "week":   next.setDate(next.getDate() + repeatEvery * 7); break;
-            case "month":  next.setMonth(next.getMonth() + repeatEvery); break;
-            case "year":   next.setFullYear(next.getFullYear() + repeatEvery); break;
+            case "minute": next.setMinutes(next.getMinutes() + steps); break;
+            case "hour": next.setHours(next.getHours() + steps); break;
+            case "day": next.setDate(next.getDate() + steps); break;
+            case "week": next.setDate(next.getDate() + steps * 7); break;
+            case "month": {
+              const anchorDay = repeatAnchorAt.getDate();
+              const totalMonths = repeatAnchorAt.getFullYear() * 12 + repeatAnchorAt.getMonth() + steps;
+              const targetYear = Math.floor(totalMonths / 12);
+              const targetMonth = totalMonths - targetYear * 12;
+              next.setDate(1);
+              next.setFullYear(targetYear, targetMonth, 1);
+              next.setDate(Math.min(anchorDay, new Date(targetYear, targetMonth + 1, 0).getDate()));
+              break;
+            }
+            case "year": {
+              const anchorDay = repeatAnchorAt.getDate();
+              const anchorMonth = repeatAnchorAt.getMonth();
+              const targetYear = repeatAnchorAt.getFullYear() + steps;
+              next.setDate(1);
+              next.setFullYear(targetYear, anchorMonth, 1);
+              next.setDate(Math.min(anchorDay, new Date(targetYear, anchorMonth + 1, 0).getDate()));
+              break;
+            }
           }
           return next;
         };
 
-        let currentAnchor = repeatAnchorAt;
+        let occurrenceIndex = 0;
         while (occurrences.length < targetCount) {
-          currentAnchor = stepFromUnit(currentAnchor);
+          occurrenceIndex += 1;
+          const currentAnchor = stepFromUnit(occurrenceIndex);
           if (untilDate && currentAnchor > untilDate) break;
           occurrences.push(new Date(currentAnchor.getTime() + repeatOffsetMs));
         }
