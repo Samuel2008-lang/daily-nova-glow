@@ -354,6 +354,7 @@ const Quotes = () => {
             <RewardedAdButton
               onReward={handleBonusQuoteReward}
               onUnavailable={handleAdUnavailable}
+              disabled={allQuotes.length >= SESSION_CAP}
               label={
                 allQuotes.length >= SESSION_CAP
                   ? `Daily limit reached (${SESSION_CAP}/${SESSION_CAP})`
