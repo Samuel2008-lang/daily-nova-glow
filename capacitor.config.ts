@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Daily Nova',
   webDir: 'dist',
   server: {
-    cleartext: true,
+    cleartext: false,
   },
   plugins: {
     AdMob: {
@@ -23,7 +23,7 @@ const config: CapacitorConfig = {
     },
   },
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
   },
   ios: {
     contentInset: 'always',
