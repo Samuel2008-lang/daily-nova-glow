@@ -195,6 +195,34 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       recordingState.set(true);
       toast({ title: "Listening…", description: "Tap the mic again to stop." });
 
+      // Restart the native recognizer with bounded backoff. Every failed
+      // restart schedules the next attempt instead of silently stopping after
+      // the second failure.
+      const startNativeSession = async (): Promise<void> => {
+        try {
+          await SpeechRecognition.start({
+            language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined),
+            maxResults: 1,
+            partialResults: true,
+            popup: false,
+          });
+        } catch (error) {
+          console.warn("Native speech session restart failed:", error);
+          if (finalizedRef.current || userStoppedRef.current) return;
+          if (restartAttemptsRef.current >= 5) {
+            void finalize();
+            return;
+          }
+          const retryDelay = getSpeechRestartDelay(restartAttemptsRef.current);
+          restartAttemptsRef.current += 1;
+          restartTimerRef.current = window.setTimeout(() => {
+            restartTimerRef.current = null;
+            if (finalizedRef.current || userStoppedRef.current) return;
+            void startNativeSession();
+          }, retryDelay);
+        }
+      };
+
       try {
         const partialListener = await SpeechRecognition.addListener("partialResults", (data: { matches?: string[] }) => {
           // Android partialResults callbacks contain a fresh full hypothesis,
@@ -235,22 +263,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
               restartTimerRef.current = window.setTimeout(() => {
                 restartTimerRef.current = null;
                 if (finalizedRef.current || userStoppedRef.current) return;
-                void SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false }).catch((error) => {
-                  console.warn("Native speech session restart failed:", error);
-                  if (restartAttemptsRef.current >= 5) {
-                    void finalize();
-                    return;
-                  }
-                  const retryDelay = getSpeechRestartDelay(restartAttemptsRef.current);
-                  restartAttemptsRef.current += 1;
-                  restartTimerRef.current = window.setTimeout(() => {
-                    restartTimerRef.current = null;
-                    if (finalizedRef.current || userStoppedRef.current) return;
-                    void SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false }).catch(() => {
-                      if (restartAttemptsRef.current >= 5) void finalize();
-                    });
-                  }, retryDelay);
-                });
+                void startNativeSession();
               }, delay);
             }
           });
