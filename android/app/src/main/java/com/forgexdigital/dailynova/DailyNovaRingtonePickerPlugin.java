@@ -55,8 +55,10 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
 
         try {
             int grantedFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
-            getContext().getContentResolver().takePersistableUriPermission(selected, grantedFlags);
-        } catch (SecurityException ignored) {
+            if (grantedFlags != 0) {
+                getContext().getContentResolver().takePersistableUriPermission(selected, grantedFlags);
+            }
+        } catch (Exception ignored) {
             // Some document providers grant a temporary URI without persistable access.
         }
 
