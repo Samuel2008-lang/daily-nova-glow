@@ -218,15 +218,9 @@ function patchNotificationPlugin() {
                 if (dnRepeatMetadata != null) {
                     String dnRepeatUnit = dnRepeatMetadata.getString("repeatUnit", null);
                     Integer dnRepeatEvery = dnRepeatMetadata.getInteger("repeatEvery", 1);
-                    // DN_REPEAT_METADATA_GETLONG_PATCH: JSONObject has getLong(key), not a default-value overload.
-                    long dnAnchorTime = at.getTime();
-                    long dnOffset = 0L;
-                    if (dnRepeatMetadata.has("repeatAnchorAt") && !dnRepeatMetadata.isNull("repeatAnchorAt")) {
-                        dnAnchorTime = dnRepeatMetadata.getLong("repeatAnchorAt");
-                    }
-                    if (dnRepeatMetadata.has("repeatOffsetMs") && !dnRepeatMetadata.isNull("repeatOffsetMs")) {
-                        dnOffset = dnRepeatMetadata.getLong("repeatOffsetMs");
-                    }
+                    // DN_REPEAT_METADATA_OPT_LONG_PATCH: use non-throwing JSON accessors in the alarm scheduler.
+                    long dnAnchorTime = dnRepeatMetadata.optLong("repeatAnchorAt", at.getTime());
+                    long dnOffset = dnRepeatMetadata.optLong("repeatOffsetMs", 0L);
                     notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", dnAnchorTime);
                     notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", dnOffset);
                     if (dnRepeatUnit != null) {
@@ -299,11 +293,7 @@ function patchNotificationPlugin() {
     }
 
     if (!java.includes('DN_REPEAT_METADATA_GETLONG_PATCH')) {
-      const oldGetLong = `                    Long dnAnchorValue = dnRepeatMetadata.getLong("repeatAnchorAt", at.getTime());
-                    Long dnOffsetValue = dnRepeatMetadata.getLong("repeatOffsetMs", 0L);
-                    long dnAnchorTime = dnAnchorValue == null ? at.getTime() : dnAnchorValue;
-                    long dnOffset = dnOffsetValue == null ? 0L : dnOffsetValue;`;
-      const validGetLong = `                    // DN_REPEAT_METADATA_GETLONG_PATCH: JSONObject has getLong(key), not a default-value overload.
+      const oldGetLong = `                    // DN_REPEAT_METADATA_GETLONG_PATCH: JSONObject has getLong(key), not a default-value overload.
                     long dnAnchorTime = at.getTime();
                     long dnOffset = 0L;
                     if (dnRepeatMetadata.has("repeatAnchorAt") && !dnRepeatMetadata.isNull("repeatAnchorAt")) {
@@ -312,10 +302,20 @@ function patchNotificationPlugin() {
                     if (dnRepeatMetadata.has("repeatOffsetMs") && !dnRepeatMetadata.isNull("repeatOffsetMs")) {
                         dnOffset = dnRepeatMetadata.getLong("repeatOffsetMs");
                     }`;
-      if (!java.includes(oldGetLong)) {
+      const legacyGetLong = `                    Long dnAnchorValue = dnRepeatMetadata.getLong("repeatAnchorAt", at.getTime());
+                    Long dnOffsetValue = dnRepeatMetadata.getLong("repeatOffsetMs", 0L);
+                    long dnAnchorTime = dnAnchorValue == null ? at.getTime() : dnAnchorValue;
+                    long dnOffset = dnOffsetValue == null ? 0L : dnOffsetValue;`;
+      const validOptLong = `                    // DN_REPEAT_METADATA_OPT_LONG_PATCH: use non-throwing JSON accessors in the alarm scheduler.
+                    long dnAnchorTime = dnRepeatMetadata.optLong("repeatAnchorAt", at.getTime());
+                    long dnOffset = dnRepeatMetadata.optLong("repeatOffsetMs", 0L);`;
+      if (java.includes(oldGetLong)) {
+        java = java.replace(oldGetLong, validOptLong);
+      } else if (java.includes(legacyGetLong)) {
+        java = java.replace(legacyGetLong, validOptLong);
+      } else {
         throw new Error('Daily Nova native patch could not locate the repeat metadata getter block.');
       }
-      java = java.replace(oldGetLong, validGetLong);
       writeFileSync(managerPath, java, 'utf8');
       changed = true;
     }
@@ -436,7 +436,7 @@ function patchNotificationPlugin() {
   assertPatchMarker(managerPath, 'DN_CUSTOM_SOUND_URI_PATCH', 'custom phone sound URI handling');
   assertPatchMarker(managerPath, 'DN_EXACT_REPEATING_PATCH', 'exact one-shot recurring reminder scheduling');
   assertPatchMarker(managerPath, 'DN_CALENDAR_REPEAT_METADATA_PATCH', 'calendar recurrence metadata');
-  assertPatchMarker(managerPath, 'DN_REPEAT_METADATA_GETLONG_PATCH', 'valid native repeat metadata extraction');
+  assertPatchMarker(managerPath, 'DN_REPEAT_METADATA_OPT_LONG_PATCH', 'non-throwing native repeat metadata extraction');
   assertPatchMarker(publisherPath, 'DN_CALENDAR_REARM_PATCH', 'calendar-aware recurring reminder calculation');
   assertPatchMarker(publisherPath, 'DN_EXACT_REARM_PATCH', 'exact recurring reminder re-arming');
   assertPatchMarker(publisherPath, 'DN_VISIBLE_ID_PATCH', 'stable visible notification IDs');
