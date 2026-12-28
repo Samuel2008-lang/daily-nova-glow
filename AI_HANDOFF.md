@@ -544,3 +544,16 @@ The Android project uses JDK 21, compile/target SDK 36 and Gradle wrapper 8.14.3
 ### Acceptance boundary
 
 Do not call Engineering Stage 5A, Engineering Stage 5B, NDD Stage A, or NDD Stage B fully accepted solely from source implementation or unit tests. A debug APK is the required test artifact for the physical-device checks; it is not a release APK. Do not merge to `main`, create a release, or publish without separate approval.
+ 
+## 2026-12-28 — Cross-stage implementation repair (in progress)
+
+The user requested completion of NDD Stage A, NDD Stage B, Engineering Stage 5A, Engineering Stage 5B and Original Blueprint Phase 5. Continue fixing implementation defects; do not report “only user testing remains” while developer gaps exist. Do not build an APK, merge to `main`, or release without explicit approval.
+
+Latest repair notes:
+- `postinstall` now runs only `scripts/patch-native.mjs` when Android exists; it must not run `cap sync` before `dist/` is built. Use the separate `cap:sync` script for sync + patch.
+- Android `allowBackup` is false in the checked-in manifest, and the native patch script enforces this after regeneration.
+- NDD Stage B AND-001/002/003/005/007/011 now perform real native plugin checks for permission, pending scheduling, delivery, timed delivery, exact-alarm permission and isolated cleanup. AND-004/006/008/009/010 remain device-evidence outcomes, not fabricated PASS results.
+- `AlarmSoundPicker` now exposes the supported sound choices, but this is not yet a custom Android ringtone picker that returns and persists a selected URI.
+- Voice pause-separated segment accumulation and genuine repeated-phrase preservation have focused unit tests and the existing native hook uses the full accumulated transcript for interim rendering.
+- Cloudflare preview passed after the postinstall correction. CI for that increment was cancelled by subsequent pushes before its tests/build completed; current-head CI must be inspected.
+- Known unresolved developer work: exact Android scheduling for indefinite recurring alarms (Android repeating alarms in the installed Local Notifications plugin are inexact), native custom ringtone URI selection/playback, and the full native NDD ongoing notification/action/recovery path. Do not mark all requested stages complete until these are resolved.
