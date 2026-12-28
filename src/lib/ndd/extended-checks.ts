@@ -1,6 +1,8 @@
 import type { NddTestDefinition } from "./test-controller";
 import { nddNavigate } from "./ui-driver";
 import { requestNddGuidedCheck } from "./guided-checks";
+import { Capacitor } from "@capacitor/core";
+import { LocalNotifications } from "@capacitor/local-notifications";
 
 type Check = {
   id: string;
@@ -307,16 +309,74 @@ const normalizedChecks: Check[] = checks.map(([id, title, screen, route, how, ex
 const guidedChecks = normalizedChecks.filter((check) => !check.id.startsWith("AND-"));
 const deviceChecks = normalizedChecks.filter((check) => check.id.startsWith("AND-"));
 
-export const extendedGuidedNddTests: NddTestDefinition[] = guidedChecks.map(makeGuided);
-export const extendedDeviceNddTests: NddTestDefinition[] = deviceChecks.map((check) => ({
+const createNddNotificationId = () => 1_870_000_000 + Math.floor(Math.random() * 900_000);
+
+const nativeAndroidCheck = (check: Check): NddTestDefinition => ({
   id: check.id,
   label: check.title,
-  timeoutMs: 1000,
-  run: async () => ({
-    outcome: "NEEDS_DEVICE_TEST",
-    evidence: [`Requires an approved Android test build and physical device: ${check.expected}`],
-  }),
-}));
+  timeoutMs: 15_000,
+  run: async ({ signal, recordEvidence }) => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
+      return { outcome: "NEEDS_DEVICE_TEST", evidence: ["Android-only diagnostic; browser execution cannot prove native behavior."] };
+    }
+    const id = createNddNotificationId();
+    const cleanup = async () => {
+      try { await LocalNotifications.cancel({ notifications: [{ id }] }); } catch { /* Safe cleanup. */ }
+      try { await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] }); } catch { /* Safe cleanup. */ }
+    };
+    try {
+      if (signal.aborted) return { outcome: "STOPPED_BY_USER" };
+      if (check.id === "AND-001") {
+        const permission = await LocalNotifications.checkPermissions();
+        recordEvidence("Android notification permission: " + permission.display);
+        return { outcome: permission.display === "granted" ? "PASS" : "FAIL", errorCode: permission.display === "granted" ? undefined : "NOTIFICATION_PERMISSION_DENIED" };
+      }
+      if (check.id === "AND-002") {
+        await LocalNotifications.schedule({ notifications: [{ id, title: "Daily Nova diagnostic", body: "Temporary NDD scheduling check.", schedule: { at: new Date(Date.now() + 120_000), allowWhileIdle: true }, extra: { ndd: true } }] });
+        const pending = await LocalNotifications.getPending();
+        const found = pending.notifications.some((item) => item.id === id);
+        recordEvidence(found ? "Native scheduler accepted and retained the isolated pending notification." : "Scheduled notification was absent from the native pending list.");
+        return { outcome: found ? "PASS" : "FAIL", errorCode: found ? undefined : "NOTIFICATION_NOT_PENDING" };
+      }
+      if (check.id === "AND-003") {
+        await LocalNotifications.schedule({ notifications: [{ id, title: "Daily Nova diagnostic", body: "Temporary NDD posting check.", schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true }, extra: { ndd: true } }] });
+        const end = Date.now() + 7000;
+        while (Date.now() < end && !signal.aborted) {
+          const delivered = await LocalNotifications.getDeliveredNotifications();
+          if (delivered.notifications.some((item) => item.id === id)) { recordEvidence("Android reports the isolated notification as delivered."); return { outcome: "PASS" }; }
+          await new Promise((resolve) => window.setTimeout(resolve, 400));
+        }
+        if (signal.aborted) return { outcome: "STOPPED_BY_USER" };
+        recordEvidence("Android did not report delivery within the bounded observation period.");
+        return { outcome: "FAIL", errorCode: "NOTIFICATION_NOT_DELIVERED" };
+      }
+      if (check.id === "AND-007") {
+        const api = LocalNotifications as typeof LocalNotifications & { checkExactNotificationSetting?: () => Promise<{ exact_alarm?: string }> };
+        if (!api.checkExactNotificationSetting) return { outcome: "NEEDS_DEVICE_TEST", evidence: ["Installed plugin does not expose exact-alarm permission inspection."] };
+        const setting = await api.checkExactNotificationSetting();
+        const state = setting.exact_alarm ?? "unknown";
+        recordEvidence("Android exact-alarm permission: " + state);
+        return { outcome: state === "granted" ? "PASS" : state === "denied" ? "FAIL" : "NEEDS_DEVICE_TEST" };
+      }
+      if (check.id === "AND-011") {
+        await cleanup();
+        const pending = await LocalNotifications.getPending();
+        const delivered = await LocalNotifications.getDeliveredNotifications();
+        const clean = !pending.notifications.some((item) => item.id === id) && !delivered.notifications.some((item) => item.id === id);
+        recordEvidence("NDD notification cleanup: " + (clean ? "verified" : "not verified"));
+        return { outcome: clean ? "PASS" : "FAIL", errorCode: clean ? undefined : "NDD_CLEANUP_FAILED" };
+      }
+      return { outcome: "NEEDS_DEVICE_TEST", evidence: ["This OS behavior requires physical Android observation: " + check.expected] };
+    } catch (error) {
+      if (signal.aborted) return { outcome: "STOPPED_BY_USER" };
+      recordEvidence("Native diagnostic error: " + (error instanceof Error ? error.message.slice(0, 160) : "unknown error"));
+      return { outcome: "FAIL", errorCode: "NATIVE_ANDROID_DIAGNOSTIC_ERROR" };
+    } finally { await cleanup(); }
+  },
+});
+
+export const extendedGuidedNddTests: NddTestDefinition[] = guidedChecks.map(makeGuided);
+export const extendedDeviceNddTests: NddTestDefinition[] = deviceChecks.map(nativeAndroidCheck);
 export const extendedGuidedNddCount = guidedChecks.length;
 export const extendedDeviceNddCount = deviceChecks.length;
 export const extendedNddChecklistCount = normalizedChecks.length;
