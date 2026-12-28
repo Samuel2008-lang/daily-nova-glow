@@ -634,3 +634,12 @@ Verified against implementation code head 47b887e2b1953b0a346b28329a6e4156273c75
 
 - Android imposes Doze limits on setExactAndAllowWhileIdle: in deep idle it cannot deliver more than once per nine minutes per app. Frequent reminders can therefore be delayed by Android while in Doze, even with exact-alarm access. When exact-alarm access is denied, the native scheduler falls back to the permitted inexact idle alarm. Do not promise OS delivery precision beyond these platform rules.
 - No APK was created, no S20 Ultra acceptance test was performed, and no production deployment/merge occurred. Those are separate from developer implementation and automated verification.
+
+
+## 2026-12-28 — Reminder startup reconciliation ordering
+
+- Fixed a startup race in `src/App.tsx`: daily reminder channel/permission initialization now completes before stored task reminders are reconciled. Previously both asynchronous operations started independently, so task scheduling could race the notification permission request on first launch or after the app is reopened following a restart.
+- The reconciliation still walks every stored task and cancels stale reminder IDs for completed, disabled, unscheduled or invalid tasks before scheduling eligible future occurrences. Existing repeat-anchor and bounded finite-occurrence logic is unchanged.
+- The source Android manifest declares `RECEIVE_BOOT_COMPLETED`; `DailyNovaSoundPermissionReceiver` restores System UI read grants for saved custom-sound URIs after boot/package replacement. App startup also rebuilds task schedules from local task storage when the app process launches.
+- **Boot-recovery verification boundary:** the checked-in app manifest alone does not prove that the Capacitor Local Notifications boot-restoration receiver is present in the final merged Android manifest, nor that all exact one-shot repeat alarms survive reboot without duplication. Verify the merged manifest during native sync/build and perform a reboot acceptance check on Android before marking this specific behaviour PASS. Do not represent this as completed solely from the source manifest.
+- Change committed on `setup/development-workspaces`; `main` and the Lovable branch remain untouched. No APK was assembled and no device test was performed.
