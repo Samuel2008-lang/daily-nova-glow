@@ -3,6 +3,7 @@ import {
   getSpeechRecognitionLanguage,
   requestSpeechProcessingDisclosure,
   SPEECH_DISCLOSURE_KEY,
+  SPEECH_DISCLOSURE_MESSAGE,
 } from "./speech-consent";
 
 const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -12,6 +13,11 @@ afterAll(() => {
 });
 
 describe("speech privacy disclosure", () => {
+  it("uses a short, plain-language explanation", () => {
+    expect(SPEECH_DISCLOSURE_MESSAGE.length).toBeLessThan(180);
+    expect(SPEECH_DISCLOSURE_MESSAGE).toContain("turns your voice into text");
+  });
+
   it("asks before first use and stores an explicit acceptance locally", () => {
     const values = new Map<string, string>();
     const storage = {
