@@ -116,6 +116,8 @@ export const notificationService = {
       count?: number;
       until?: string; // YYYY-MM-DD
     };
+    repeatAnchorAt?: Date;
+    repeatOffsetMs?: number;
     alertLevel?: AlertLevel;
     notificationSound?: ReminderSound;
     taskId?: string;
@@ -147,6 +149,8 @@ export const notificationService = {
       }
       const repeatEvery = Math.max(1, config.repeat?.every || 1);
       const repeatEveryMs = config.repeat ? intervalMs(config.repeat.unit, repeatEvery) : undefined;
+      const repeatAnchorAt = config.repeatAnchorAt || config.at;
+      const repeatOffsetMs = config.repeatOffsetMs || 0;
       const repeatsForever = Capacitor.getPlatform() === "android" && !!config.repeat && !config.repeat.count && !config.repeat.until;
       const occurrences: Date[] = [config.at];
 
@@ -171,11 +175,11 @@ export const notificationService = {
           return next;
         };
 
-        let current = config.at;
+        let currentAnchor = repeatAnchorAt;
         while (occurrences.length < targetCount) {
-          current = stepFromUnit(current);
-          if (untilDate && current > untilDate) break;
-          occurrences.push(current);
+          currentAnchor = stepFromUnit(currentAnchor);
+          if (untilDate && currentAnchor > untilDate) break;
+          occurrences.push(new Date(currentAnchor.getTime() + repeatOffsetMs));
         }
       }
 
@@ -216,6 +220,8 @@ export const notificationService = {
           repeatEveryMs,
           repeatUnit: config.repeat?.unit,
           repeatEvery,
+          repeatAnchorAt: repeatAnchorAt.getTime(),
+          repeatOffsetMs,
           repeatIndex: idx,
         },
       }));
