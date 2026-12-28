@@ -217,6 +217,8 @@ function patchNotificationPlugin() {
                 JSObject dnRepeatMetadata = request.getExtra();
                 if (dnRepeatMetadata != null) {
                     String dnRepeatUnit = dnRepeatMetadata.getString("repeatUnit", null);
+                    String dnAlertLevel = dnRepeatMetadata.getString("alertLevel", "light");
+                    notificationIntent.putExtra("DN_USE_ALARM_CLOCK", "strong".equalsIgnoreCase(dnAlertLevel));
                     Integer dnRepeatEvery = dnRepeatMetadata.getInteger("repeatEvery", 1);
                     Long dnAnchorValue = dnRepeatMetadata.getLong("repeatAnchorAt", at.getTime());
                     Long dnOffsetValue = dnRepeatMetadata.getLong("repeatOffsetMs", 0L);
@@ -240,7 +242,22 @@ function patchNotificationPlugin() {
                     context, request.getId(), notificationIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0)
                 );
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                // DN_STRONG_ALARM_CLOCK_PATCH: Strong recurring alarms use the alarm-clock API when exact access is granted.
+                boolean dnUseAlarmClock = notificationIntent.getBooleanExtra("DN_USE_ALARM_CLOCK", false);
+                boolean dnCanScheduleExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms();
+                if (dnUseAlarmClock && dnCanScheduleExact) {
+                    Intent dnShowIntent = new Intent();
+                    dnShowIntent.setClassName(context, context.getPackageName() + ".MainActivity");
+                    dnShowIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    PendingIntent dnShowPendingIntent = PendingIntent.getActivity(
+                        context, request.getId(), dnShowIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    alarmManager.setAlarmClock(
+                        new AlarmManager.AlarmClockInfo(at.getTime(), dnShowPendingIntent),
+                        dnExactPendingIntent
+                    );
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !dnCanScheduleExact) {
                     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTime(), dnExactPendingIntent);
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTime(), dnExactPendingIntent);
@@ -313,7 +330,22 @@ function patchNotificationPlugin() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) pendingFlags |= PendingIntent.FLAG_MUTABLE;
             PendingIntent nextPendingIntent = PendingIntent.getBroadcast(context, id, nextIntent, pendingFlags);
             AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            // DN_STRONG_ALARM_CLOCK_PATCH: keep Strong recurring alarms exact through Doze when permission allows.
+            boolean useAlarmClock = intent.getBooleanExtra("DN_USE_ALARM_CLOCK", false);
+            boolean canScheduleExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms();
+            if (useAlarmClock && canScheduleExact) {
+                Intent showIntent = new Intent();
+                showIntent.setClassName(context, context.getPackageName() + ".MainActivity");
+                showIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                PendingIntent showPendingIntent = PendingIntent.getActivity(
+                    context, id, showIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                alarmManager.setAlarmClock(
+                    new AlarmManager.AlarmClockInfo(nextTrigger, showPendingIntent),
+                    nextPendingIntent
+                );
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !canScheduleExact) {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger, nextPendingIntent);
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger, nextPendingIntent);
@@ -371,6 +403,8 @@ function patchNotificationPlugin() {
   assertPatchMarker(managerPath, 'DN_CUSTOM_SOUND_URI_PATCH', 'custom phone sound URI handling');
   assertPatchMarker(managerPath, 'DN_EXACT_REPEATING_PATCH', 'exact one-shot recurring reminder scheduling');
   assertPatchMarker(managerPath, 'DN_CALENDAR_REPEAT_METADATA_PATCH', 'calendar recurrence metadata');
+  assertPatchMarker(managerPath, 'DN_STRONG_ALARM_CLOCK_PATCH', 'Doze-resistant Strong alarm-clock scheduling');
+  assertPatchMarker(publisherPath, 'DN_STRONG_ALARM_CLOCK_PATCH', 'Doze-resistant Strong alarm-clock re-arming');
   assertPatchMarker(publisherPath, 'DN_CALENDAR_REARM_PATCH', 'calendar-aware recurring reminder calculation');
   assertPatchMarker(publisherPath, 'DN_EXACT_REARM_PATCH', 'exact recurring reminder re-arming');
   assertPatchMarker(publisherPath, 'DN_VISIBLE_ID_PATCH', 'stable visible notification IDs');
