@@ -175,10 +175,85 @@ function patchNotificationPlugin() {
       writeFileSync(managerPath, java, 'utf8');
       changed = true;
     }
+
+    // DN_EXACT_REPEATING_PATCH: replace Android's inexact setRepeating with
+    // exact one-shot alarms that the publisher re-arms after each delivery.
+    if (!java.includes('DN_EXACT_REPEATING_PATCH')) {
+      const oldRepeat = `                long interval = at.getTime() - new Date().getTime();
+                try {
+                    JSObject dnRepeatExtra = request.getExtra();
+                    if (dnRepeatExtra != null && dnRepeatExtra.has("repeatEveryMs") && !dnRepeatExtra.isNull("repeatEveryMs")) {
+                        interval = dnRepeatExtra.getLong("repeatEveryMs");
+                    }
+                } catch (Exception ignored) {}
+                alarmManager.setRepeating(AlarmManager.RTC_WAKEUP, at.getTime(), interval, pendingIntent);`;
+      const exactRepeat = `                // DN_EXACT_REPEATING_PATCH: use one exact wake-up alarm per occurrence.
+                long interval = at.getTime() - new Date().getTime();
+                try {
+                    JSObject dnRepeatExtra = request.getExtra();
+                    if (dnRepeatExtra != null && dnRepeatExtra.has("repeatEveryMs") && !dnRepeatExtra.isNull("repeatEveryMs")) {
+                        interval = dnRepeatExtra.getLong("repeatEveryMs");
+                    }
+                } catch (Exception ignored) {}
+                if (interval <= 0L) return;
+                notificationIntent.putExtra("DN_REPEAT_INTERVAL_MS", interval);
+                notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());
+                PendingIntent dnExactPendingIntent = PendingIntent.getBroadcast(
+                    context, request.getId(), notificationIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0)
+                );
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTime(), dnExactPendingIntent);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTime(), dnExactPendingIntent);
+                } else {
+                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, at.getTime(), dnExactPendingIntent);
+                }`;
+      if (!java.includes(oldRepeat)) {
+        throw new Error('Daily Nova native patch could not locate the repeating alarm block; refusing to leave inexact repeating alarms in place.');
+      }
+      java = java.replace(oldRepeat, exactRepeat);
+      writeFileSync(managerPath, java, 'utf8');
+      changed = true;
+    }
   }
 
   if (existsSync(publisherPath)) {
     let java = readFileSync(publisherPath, 'utf8');
+    if (!java.includes('DN_EXACT_REARM_PATCH')) {
+      if (!java.includes('import android.os.Build;')) {
+        java = java.replace('import android.content.Intent;\\n', 'import android.content.Intent;\\nimport android.os.Build;\\n');
+      }
+      const cronStart = '        String dateString = intent.getStringExtra(CRON_KEY);';
+      const exactRearm = `        // DN_EXACT_REARM_PATCH: re-arm indefinite intervals as exact one-shot wake-up alarms.
+        long repeatInterval = intent.getLongExtra("DN_REPEAT_INTERVAL_MS", 0L);
+        if (repeatInterval > 0L) {
+            long previousTrigger = intent.getLongExtra("DN_REPEAT_NEXT_TRIGGER_AT", System.currentTimeMillis());
+            long nextTrigger = previousTrigger + repeatInterval;
+            long now = System.currentTimeMillis();
+            while (nextTrigger <= now) nextTrigger += repeatInterval;
+            Intent nextIntent = (Intent) intent.clone();
+            nextIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", nextTrigger);
+            int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) pendingFlags |= PendingIntent.FLAG_MUTABLE;
+            PendingIntent nextPendingIntent = PendingIntent.getBroadcast(context, id, nextIntent, pendingFlags);
+            AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger, nextPendingIntent);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger, nextPendingIntent);
+            } else {
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, nextTrigger, nextPendingIntent);
+            }
+            return true;
+        }
+
+        String dateString = intent.getStringExtra(CRON_KEY);`;
+      if (!java.includes(cronStart)) throw new Error('Daily Nova native patch could not locate the notification repeat receiver hook.');
+      java = java.replace(cronStart, exactRearm);
+      writeFileSync(publisherPath, java, 'utf8');
+      changed = true;
+    }
     if (!java.includes('DN_VISIBLE_ID_PATCH')) {
       java = java.replace(
         '        notificationManager.notify(id, notification);',
@@ -218,6 +293,8 @@ function patchNotificationPlugin() {
   assertPatchMarker(managerPath, 'DN_FULLSCREEN_PATCH', 'full-screen alarm notification support');
   assertPatchMarker(managerPath, 'DN_SYSTEM_SOUND_PATCH', 'system sound URI handling');
   assertPatchMarker(managerPath, 'DN_CUSTOM_SOUND_URI_PATCH', 'custom phone sound URI handling');
+  assertPatchMarker(managerPath, 'DN_EXACT_REPEATING_PATCH', 'exact one-shot recurring reminder scheduling');
+  assertPatchMarker(publisherPath, 'DN_EXACT_REARM_PATCH', 'exact recurring reminder re-arming');
   assertPatchMarker(publisherPath, 'DN_VISIBLE_ID_PATCH', 'stable visible notification IDs');
 
   if (changed) console.log('✓ Patched local notifications (replace repeats + full-screen alerts + sounds)');
