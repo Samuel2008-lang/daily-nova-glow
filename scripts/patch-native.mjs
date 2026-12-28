@@ -259,6 +259,66 @@ function patchNotificationPlugin() {
       writeFileSync(managerPath, java, 'utf8');
       changed = true;
     }
+
+    if (!java.includes('DN_CALENDAR_REPEAT_METADATA_PATCH')) {
+      const oldAnchor = '                notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());';
+      const calendarMetadata = `                // DN_CALENDAR_REPEAT_METADATA_PATCH: preserve the original due-date anchor and offset.
+                JSObject dnRepeatMetadata = request.getExtra();
+                if (dnRepeatMetadata != null) {
+                    String dnRepeatUnit = dnRepeatMetadata.getString("repeatUnit", null);
+                    Integer dnRepeatEvery = dnRepeatMetadata.getInteger("repeatEvery", 1);
+                    // DN_REPEAT_METADATA_GETLONG_PATCH: JSONObject has getLong(key), not a default-value overload.
+                    long dnAnchorTime = at.getTime();
+                    long dnOffset = 0L;
+                    if (dnRepeatMetadata.has("repeatAnchorAt") && !dnRepeatMetadata.isNull("repeatAnchorAt")) {
+                        dnAnchorTime = dnRepeatMetadata.getLong("repeatAnchorAt");
+                    }
+                    if (dnRepeatMetadata.has("repeatOffsetMs") && !dnRepeatMetadata.isNull("repeatOffsetMs")) {
+                        dnOffset = dnRepeatMetadata.getLong("repeatOffsetMs");
+                    }
+                    notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", dnAnchorTime);
+                    notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", dnOffset);
+                    if (dnRepeatUnit != null) {
+                        notificationIntent.putExtra("DN_REPEAT_UNIT", dnRepeatUnit);
+                        notificationIntent.putExtra("DN_REPEAT_EVERY", dnRepeatEvery == null ? 1 : Math.max(1, dnRepeatEvery));
+                        java.util.Calendar dnAnchor = java.util.Calendar.getInstance();
+                        dnAnchor.setTimeInMillis(dnAnchorTime);
+                        notificationIntent.putExtra("DN_REPEAT_ANCHOR_DAY", dnAnchor.get(java.util.Calendar.DAY_OF_MONTH));
+                        notificationIntent.putExtra("DN_REPEAT_ANCHOR_MONTH", dnAnchor.get(java.util.Calendar.MONTH));
+                    }
+                } else {
+                    notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());
+                    notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", 0L);
+                }`;
+      if (!java.includes(oldAnchor)) {
+        throw new Error('Daily Nova native patch could not locate the repeating alarm anchor metadata hook.');
+      }
+      java = java.replace(oldAnchor, calendarMetadata);
+      writeFileSync(managerPath, java, 'utf8');
+      changed = true;
+    }
+
+    if (!java.includes('DN_REPEAT_METADATA_GETLONG_PATCH')) {
+      const oldGetLong = `                    Long dnAnchorValue = dnRepeatMetadata.getLong("repeatAnchorAt", at.getTime());
+                    Long dnOffsetValue = dnRepeatMetadata.getLong("repeatOffsetMs", 0L);
+                    long dnAnchorTime = dnAnchorValue == null ? at.getTime() : dnAnchorValue;
+                    long dnOffset = dnOffsetValue == null ? 0L : dnOffsetValue;`;
+      const validGetLong = `                    // DN_REPEAT_METADATA_GETLONG_PATCH: JSONObject has getLong(key), not a default-value overload.
+                    long dnAnchorTime = at.getTime();
+                    long dnOffset = 0L;
+                    if (dnRepeatMetadata.has("repeatAnchorAt") && !dnRepeatMetadata.isNull("repeatAnchorAt")) {
+                        dnAnchorTime = dnRepeatMetadata.getLong("repeatAnchorAt");
+                    }
+                    if (dnRepeatMetadata.has("repeatOffsetMs") && !dnRepeatMetadata.isNull("repeatOffsetMs")) {
+                        dnOffset = dnRepeatMetadata.getLong("repeatOffsetMs");
+                    }`;
+      if (!java.includes(oldGetLong)) {
+        throw new Error('Daily Nova native patch could not locate the repeat metadata getter block.');
+      }
+      java = java.replace(oldGetLong, validGetLong);
+      writeFileSync(managerPath, java, 'utf8');
+      changed = true;
+    }
   }
 
   if (existsSync(publisherPath)) {
