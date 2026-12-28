@@ -53,13 +53,25 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
             return;
         }
 
+        int grantedFlags = data.getFlags();
+        int readFlag = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+        int persistableFlag = Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;
+        if ((grantedFlags & readFlag) == 0 || (grantedFlags & persistableFlag) == 0) {
+            call.reject("The selected audio provider did not grant persistent read access. Choose a file from a provider that supports document access.");
+            return;
+        }
+
         try {
-            int grantedFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
-            if (grantedFlags != 0) {
-                getContext().getContentResolver().takePersistableUriPermission(selected, grantedFlags);
+            getContext().getContentResolver().takePersistableUriPermission(selected, readFlag);
+            try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(selected)) {
+                if (stream == null) {
+                    call.reject("The selected audio file could not be opened.");
+                    return;
+                }
             }
-        } catch (Exception ignored) {
-            // Some document providers grant a temporary URI without persistable access.
+        } catch (Exception error) {
+            call.reject("Daily Nova could not retain access to the selected audio file. Choose another file or provider.", error);
+            return;
         }
 
         JSObject response = new JSObject();
