@@ -799,7 +799,7 @@ const DeveloperDiagnostics = () => {
           <span className="text-xs text-muted-foreground">{totalCatalogTests} catalogued tests</span>
         </div>
         <p className="mb-3 text-sm text-muted-foreground">
-          Complete the seven automated web checks first. When all seven pass, Stage 5A unlocks with 49 voice checks. NDD will take you to the relevant feature screen and show the exact action it needs you to perform.
+          Complete the seven automated app checks first. When all seven pass, Stage 5A unlocks with 49 voice checks. NDD will take you to the relevant feature screen and show the exact action it needs you to perform.
         </p>
         <div className="space-y-3">
           {phaseGroups.map((group) => (
@@ -822,7 +822,7 @@ const DeveloperDiagnostics = () => {
         <p className="mb-4 text-sm text-muted-foreground">
           {activeSuiteId === "stage-5a-voice"
             ? "Stage 5A is a guided voice/speech test suite. Each test takes you to the correct feature and pauses for your observation. Use synthetic phrases only; never dictate personal or sensitive content."
-            : "Phase 1 runs seven automated visible web checks using isolated NDD test data. Your personal notes, tasks, habits, Diary and Journal records are not used."}
+            : "Phase 1 runs seven automated visible app checks using isolated NDD test data. Your personal notes, tasks, habits, Diary and Journal records are not used."}
         </p>
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="sm" aria-pressed={mode === "manual"} variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
@@ -857,7 +857,7 @@ const DeveloperDiagnostics = () => {
                 title={lockReason ?? undefined}
                 onClick={() => void startSuite("run-all")}
               >
-                Run All Web ({getAllUniqueNddTests().length}){!authorized ? " 🔒" : ""}
+                Run All App Checks ({getAllUniqueNddTests().length}){!authorized ? " 🔒" : ""}
               </Button>
             );
           })()}
