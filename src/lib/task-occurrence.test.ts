@@ -48,8 +48,6 @@ describe("repeat occurrence calculation", () => {
     expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "until", until: "2026-12-14" }, new Date("2026-12-14T08:00:00"))?.date.getDate()).toBe(14);
     expect(getNextRepeatOccurrenceInfo(start, repeat, { type: "until", until: "2026-12-14" }, new Date("2026-12-15T00:00:00"))).toBeUndefined();
   });
-});
-
   it("keeps monthly reminders anchored to the original day across short months", () => {
     const start = new Date("2026-01-31T09:00:00");
     const repeat = { unit: "month" as const, every: 1 };
@@ -70,3 +68,4 @@ describe("repeat occurrence calculation", () => {
     expect(result?.date.toISOString()).toBe("2028-02-29T09:00:00.000Z");
     expect(result?.index).toBe(4);
   });
+});
