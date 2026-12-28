@@ -643,3 +643,12 @@ Verified against implementation code head 47b887e2b1953b0a346b28329a6e4156273c75
 - The source Android manifest declares `RECEIVE_BOOT_COMPLETED`; `DailyNovaSoundPermissionReceiver` restores System UI read grants for saved custom-sound URIs after boot/package replacement. App startup also rebuilds task schedules from local task storage when the app process launches.
 - **Boot-recovery verification boundary:** the checked-in app manifest alone does not prove that the Capacitor Local Notifications boot-restoration receiver is present in the final merged Android manifest, nor that all exact one-shot repeat alarms survive reboot without duplication. Verify the merged manifest during native sync/build and perform a reboot acceptance check on Android before marking this specific behaviour PASS. Do not represent this as completed solely from the source manifest.
 - Change committed on `setup/development-workspaces`; `main` and the Lovable branch remain untouched. No APK was assembled and no device test was performed.
+
+
+## 2026-12-28 — CI now verifies merged Android notification boot receiver
+
+- Extended the Android CI job to run Gradle `processDebugMainManifest` before Java compilation.
+- CI now inspects the actual Gradle merged debug manifest (not just the app source manifest) and fails unless it contains Capacitor's `LocalNotificationRestoreReceiver`, the `BOOT_COMPLETED` intent action, and `RECEIVE_BOOT_COMPLETED` permission.
+- This closes the previous source-only evidence gap for manifest merging. The new check has been committed but must pass on the current workflow run before the merged-manifest condition is marked verified.
+- The app still reconciles schedules from saved task data at normal app startup, and the startup ordering fix runs notification initialization before task schedule reconciliation.
+- Actual reboot delivery, exact-alarm behaviour under Android settings/Doze, and no-duplicate delivery remain physical-device behaviours; CI cannot prove them. No APK is assembled by this workflow.
