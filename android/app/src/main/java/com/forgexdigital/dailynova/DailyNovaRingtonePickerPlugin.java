@@ -27,6 +27,44 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
         startActivityForResult(call, intent, "handleRingtonePickerResult");
     }
 
+    @PluginMethod
+    public void pickAudioFile(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("audio/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "handleAudioFileResult");
+    }
+
+    @ActivityCallback
+    private void handleAudioFileResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != android.app.Activity.RESULT_OK) {
+            call.reject("Audio selection was cancelled.");
+            return;
+        }
+
+        Intent data = result.getData();
+        Uri selected = data == null ? null :
+            (Uri) data.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (selected == null && data != null) selected = data.getData();
+        if (selected == null) {
+            call.reject("The selected audio file did not provide a readable URI.");
+            return;
+        }
+
+        try {
+            int grantedFlags = data.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            getContext().getContentResolver().takePersistableUriPermission(selected, grantedFlags);
+        } catch (SecurityException ignored) {
+            // Some document providers grant a temporary URI without persistable access.
+        }
+
+        JSObject response = new JSObject();
+        response.put("uri", selected.toString());
+        call.resolve(response);
+    }
+
     @ActivityCallback
     private void handleRingtonePickerResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
