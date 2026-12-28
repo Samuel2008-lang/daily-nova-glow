@@ -247,7 +247,7 @@ const checks: Array<[string, string, string, string, string, string]> = [
   ["ACC-014","ESLint","NDD acceptance",runner,"Review the latest CI lint result.","ESLint passes."],
   ["ACC-015","Production web build","NDD acceptance",runner,"Review the latest CI production web build result.","Production web build passes."],
   ["ACC-016","Latest preview deployment","NDD acceptance",runner,"Open and manually inspect the latest successful Cloudflare preview deployment.","Latest preview deploys and is manually inspected."],
-  ["ACC-017","Android checks remain device-only","NDD acceptance",runner,"Inspect Android result statuses in a web-preview report.","Android-only checks remain NEEDS_DEVICE_TEST, never browser PASS."],
+  ["ACC-017","Android checks remain device-only","NDD acceptance",runner,"Inspect Android result statuses in the NDD diagnostics report.","Android-only checks remain NEEDS_DEVICE_TEST, never browser PASS."],
 ];
 
 const notApplicableVoiceChecks: Record<string, string> = {
