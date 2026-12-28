@@ -190,7 +190,14 @@ function patchNotificationPlugin() {
   // Without these checks, String.replace() can silently do nothing while the
   // script still reports success and the Android build ships without the fix.
   const assertPatchMarker = (filePath, marker, description) => {
-    if (!existsSync(filePath)) return;
+    // Android projects must never silently skip a required plugin patch. A
+    // missing upstream source file is just as unsafe as a missing patch marker.
+    if (!existsSync(filePath)) {
+      if (existsSync(join(ROOT, 'android'))) {
+        throw new Error(`Daily Nova native patch cannot run: required source for ${description} is missing at ${filePath}. Verify the installed @capacitor/local-notifications version.`);
+      }
+      return;
+    }
     const source = readFileSync(filePath, 'utf8');
     if (!source.includes(marker)) {
       throw new Error(`Daily Nova native patch was not applied: ${description}. Expected marker "${marker}" in ${filePath}. Check the installed Capacitor Local Notifications source before building.`);
