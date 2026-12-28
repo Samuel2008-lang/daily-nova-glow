@@ -552,6 +552,7 @@ const DeveloperDiagnostics = () => {
       // older in-memory value after a visible feature workflow returns.
       const current = loadNddSession() ?? next;
       setSession(current);
+      void syncNddNativeNotification(current);
       if (["completed", "failed", "interrupted", "paused"].includes(current.state)) setIsExecuting(false);
     };
     const onTestStart = (test: NddTestDefinition) => setRuntimeEvents((items) => [
