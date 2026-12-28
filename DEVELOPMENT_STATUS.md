@@ -579,3 +579,15 @@ The Android project uses JDK 21, compile/target SDK 36 and Gradle wrapper 8.14.3
 ### Acceptance boundary
 
 Do not call Engineering Stage 5A, Engineering Stage 5B, NDD Stage A, or NDD Stage B fully accepted solely from source implementation or unit tests. A debug APK is the required test artifact for the physical-device checks; it is not a release APK. Do not merge to `main`, create a release, or publish without separate approval.
+ 
+## 2026-12-28 — Cross-stage implementation repair (in progress)
+
+- Corrected the Android postinstall regression: dependency installation no longer runs `cap sync` before `dist/` exists. The dedicated `cap:sync` script remains responsible for sync followed by native patching.
+- Disabled Android app-data backup in the checked-in manifest and made `scripts/patch-native.mjs` enforce `android:allowBackup="false"` after native regeneration.
+- Replaced the Stage B Android NDD status-only placeholders for AND-001, AND-002, AND-003, AND-005, AND-007 and AND-011 with native Capacitor checks: notification permission, pending schedule acceptance, delivered notification observation, timed delivery, exact-alarm permission state and isolated notification cleanup. Checks remain device-only and never report browser PASS.
+- The remaining AND-004, AND-006, AND-008, AND-009 and AND-010 checks correctly remain `NEEDS_DEVICE_TEST` because visible presentation, notification actions, Strong alarm behavior, background operation and process interruption cannot be proven by a JavaScript-only status check.
+- The reminder sound selector now exposes the supported built-in and system sound choices instead of rendering a non-interactive “default sound” label.
+- The voice pause/resume transcript accumulation and repeated-phrase regression tests were already present on this branch and were retained.
+- CI and Cloudflare preview initially failed because the previous postinstall change invoked Capacitor sync too early. The corrected preview run for the postinstall fix succeeded. The CI run was interrupted by subsequent pushes before its test/build steps completed; a current-head run is still required.
+- Still under implementation review: exact recurring Android alarms for indefinite repeats (the installed Local Notifications plugin uses inexact repeating alarms on Android), a native user-selected ringtone URI workflow, and native ongoing NDD notification/action recovery. Do not call the requested stages complete while these remain unresolved.
+- No APK was built; no production branch was changed.
