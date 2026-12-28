@@ -9,9 +9,10 @@ interface RewardedAdButtonProps {
   onUnavailable?: () => void;
   label?: string;
   className?: string;
+  disabled?: boolean;
 }
 
-export const RewardedAdButton = ({ onReward, onUnavailable, label = "Watch Ad for Reward", className }: RewardedAdButtonProps) => {
+export const RewardedAdButton = ({ onReward, onUnavailable, label = "Watch Ad for Reward", className, disabled = false }: RewardedAdButtonProps) => {
   const { showRewarded, isNative } = useAdMob();
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
@@ -52,7 +53,7 @@ export const RewardedAdButton = ({ onReward, onUnavailable, label = "Watch Ad fo
   };
 
   return (
-    <Button onClick={handleClick} disabled={isLoading} variant="outline" className={className}>
+    <Button onClick={handleClick} disabled={isLoading || disabled} variant="outline" className={className}>
       {isLoading ? (
         <span className="flex items-center">
           <span className="animate-spin mr-2">⏳</span>
