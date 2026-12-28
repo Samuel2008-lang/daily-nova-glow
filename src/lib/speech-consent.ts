@@ -1,7 +1,7 @@
 export const SPEECH_DISCLOSURE_KEY = "dailynova_speech_processing_disclosure_v1";
 
 export const SPEECH_DISCLOSURE_MESSAGE =
-  "Before voice input: your device or browser's speech-recognition provider may process audio outside this device, depending on its service and settings, and may require internet access. Daily Nova does not operate that provider or control its audio retention. Daily Nova's own text formatting and personal corrections run locally. Continue to the microphone permission request?";
+  "Your device's speech service turns your voice into text. Audio may be processed by that service; Daily Nova does not control how it handles audio. Continue?";
 
 type ConsentStorage = Pick<Storage, "getItem" | "setItem">;
 
