@@ -85,13 +85,33 @@ export function getNextRepeatOccurrenceInfo(
     return { date: candidate, index };
   }
 
-  // Month/year stepping matches the native scheduler's calendar arithmetic.
+  // Month/year recurrences stay anchored to the original day (and month for
+  // yearly schedules), clamping only in months/years that do not contain it.
+  // This makes Jan 31 -> Feb 28 -> Mar 31, and Feb 29 -> Feb 28 -> Feb 29.
+  const anchorDay = start.getDate();
+  const anchorMonth = start.getMonth();
+  const anchoredCalendarOccurrence = (step: number): Date => {
+    const next = new Date(start);
+    next.setDate(1);
+    if (unit === "month") {
+      const totalMonths = start.getFullYear() * 12 + anchorMonth + every * step;
+      const targetYear = Math.floor(totalMonths / 12);
+      const targetMonth = totalMonths - targetYear * 12;
+      next.setFullYear(targetYear, targetMonth, 1);
+    } else {
+      next.setFullYear(start.getFullYear() + every * step, anchorMonth, 1);
+    }
+    const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+    next.setDate(Math.min(anchorDay, lastDay));
+    return next;
+  };
+
   let candidate = new Date(start);
   let index = 0;
   while (candidate <= now) {
     if (count !== undefined && index + 1 >= count) return undefined;
-    candidate = addOccurrence(candidate, unit, every);
     index += 1;
+    candidate = anchoredCalendarOccurrence(index);
     if (index > 100_000) return undefined;
   }
   if (until && candidate > until) return undefined;
