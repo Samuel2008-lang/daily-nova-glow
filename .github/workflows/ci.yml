@@ -193,6 +193,8 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           "$APKSIGNER" verify "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | tee "$RUNNER_TEMP/daily-nova-apk-cert.txt"
+          grep -qi "eb147bc44e19499311125f5e10eaf3c927f84825e9f3a1c10d822d066b4af45f" "$RUNNER_TEMP/daily-nova-apk-cert.txt"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/daily-nova-apk-badging.txt"
           grep -q "package: name='com.forgexdigital.dailynova' versionCode='3' versionName='1.2.1'" "$RUNNER_TEMP/daily-nova-apk-badging.txt"
           echo "Verified debug APK: $APK"
