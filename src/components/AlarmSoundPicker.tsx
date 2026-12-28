@@ -29,7 +29,7 @@ export const AlarmSoundPicker = ({
   const hasCustomSound = value.startsWith("custom:");
 
   const chooseMusicFile = async () => {
-    if (!Capacitor.isNativePlatform() || choosing) return;
+    if (Capacitor.getPlatform() !== "android" || choosing) return;
     setChoosing(true);
     try {
       const result = await DailyNovaRingtonePicker.pickAudioFile();
@@ -84,7 +84,7 @@ export const AlarmSoundPicker = ({
         ))}
         {hasCustomSound && <option value={value}>Custom phone sound selected</option>}
       </select>
-      {Capacitor.isNativePlatform() && (
+      {Capacitor.getPlatform() === "android" && (
         <button
           type="button"
           disabled={choosing}
