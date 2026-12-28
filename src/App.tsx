@@ -439,8 +439,16 @@ const App = () => {
     // normal-app reminder reads, scheduling, geofences or widget synchronization.
     if (window.location.pathname.startsWith("/__developer/")) return;
     if (storage.isFirstLaunch()) setShowWelcome(true);
-    notificationService.setupDailyReminders();
-    rescheduleAllTaskNotifications();
+    // Initialize channels/permissions before reconciling task alarms. Running
+    // these concurrently can race the notification permission request against
+    // task scheduling on a fresh install or immediately after a reboot.
+    const initializeReminderSchedules = async () => {
+      await notificationService.setupDailyReminders();
+      await rescheduleAllTaskNotifications();
+    };
+    void initializeReminderSchedules().catch((error) => {
+      console.error("Failed to initialize reminder schedules:", error);
+    });
     import("./lib/geo-reminders").then(({ startGeofenceEngine }) => startGeofenceEngine());
     import("./lib/widget-sync").then(({ syncWidget }) => syncWidget());
   }, []);
