@@ -85,6 +85,7 @@ export const AlarmSoundPicker = ({
         {hasCustomSound && <option value={value}>Custom phone sound selected</option>}
       </select>
       {Capacitor.getPlatform() === "android" && (
+        <>
         <button
           type="button"
           disabled={choosing}
@@ -101,6 +102,7 @@ export const AlarmSoundPicker = ({
         >
           Music library
         </button>
+        </>
       )}
     </div>
   );
