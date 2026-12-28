@@ -25,6 +25,7 @@ import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useToast } from "@/hooks/use-toast";
 import { ensureTagExists } from "@/lib/tags";
 import { buildSpeechInsertion } from "@/lib/speech-insertion";
+import { AlarmSoundPicker } from "@/components/AlarmSoundPicker";
 
 const REPEAT_UNITS: { value: RepeatUnit; label: string }[] = [
   { value: "none", label: "Don't repeat" },
@@ -42,13 +43,7 @@ const ALERT_LEVELS: { value: AlertLevel; label: string; desc: string }[] = [
   { value: "strong", label: "Strong", desc: "Full-screen alarm that sounds until dismissed." },
 ];
 
-const SOUND_OPTIONS: { value: ReminderSound; label: string }[] = [
-  { value: "gentle", label: "Nova (soft)" },
-  { value: "classic", label: "Classic (bright)" },
-  { value: "system_notification", label: "Phone notification" },
-  { value: "system_ringtone", label: "Phone ringtone" },
-  { value: "system_alarm", label: "Phone alarm" },
-];
+
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -495,11 +490,14 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
 
                 <div>
                   <div className="flex items-center gap-2 text-sm font-medium mb-2"><Volume2 className="w-4 h-4 text-muted-foreground" /> Sound</div>
-                  <div className="flex gap-2">
-                    <Select value={notificationSound} onValueChange={(v) => { stopPreview(); setNotificationSound(v as ReminderSound); }}>
-                      <SelectTrigger className="bg-background border-border/40 text-sm flex-1"><SelectValue /></SelectTrigger>
-                      <SelectContent>{SOUND_OPTIONS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
-                    </Select>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <AlarmSoundPicker
+                        compact
+                        value={notificationSound}
+                        onChange={(sound) => { stopPreview(); setNotificationSound(sound); }}
+                      />
+                    </div>
                     <Button type="button" size="icon" variant="outline" onClick={isPreviewing ? stopPreview : previewSound} aria-label={isPreviewing ? "Stop sound preview" : "Play sound preview"}>
                       {isPreviewing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                     </Button>
