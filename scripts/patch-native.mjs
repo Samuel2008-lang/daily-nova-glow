@@ -152,6 +152,22 @@ function patchNotificationPlugin() {
     }
   }
 
+  if (existsSync(channelManagerPath)) {
+    let java = readFileSync(channelManagerPath, 'utf8');
+    if (!java.includes('DN_CHANNEL_URI_GRANT_PATCH')) {
+      if (!java.includes('import android.content.Intent;')) {
+        java = java.replace('import android.content.Context;\\n', 'import android.content.Context;\\nimport android.content.Intent;\\n');
+      }
+      const soundLine = '                notificationChannel.setSound(soundUri, audioAttributes);';
+      if (!java.includes(soundLine)) {
+        throw new Error('Daily Nova native patch could not locate the notification-channel sound URI hook.');
+      }
+      java = java.replace(soundLine, '                // DN_CHANNEL_URI_GRANT_PATCH: allow System UI to read the selected app-owned audio.\\n                context.grantUriPermission("com.android.systemui", soundUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);\\n' + soundLine);
+      writeFileSync(channelManagerPath, java, 'utf8');
+      changed = true;
+    }
+  }
+
   if (existsSync(managerPath)) {
     let java = readFileSync(managerPath, 'utf8');
     if (!java.includes('DN_FULLSCREEN_PATCH')) {
@@ -290,6 +306,7 @@ function patchNotificationPlugin() {
   };
 
   assertPatchMarker(channelManagerPath, 'DN_SYSTEM_SOUND_PATCH', 'system notification sound resolution');
+  assertPatchMarker(channelManagerPath, 'DN_CHANNEL_URI_GRANT_PATCH', 'selected reminder sound URI access for System UI');
   assertPatchMarker(managerPath, 'DN_FULLSCREEN_PATCH', 'full-screen alarm notification support');
   assertPatchMarker(managerPath, 'DN_SYSTEM_SOUND_PATCH', 'system sound URI handling');
   assertPatchMarker(managerPath, 'DN_CUSTOM_SOUND_URI_PATCH', 'custom phone sound URI handling');
