@@ -12,7 +12,13 @@ type AlertLevel = "light" | "medium" | "strong";
  * notification / ringtone / alarm tones (see scripts/patch-native.mjs).
  */
 const soundFileFor = (sound: ReminderSound = "gentle") => {
-  if (sound.startsWith("custom:")) return decodeURIComponent(sound.slice("custom:".length));
+  if (sound.startsWith("custom:")) {
+    try {
+      return decodeURIComponent(sound.slice("custom:".length));
+    } catch {
+      return "dailynova_alarm_short.wav";
+    }
+  }
   switch (sound) {
     case "classic": return "dailynova_alarm_classic.wav";
     case "system_notification": return "system_notification";
