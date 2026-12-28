@@ -12,6 +12,7 @@ type AlertLevel = "light" | "medium" | "strong";
  * notification / ringtone / alarm tones (see scripts/patch-native.mjs).
  */
 const soundFileFor = (sound: ReminderSound = "gentle") => {
+  if (sound.startsWith("custom:")) return decodeURIComponent(sound.slice("custom:".length));
   switch (sound) {
     case "classic": return "dailynova_alarm_classic.wav";
     case "system_notification": return "system_notification";
@@ -30,7 +31,8 @@ export const REMINDER_SOUNDS: ReminderSound[] = [
 ];
 
 const channelForAlert = (level: AlertLevel, sound: ReminderSound = "gentle", vibrationEnabled = true): string => {
-  return `dailynova-reminders-${level}-${sound}-v4-${vibrationEnabled ? "vibrate" : "silent"}`;
+  const soundKey = sound.startsWith("custom:") ? `custom-${Math.abs(hashCode(sound))}` : sound;
+  return `dailynova-reminders-${level}-${soundKey}-v5-${vibrationEnabled ? "vibrate" : "silent"}`;
 };
 
 /**
@@ -124,6 +126,19 @@ export const notificationService = {
 
     try {
       await this.ensureAlarmsChannel();
+      if (notificationSound.startsWith("custom:")) {
+        await LocalNotifications.createChannel?.({
+          id: channelId,
+          name: `Reminders ${alertLevel} (custom sound)`,
+          description: "Reminder using the selected phone sound.",
+          importance: alertLevel === "strong" ? 5 : alertLevel === "medium" ? 4 : 3,
+          visibility: 1,
+          vibration: vibrationEnabled,
+          lights: true,
+          lightColor: "#ff69b4",
+          sound: soundFileFor(notificationSound),
+        } as Parameters<typeof LocalNotifications.createChannel>[0]);
+      }
       const repeatEvery = Math.max(1, config.repeat?.every || 1);
       const repeatEveryMs = config.repeat ? intervalMs(config.repeat.unit, repeatEvery) : undefined;
       const repeatsForever = Capacitor.getPlatform() === "android" && !!config.repeat && !config.repeat.count && !config.repeat.until;
