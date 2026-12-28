@@ -32,7 +32,9 @@ export const playSound = (sound: ReminderSound = "gentle", loop = false): (() =>
     if (!AC) return () => {};
     ctx = ctx || new AC();
     void ctx.resume();
-    const tone = TONES[sound] || TONES.gentle;
+    const tone = sound.startsWith("custom:")
+      ? TONES.gentle
+      : TONES[sound as Exclude<ReminderSound, `custom:${string}`>] || TONES.gentle;
     let stopped = false;
     let timer: number | null = null;
     const nodes: OscillatorNode[] = [];
