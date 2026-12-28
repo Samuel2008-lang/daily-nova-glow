@@ -166,6 +166,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
     if (isListening || isProcessing) return;
     await dismissKeyboardBeforePermission();
+    await dismissKeyboardBeforePermission();
     if (!confirmSpeechProcessingDisclosure()) return;
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
     capturedInsertionRangeRef.current = getCapturedRange(initialContentRef.current, getInsertionRangeRef.current);
@@ -435,6 +436,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
       return;
     }
 
+    await dismissKeyboardBeforePermission();
     if (!confirmSpeechProcessingDisclosure()) return;
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
     capturedInsertionRangeRef.current = getCapturedRange(initialContentRef.current, getInsertionRangeRef.current);
