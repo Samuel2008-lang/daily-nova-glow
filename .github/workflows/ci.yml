@@ -2,7 +2,7 @@ name: Daily Nova CI
 
 on:
   push:
-    branches: [main, "setup/**"]
+    branches: [main, "setup/**", "claude/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -79,6 +79,8 @@ jobs:
 
       - name: Run browser smoke tests
         run: npm run test:e2e
+        env:
+          VITE_NDD_ENABLED: "true"
 
       - name: Upload Playwright failure diagnostics
         if: failure()
@@ -100,6 +102,8 @@ jobs:
 
       - name: Build web app
         run: npm run build
+        env:
+          VITE_NDD_ENABLED: "true"
 
       - name: Upload web build
         uses: actions/upload-artifact@v4

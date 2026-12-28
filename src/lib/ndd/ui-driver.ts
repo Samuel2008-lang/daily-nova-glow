@@ -85,6 +85,10 @@ export async function nddWaitForText(text: string, signal?: AbortSignal, timeout
 
 export async function nddReturnToRunner(signal?: AbortSignal): Promise<void> {
   await nddNavigate("/__developer/diagnostics", signal);
+  // Wait for the progress element to be in the DOM before returning.
+  // NddDiagnosticsHost must re-render with the restored session before the
+  // Playwright assertion that checks ndd-progress can succeed.
+  await nddWaitFor('[data-testid="ndd-progress"]', signal, 10_000);
 }
 
 export async function nddTypeIntoEditable(selector: string, value: string, signal?: AbortSignal): Promise<void> {
