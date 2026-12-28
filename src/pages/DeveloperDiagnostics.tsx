@@ -746,8 +746,6 @@ const DeveloperDiagnostics = () => {
     URL.revokeObjectURL(url);
   };
 
-  if (import.meta.env.MODE !== "development") return null;
-
   const phaseOneTestIds = new Set(automatedVisibleAppTests.map((test) => test.id));
   const stage5aTestIds = new Set(stage5aVoiceTests.map((test) => test.id));
   const phaseOneResults = (session?.results ?? []).filter((result) => phaseOneTestIds.has(result.testId));
@@ -986,7 +984,7 @@ const DeveloperDiagnostics = () => {
       </Card>
 
       <Button className="w-full gap-2" onClick={exportReport} disabled={!session?.results.length}><Download className="h-4 w-4" />Export NDD report</Button>
-      <p className="mt-3 text-center text-xs text-muted-foreground">Developer-only preview. Reports are exported only when you press the button.</p>
+      <p className="mt-3 text-center text-xs text-muted-foreground">Developer diagnostics. Reports are exported only when you press the button.</p>
     </main>
   );
 };
