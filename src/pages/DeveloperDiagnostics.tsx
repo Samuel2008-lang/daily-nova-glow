@@ -376,6 +376,89 @@ const totalCatalogTests = nddPhaseGroups.reduce((total, group) => total + group.
 let sharedNddController: NddExecutionController | null = null;
 let sharedContinuousRun: Promise<NddSession> | null = null;
 
+const NDD_NATIVE_NOTIFICATION_ID = 1_860_000_000;
+const NDD_NATIVE_ACTION_TYPE = "dailynova_ndd_session_actions";
+let nddNativeNotificationSetup: Promise<void> | null = null;
+
+const syncNddNativeNotification = async (session: NddSession): Promise<void> => {
+  try {
+    const { Capacitor } = await import("@capacitor/core");
+    if (Capacitor.getPlatform() !== "android") return;
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+
+    if (!nddNativeNotificationSetup) {
+      nddNativeNotificationSetup = (async () => {
+        await LocalNotifications.registerActionTypes({
+          types: [{
+            id: NDD_NATIVE_ACTION_TYPE,
+            actions: [
+              { id: "pause", title: "Pause" },
+              { id: "resume", title: "Resume" },
+              { id: "stop", title: "Stop" },
+              { id: "open", title: "Open diagnostics" },
+            ],
+          }],
+        });
+        await LocalNotifications.createChannel({
+          id: "dailynova-ndd-session",
+          name: "Daily Nova diagnostics",
+          description: "Ongoing status and controls for a developer diagnostics session.",
+          importance: 2,
+          visibility: 1,
+          vibration: false,
+          lights: false,
+        });
+      })();
+    }
+    await nddNativeNotificationSetup;
+
+    const active = ["preparing", "running", "waiting", "paused", "stopping"].includes(session.state);
+    if (!active) {
+      await LocalNotifications.cancel({ notifications: [{ id: NDD_NATIVE_NOTIFICATION_ID }] });
+      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id: NDD_NATIVE_NOTIFICATION_ID }] });
+      return;
+    }
+
+    const permission = await LocalNotifications.checkPermissions();
+    if (permission.display !== "granted") return;
+    const current = session.nextTestIndex + (session.currentTestId ? 1 : 0);
+    const total = session.suiteTestCount ?? 0;
+    const status = session.state === "paused" ? "Paused" : session.state === "stopping" ? "Stopping" : "Running";
+    const suite = session.suiteLabel || "Developer diagnostics";
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: NDD_NATIVE_NOTIFICATION_ID,
+        title: "Daily Nova diagnostics " + status,
+        body: suite + " · " + current + "/" + total + " checks",
+        channelId: "dailynova-ndd-session",
+        actionTypeId: NDD_NATIVE_ACTION_TYPE,
+        autoCancel: false,
+        smallIcon: "ic_stat_icon_config_sample",
+        iconColor: "#ff69b4",
+        extra: {
+          nddSession: true,
+          ongoing: true,
+          route: "/__developer/diagnostics",
+          sessionId: session.sessionId,
+        },
+      }],
+    });
+  } catch (error) {
+    console.warn("Could not synchronize the native NDD session notification.", error);
+  }
+};
+
+if (typeof window !== "undefined") {
+  window.addEventListener("dailynova:ndd-notification-action", (event) => {
+    const actionId = (event as CustomEvent<{ actionId?: string }>).detail?.actionId;
+    const runner = sharedNddController;
+    if (!runner) return;
+    if (actionId === "pause") runner.pause();
+    else if (actionId === "resume") runner.resume();
+    else if (actionId === "stop") runner.stop();
+  });
+}
+
 const outcomeLabel: Record<NddOutcome, string> = {
   PASS: "Passed",
   FAIL: "Failed",
@@ -537,6 +620,7 @@ const DeveloperDiagnostics = () => {
       onSessionChange: (next) => {
         setSession(next);
         setIsExecuting(Boolean(sharedContinuousRun) || Boolean(next.currentTestId) || ["preparing", "stopping"].includes(next.state));
+        void syncNddNativeNotification(next);
       },
       onTestStart: (test) => setRuntimeEvents((items) => [
         ...items.slice(-29), { type: `test-started:${test.id}`, at: new Date().toISOString() },
