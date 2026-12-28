@@ -18,7 +18,21 @@ android {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }
+    signingConfigs {
+        debug {
+            def signingStore = System.getenv("DAILY_NOVA_KEYSTORE")
+            if (signingStore) {
+                storeFile file(signingStore)
+                storePassword System.getenv("DAILY_NOVA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("DAILY_NOVA_KEY_ALIAS")
+                keyPassword System.getenv("DAILY_NOVA_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
