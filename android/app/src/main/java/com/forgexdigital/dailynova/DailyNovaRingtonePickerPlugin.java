@@ -63,6 +63,7 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
             });
             player.prepareAsync();
         } catch (Exception error) {
+            if (previewCall == call) previewCall = null;
             stopPreviewPlayer();
             call.reject("The selected reminder sound could not be previewed.", error);
         }
