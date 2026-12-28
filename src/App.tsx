@@ -215,7 +215,7 @@ const NddGuidedCheckOverlay = () => {
     window.dispatchEvent(new Event("dailynova:ndd-pause-session"));
     setPromptHidden(true);
   };
-  if (!prompt || import.meta.env.MODE !== "development") return null;
+  if (!prompt) return null;
   if (promptHidden) return (
     <Button className="fixed bottom-20 right-4 z-[260] shadow-xl" onClick={() => {
       navigate(promptRoute);
@@ -302,7 +302,7 @@ const NddDiagnosticsHost = () => {
   useEffect(() => {
     if (location.pathname.startsWith("/__developer/")) setHasMounted(true);
   }, [location.pathname]);
-  if (import.meta.env.MODE !== "development" || !hasMounted) return null;
+  if (!hasMounted) return null;
   const isDiagnosticsRoute = location.pathname === "/__developer/diagnostics";
   return (
     <div style={!isDiagnosticsRoute ? { display: "none" } : undefined} aria-hidden={!isDiagnosticsRoute}>
@@ -518,11 +518,11 @@ const App = () => {
             <Route path="/" element={<Dashboard />} />
             <Route path="/notes" element={<Notes />} />
             <Route path="/tasks" element={<Tasks />} />
-            {import.meta.env.MODE === "development" && <Route path="/__developer/tasks-sandbox" element={<Tasks nddSandbox />} />}
-            {import.meta.env.MODE === "development" && <Route path="/__developer/habits-sandbox" element={<Habits nddSandbox />} />}
-            {import.meta.env.MODE === "development" && <Route path="/__developer/notes-sandbox" element={<Notes nddSandbox />} />}
-            {import.meta.env.MODE === "development" && <Route path="/__developer/diary-sandbox" element={<Diary nddSandbox />} />}
-            {import.meta.env.MODE === "development" && <Route path="/__developer/journal-sandbox" element={<Journal nddSandbox />} />}
+            <Route path="/__developer/tasks-sandbox" element={<Tasks nddSandbox />} />
+            <Route path="/__developer/habits-sandbox" element={<Habits nddSandbox />} />
+            <Route path="/__developer/notes-sandbox" element={<Notes nddSandbox />} />
+            <Route path="/__developer/diary-sandbox" element={<Diary nddSandbox />} />
+            <Route path="/__developer/journal-sandbox" element={<Journal nddSandbox />} />
             <Route path="/habits" element={<Habits />} />
             <Route path="/timeline" element={<Timeline />} />
             <Route path="/diary" element={<PinGate storageKey="dailynova_diary_lock" pinKey="dailynova_diary_pin" title="Unlock Diary"><Diary /></PinGate>} />
@@ -532,7 +532,7 @@ const App = () => {
             <Route path="/tags" element={<Tags />} />
             <Route path="/search" element={<Search />} />
              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-            {import.meta.env.MODE === "development" && <Route path="/__developer/diagnostics" element={null} />}
+            <Route path="/__developer/diagnostics" element={null} />
             <Route path="*" element={<NotFound />} />
           </Routes>
            </Suspense>
