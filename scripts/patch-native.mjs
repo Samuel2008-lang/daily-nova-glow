@@ -52,7 +52,7 @@ function patchAndroidManifest() {
     xml = xml.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
     changed = true;
   } else if (!/android:allowBackup="false"/.test(xml)) {
-    xml = xml.replace(/(<application(?=[\\s>]))/, '$1\\n        android:allowBackup="false"');
+    xml = xml.replace(/(<application(?=[\s>]))/, '$1\n        android:allowBackup="false"');
     changed = true;
   }
 
