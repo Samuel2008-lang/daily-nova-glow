@@ -1,4 +1,5 @@
 import type { Task } from "@/lib/storage";
+import { getNextRepeatOccurrenceInfo } from "@/lib/task-occurrence";
 
 export type ReminderBucket = "completed" | "disabled" | "missed" | "today" | "upcoming" | "nodate";
 
@@ -12,13 +13,18 @@ export const getReminderBucket = (task: Task, now: Date = new Date()): ReminderB
   if (task.completed) return "completed";
   if (task.enabled === false) return "disabled";
   if (!task.dueDate && !task.snoozedUntil) return "nodate";
-  const due = task.snoozedUntil
-    ? new Date(task.snoozedUntil)
-    : new Date(`${task.dueDate}T${task.dueTime || "23:59"}:00`);
+  let due: Date;
+  if (task.snoozedUntil) {
+    due = new Date(task.snoozedUntil);
+  } else if (isRepeating(task)) {
+    const firstDue = new Date(`${task.dueDate}T${task.dueTime || "23:59"}:00`);
+    const nextOccurrence = getNextRepeatOccurrenceInfo(firstDue, task.repeat, task.duration, now);
+    if (!nextOccurrence) return "missed";
+    due = nextOccurrence.date;
+  } else {
+    due = new Date(`${task.dueDate}T${task.dueTime || "23:59"}:00`);
+  }
   if (!Number.isFinite(due.getTime())) return "nodate";
-  // Repeating reminders roll forward, so they are never "missed".
-  if (!task.snoozedUntil && !isRepeating(task) && due.getTime() < now.getTime()) return "missed";
-  if (!task.snoozedUntil && task.dueDate && task.dueDate < ymd(now)) return isRepeating(task) ? "today" : "missed";
   if (ymd(due) === ymd(now)) return "today";
   if (due.getTime() < now.getTime()) return "missed";
   return "upcoming";
