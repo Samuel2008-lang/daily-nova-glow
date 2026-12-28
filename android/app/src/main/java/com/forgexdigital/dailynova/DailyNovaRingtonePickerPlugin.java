@@ -2,6 +2,8 @@ package com.forgexdigital.dailynova;
 
 import android.content.Intent;
 import android.media.RingtoneManager;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.net.Uri;
 
 import androidx.activity.result.ActivityResult;
@@ -15,6 +17,65 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "DailyNovaRingtonePicker")
 public class DailyNovaRingtonePickerPlugin extends Plugin {
+
+    private MediaPlayer previewPlayer;
+
+    @PluginMethod
+    public void preview(PluginCall call) {
+        String uriValue = call.getString("uri");
+        if (uriValue == null || uriValue.trim().isEmpty()) {
+            call.reject("A reminder sound URI is required.");
+            return;
+        }
+        stopPreviewPlayer();
+        MediaPlayer player = new MediaPlayer();
+        previewPlayer = player;
+        try {
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build());
+            player.setDataSource(getContext(), Uri.parse(uriValue));
+            player.setOnPreparedListener(prepared -> {
+                if (previewPlayer != prepared) return;
+                prepared.start();
+                call.resolve();
+            });
+            player.setOnCompletionListener(completed -> {
+                if (previewPlayer == completed) {
+                    completed.release();
+                    previewPlayer = null;
+                }
+            });
+            player.setOnErrorListener((failed, what, extra) -> {
+                if (previewPlayer == failed) previewPlayer = null;
+                failed.release();
+                call.reject("The selected reminder sound could not be previewed.");
+                return true;
+            });
+            player.prepareAsync();
+        } catch (Exception error) {
+            stopPreviewPlayer();
+            call.reject("The selected reminder sound could not be previewed.", error);
+        }
+    }
+
+    @PluginMethod
+    public void stopPreview(PluginCall call) {
+        stopPreviewPlayer();
+        call.resolve();
+    }
+
+    private synchronized void stopPreviewPlayer() {
+        MediaPlayer current = previewPlayer;
+        previewPlayer = null;
+        if (current != null) {
+            try {
+                if (current.isPlaying()) current.stop();
+            } catch (IllegalStateException ignored) {}
+            current.release();
+        }
+    }
 
     @PluginMethod
     public void pick(PluginCall call) {
