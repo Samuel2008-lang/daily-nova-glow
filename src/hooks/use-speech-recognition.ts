@@ -245,6 +245,9 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           stateListener = await SpeechRecognition.addListener("listeningState", (data: { status?: "started" | "stopped" }) => {
             if (finalizedRef.current || userStoppedRef.current) return;
             if (data.status === "started") {
+              // Count only consecutive failed restarts; a successfully resumed
+              // session must allow the user to pause and speak again later.
+              restartAttemptsRef.current = 0;
               return;
             }
             if (data.status === "stopped") {
