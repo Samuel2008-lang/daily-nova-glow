@@ -200,6 +200,7 @@ export const notificationService = {
           route: config.route || "/tasks",
           alertLevel,
           notificationSound,
+          customSoundUri: notificationSound.startsWith("custom:") ? soundFileFor(notificationSound) : undefined,
           snoozeMinutes: config.snoozeMinutes || 10,
           importance: alertLevel === "strong" ? 5 : alertLevel === "medium" ? 4 : 3,
           fullScreen: alertLevel === "strong",
