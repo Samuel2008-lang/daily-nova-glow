@@ -544,16 +544,43 @@ The Android project uses JDK 21, compile/target SDK 36 and Gradle wrapper 8.14.3
 ### Acceptance boundary
 
 Do not call Engineering Stage 5A, Engineering Stage 5B, NDD Stage A, or NDD Stage B fully accepted solely from source implementation or unit tests. A debug APK is the required test artifact for the physical-device checks; it is not a release APK. Do not merge to `main`, create a release, or publish without separate approval.
- 
-## 2026-12-28 — Cross-stage implementation repair (in progress)
 
-The user requested completion of NDD Stage A, NDD Stage B, Engineering Stage 5A, Engineering Stage 5B and Original Blueprint Phase 5. Continue fixing implementation defects; do not report “only user testing remains” while developer gaps exist. Do not build an APK, merge to `main`, or release without explicit approval.
+## 2026-12-28 — Cross-stage implementation repair (current status)
 
-Latest repair notes:
-- `postinstall` now runs only `scripts/patch-native.mjs` when Android exists; it must not run `cap sync` before `dist/` is built. Use the separate `cap:sync` script for sync + patch.
-- Android `allowBackup` is false in the checked-in manifest, and the native patch script enforces this after regeneration.
-- NDD Stage B AND-001/002/003/005/007/011 now perform real native plugin checks for permission, pending scheduling, delivery, timed delivery, exact-alarm permission and isolated cleanup. AND-004/006/008/009/010 remain device-evidence outcomes, not fabricated PASS results.
-- `AlarmSoundPicker` now exposes the supported sound choices, but this is not yet a custom Android ringtone picker that returns and persists a selected URI.
-- Voice pause-separated segment accumulation and genuine repeated-phrase preservation have focused unit tests and the existing native hook uses the full accumulated transcript for interim rendering.
-- Cloudflare preview passed after the postinstall correction. CI for that increment was cancelled by subsequent pushes before its tests/build completed; current-head CI must be inspected.
-- Known unresolved developer work: exact Android scheduling for indefinite recurring alarms (Android repeating alarms in the installed Local Notifications plugin are inexact), native custom ringtone URI selection/playback, and the full native NDD ongoing notification/action/recovery path. Do not mark all requested stages complete until these are resolved.
+Latest reviewed development-branch head: 3c08fde71e7ddbbf7adf4bd08170e73ee97ea766.
+All changes remain on setup/development-workspaces; do not merge to main or touch the Lovable branch without approval.
+
+### NDD catalogue and execution scope
+
+- Correct catalogue: Phase 1 automated app/WebView checks = 7; Engineering Stage 5A voice checks = 49; Phase 2 original guided checks = 20; Phase 3 additional guided checks = 144; Phase 4 Android device checks = 11. Total = 231.
+- NDD Stage A app checks total 220 (7 + 49 + 20 + 144). Phase 4 is the separate 11-check Android suite. “Run All App Checks” deliberately excludes Android-only checks; the Android suite remains separately selectable.
+- Restored all 20 original guided checks to Phase 2. Four original voice observations had been filtered out, making the displayed catalogue total incorrect; they are now retained alongside the 49 Stage 5A checks because they have distinct test IDs.
+- Added catalogue tests for the 20/49/144/11 counts, total 231 and unique IDs. Phase 1 labels and guided voice instructions now describe the Android app/WebView workflow, not Cloudflare web-preview acceptance.
+- Guided/manual outcomes remain explicitly user-confirmed evidence; they are not represented as independent instrumentation proof.
+
+### Engineering Stage 5A — Voice
+
+- Existing native speech hook preserves pause-separated segments, captured insertion ranges and cursor-safe insertion; the regression suite remains in the codebase.
+- No physical S20 Ultra test was performed or requested in this implementation pass.
+
+### Original Blueprint Phase 5 — Reminder system
+
+- Indefinite Android repeats no longer rely on Android's inexact repeating-alarm API. The native patch schedules a one-shot alarm and re-arms the next occurrence after delivery.
+- Minute/hour repeats use bounded arithmetic when recovering after missed occurrences. Day/week/month/year recurrence uses calendar arithmetic; monthly schedules remain anchored to their original day (for example, Jan 31 → Feb 28 → Mar 31), and yearly schedules restore leap-day dates when possible.
+- Reminder-before and reminder-after notifications now repeat with the parent task and remain aligned to the original due-date anchor, including calendar offsets.
+- Finite repeat expansion uses the same anchored calendar rules. The reminder dashboard now categorizes repeating tasks by their next actual occurrence instead of incorrectly forcing old repeating tasks into Today.
+- The reminder editor now uses the functional Android sound picker: choose a phone ringtone or an audio-library file, import it into app-private storage, retain a FileProvider URI, grant System UI read access, restore that grant after boot/app replacement, and preview custom audio natively.
+- Android allowBackup=false remains enforced. Native patch markers are fail-fast and idempotent; postinstall does not run Capacitor sync before web assets exist.
+
+### NDD Stage B native checks and notification
+
+- AND-001/002/003/005/011 perform native notification permission, pending-schedule, delivered-list, timed-delivery and isolated-cleanup probes.
+- AND-007 no longer reports PASS merely because exact-alarm permission is granted; it remains NEEDS_DEVICE_TEST until exact delivery is evidenced. AND-004/006/008/009/010 also remain honest NEEDS_DEVICE_TEST outcomes where visible presentation, actions, Strong alarm, background operation or process interruption must be observed.
+- The NDD session notification has pause/resume/stop/open actions, route handling, native ongoing presentation and recovery handling. A transient action/channel setup failure no longer poisons every later notification sync.
+
+### Developer verification and acceptance boundary
+
+- CI now has an Android-native compile-only job (JDK 21, Android SDK 36, Capacitor sync + native patch, compileDebugJavaWithJavac). It does not assemble an APK.
+- The latest web and native CI runs must be checked on the current branch head before reporting verification as passed. Earlier runs were cancelled by later commits; do not reuse their partial status.
+- Android imposes Doze limits on setExactAndAllowWhileIdle; in deep idle it cannot deliver more than once per nine minutes per app. Thus frequent (for example every-minute) reminders can be delayed by Android while in Doze, even with exact-alarm access. When exact-alarm access is denied, the native scheduler falls back to the permitted inexact idle alarm. Do not promise OS delivery precision beyond these platform rules.
+- No APK was created, no S20 Ultra acceptance test was performed, and no production deployment/merge occurred. Those are separate from developer implementation and automated verification.
