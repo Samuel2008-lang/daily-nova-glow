@@ -266,6 +266,11 @@ function patchNotificationPlugin() {
             if (repeatUnit == null) {
                 nextTrigger = previousTrigger + repeatInterval;
                 while (nextTrigger <= now) nextTrigger += repeatInterval;
+            } else if ("minute".equals(repeatUnit) || "hour".equals(repeatUnit)) {
+                long unitMillis = "minute".equals(repeatUnit) ? 60_000L : 3_600_000L;
+                long intervalMillis = unitMillis * repeatEvery;
+                long missedSteps = Math.max(1L, (now - previousTrigger) / intervalMillis + 1L);
+                nextTrigger = previousTrigger + missedSteps * intervalMillis;
             } else {
                 // DN_CALENDAR_REARM_PATCH: use local calendar arithmetic for DST-safe day/week/month/year recurrence.
                 java.util.Calendar nextCalendar = java.util.Calendar.getInstance();
