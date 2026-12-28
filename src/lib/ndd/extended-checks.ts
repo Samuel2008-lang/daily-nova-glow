@@ -350,6 +350,23 @@ const nativeAndroidCheck = (check: Check): NddTestDefinition => ({
         recordEvidence("Android did not report delivery within the bounded observation period.");
         return { outcome: "FAIL", errorCode: "NOTIFICATION_NOT_DELIVERED" };
       }
+      if (check.id === "AND-005") {
+        const scheduledAt = Date.now() + 3000;
+        await LocalNotifications.schedule({ notifications: [{ id, title: "Daily Nova diagnostic", body: "Temporary NDD timed-delivery check.", schedule: { at: new Date(scheduledAt), allowWhileIdle: true }, extra: { ndd: true } }] });
+        recordEvidence("Native notification scheduled for " + new Date(scheduledAt).toISOString());
+        const deadline = scheduledAt + 6000;
+        while (Date.now() < deadline && !signal.aborted) {
+          const delivered = await LocalNotifications.getDeliveredNotifications();
+          if (delivered.notifications.some((item) => item.id === id)) {
+            recordEvidence("Android reports delivery of the timed NDD notification.");
+            return { outcome: "PASS" };
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 300));
+        }
+        if (signal.aborted) return { outcome: "STOPPED_BY_USER" };
+        recordEvidence("The notification was not reported as delivered within the timed-delivery grace period.");
+        return { outcome: "FAIL", errorCode: "TIMED_NOTIFICATION_NOT_DELIVERED" };
+      }
       if (check.id === "AND-007") {
         const api = LocalNotifications as typeof LocalNotifications & { checkExactNotificationSetting?: () => Promise<{ exact_alarm?: string }> };
         if (!api.checkExactNotificationSetting) return { outcome: "NEEDS_DEVICE_TEST", evidence: ["Installed plugin does not expose exact-alarm permission inspection."] };
