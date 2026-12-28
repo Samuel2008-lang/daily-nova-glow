@@ -358,7 +358,7 @@ const getNddSuiteLabel = (suiteId: NddSuiteId): string => {
     case "phase-4-android-device":
       return "Phase 4 — Android device checks";
     case "run-all":
-      return "All NDD Suites — Consolidated Run";
+      return "All NDD App Suites — Android device checks run separately";
     default:
       return "Phase 1 — Automated visible app checks";
   }
