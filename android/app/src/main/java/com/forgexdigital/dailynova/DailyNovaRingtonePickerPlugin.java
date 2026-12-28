@@ -6,7 +6,7 @@ import android.net.Uri;
 
 import androidx.activity.result.ActivityResult;
 
-import com.getcapacitor.ActivityCallback;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
