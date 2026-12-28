@@ -217,6 +217,7 @@ function patchNotificationPlugin() {
   assertPatchMarker(channelManagerPath, 'DN_SYSTEM_SOUND_PATCH', 'system notification sound resolution');
   assertPatchMarker(managerPath, 'DN_FULLSCREEN_PATCH', 'full-screen alarm notification support');
   assertPatchMarker(managerPath, 'DN_SYSTEM_SOUND_PATCH', 'system sound URI handling');
+  assertPatchMarker(managerPath, 'DN_CUSTOM_SOUND_URI_PATCH', 'custom phone sound URI handling');
   assertPatchMarker(publisherPath, 'DN_VISIBLE_ID_PATCH', 'stable visible notification IDs');
 
   if (changed) console.log('✓ Patched local notifications (replace repeats + full-screen alerts + sounds)');
