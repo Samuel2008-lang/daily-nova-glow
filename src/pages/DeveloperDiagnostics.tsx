@@ -582,6 +582,7 @@ const DeveloperDiagnostics = () => {
       const interrupted = markNddSessionInterrupted(session);
       saveNddSession(interrupted);
       setSession(interrupted);
+      void syncNddNativeNotification(interrupted);
       setRuntimeEvents((items) => [...items, { type: "previous-session-interrupted", at: new Date().toISOString() }]);
     }
   // A paused in-memory runner is deliberately reattached when returning to NDD.
