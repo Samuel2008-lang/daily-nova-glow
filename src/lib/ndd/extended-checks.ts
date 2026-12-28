@@ -359,6 +359,7 @@ const nativeAndroidCheck = (check: Check): NddTestDefinition => ({
         return { outcome: state === "granted" ? "PASS" : state === "denied" ? "FAIL" : "NEEDS_DEVICE_TEST" };
       }
       if (check.id === "AND-011") {
+        await LocalNotifications.schedule({ notifications: [{ id, title: "Daily Nova diagnostic", body: "Temporary NDD cleanup check.", schedule: { at: new Date(Date.now() + 120_000), allowWhileIdle: true }, extra: { ndd: true } }] });
         await cleanup();
         const pending = await LocalNotifications.getPending();
         const delivered = await LocalNotifications.getDeliveredNotifications();
