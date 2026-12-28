@@ -42,7 +42,7 @@ import { guidedNddTests } from "@/lib/ndd/guided-checks";
 import { extendedGuidedNddTests, extendedDeviceNddTests } from "@/lib/ndd/extended-checks";
 import { clearSpeechRecognitionDiagnostics, getSpeechRecognitionDiagnostics, type SpeechRecognitionDiagnostic } from "@/lib/speech-recognition-diagnostics";
 
-const automatedVisibleWebTests: NddTestDefinition[] = [
+const automatedVisibleAppTests: NddTestDefinition[] = [
   {
     id: "WEB-HABITS-UI-001",
     label: "Create and complete a habit through the visible Habits screen",
@@ -317,7 +317,7 @@ const getAllUniqueNddTests = (): NddTestDefinition[] => {
   const seen = new Set<string>();
   const combined: NddTestDefinition[] = [];
   for (const test of [
-    ...automatedVisibleWebTests,
+    ...automatedVisibleAppTests,
     ...stage5aVoiceTests,
     ...originalGuidedTests,
     ...additionalNonVoiceGuidedTests,
@@ -343,7 +343,7 @@ const getNddSuiteTests = (suiteId: NddSuiteId): NddTestDefinition[] => {
     case "run-all":
       return getAllUniqueNddTests();
     default:
-      return automatedVisibleWebTests;
+      return automatedVisibleAppTests;
   }
 };
 
@@ -360,12 +360,12 @@ const getNddSuiteLabel = (suiteId: NddSuiteId): string => {
     case "run-all":
       return "All NDD Suites — Consolidated Run";
     default:
-      return "Phase 1 — Automated visible web checks";
+      return "Phase 1 — Automated visible app checks";
   }
 };
 
 const nddPhaseGroups = [
-  { id: "phase-1-automated-web", title: "Phase 1 — Automated visible web checks", count: automatedVisibleWebTests.length, detail: "Seven automated checks run first." },
+  { id: "phase-1-automated-web", title: "Phase 1 — Automated visible app checks", count: automatedVisibleAppTests.length, detail: "Seven automated checks run first." },
   { id: "stage-5a-voice", title: "Engineering Stage 5A — Voice and speech", count: stage5aVoiceTests.length, detail: "Unlocks after all seven Phase 1 checks pass; each manual check gives you instructions." },
   { id: "phase-2-original-guided", title: "Phase 2 — Remaining original guided checks", count: originalGuidedTests.length, detail: "All 20 original guided checks, including the original cross-feature voice observations; separate from Stage 5A sign-off." },
   { id: "phase-3-additional-guided", title: "Phase 3 — Additional guided checks", count: additionalNonVoiceGuidedTests.length, detail: "Separate extended NDD coverage, not required for Stage 5A sign-off." },
@@ -680,8 +680,8 @@ const DeveloperDiagnostics = () => {
     if (isExecuting) return;
     if (suiteId === "stage-5a-voice") {
       const priorSession = loadNddSession();
-      const priorResults = priorSession?.results.filter((result) => automatedVisibleWebTests.some((test) => test.id === result.testId)) ?? [];
-      const priorPhaseOnePassed = priorResults.length === automatedVisibleWebTests.length
+      const priorResults = priorSession?.results.filter((result) => automatedVisibleAppTests.some((test) => test.id === result.testId)) ?? [];
+      const priorPhaseOnePassed = priorResults.length === automatedVisibleAppTests.length
         && priorResults.every((result) => result.outcome === "PASS");
       if (!priorPhaseOnePassed) return;
     }
@@ -748,11 +748,11 @@ const DeveloperDiagnostics = () => {
 
   if (import.meta.env.MODE !== "development") return null;
 
-  const phaseOneTestIds = new Set(automatedVisibleWebTests.map((test) => test.id));
+  const phaseOneTestIds = new Set(automatedVisibleAppTests.map((test) => test.id));
   const stage5aTestIds = new Set(stage5aVoiceTests.map((test) => test.id));
   const phaseOneResults = (session?.results ?? []).filter((result) => phaseOneTestIds.has(result.testId));
   const stage5aResults = (session?.results ?? []).filter((result) => stage5aTestIds.has(result.testId));
-  const phaseOnePassed = phaseOneResults.length === automatedVisibleWebTests.length
+  const phaseOnePassed = phaseOneResults.length === automatedVisibleAppTests.length
     && phaseOneResults.every((result) => result.outcome === "PASS");
   const stage5aPassed = stage5aResults.length === stage5aVoiceTests.length
     && stage5aResults.every((result) => result.outcome === "PASS"
