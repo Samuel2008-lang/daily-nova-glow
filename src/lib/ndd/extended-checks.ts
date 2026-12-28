@@ -291,7 +291,7 @@ const makeGuided = (check: Check): NddTestDefinition => {
     }, signal);
     if (response.feedback?.trim()) recordEvidence(`User feedback: ${response.feedback.trim().slice(0, 180)}`);
     recordEvidence(response.outcome === "PASS"
-      ? "User-confirmed result; this is not independent browser proof."
+      ? "User-confirmed result; this is not independent instrumentation proof."
       : response.outcome === "FAIL"
         ? "User reported that the expected behaviour was not met."
         : "User could not complete this check in the current environment.");
