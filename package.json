@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "fix": "rm -rf node_modules package-lock.json && npm install --legacy-peer-deps && npm run cap:sync",
     "cap:sync": "npx cap sync && node scripts/patch-native.mjs",
-    "postinstall": "(npx cap sync && node scripts/patch-native.mjs) 2>/dev/null || true",
+    "postinstall": "[ ! -d android ] || (npx cap sync android && node scripts/patch-native.mjs)",
     "test": "bun test",
     "build:fsie": "tsc -p packages/fsie/tsconfig.json",
     "test:e2e": "playwright test"
