@@ -176,7 +176,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           "$APKSIGNER" verify "$APK"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/daily-nova-apk-badging.txt"
-          grep -q "package: name='com.forgexdigital.dailynova' versionCode='2' versionName='1.2.0'" "$RUNNER_TEMP/daily-nova-apk-badging.txt"
+          grep -q "package: name='com.forgexdigital.dailynova' versionCode='3' versionName='1.2.1'" "$RUNNER_TEMP/daily-nova-apk-badging.txt"
           echo "Verified debug APK: $APK"
           sha256sum "$APK"
 
