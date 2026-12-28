@@ -46,6 +46,16 @@ function patchAndroidManifest() {
   let xml = readFileSync(manifestPath, 'utf8');
   let changed = false;
 
+  // Daily Nova stores private productivity data locally. Do not allow Android
+  // Auto Backup or device-to-device transfer to copy that data outside the app.
+  if (/android:allowBackup="true"/.test(xml)) {
+    xml = xml.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
+    changed = true;
+  } else if (!/android:allowBackup="false"/.test(xml)) {
+    xml = xml.replace(/(<application(?=[\\s>]))/, '$1\\n        android:allowBackup="false"');
+    changed = true;
+  }
+
   // 1. AdMob APPLICATION_ID inside <application>
   if (!xml.includes('com.google.android.gms.ads.APPLICATION_ID')) {
     const metaTag = `\n        <meta-data\n            android:name="com.google.android.gms.ads.APPLICATION_ID"\n            android:value="${ADMOB_APP_ID}"/>\n    `;
