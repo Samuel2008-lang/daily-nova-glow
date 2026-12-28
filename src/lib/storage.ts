@@ -21,7 +21,8 @@ export type ReminderSound =
   | 'classic'
   | 'system_notification'
   | 'system_ringtone'
-  | 'system_alarm';
+  | 'system_alarm'
+  | `custom:${string}`;
 
 export interface TaskRepeat { unit: RepeatUnit; every: number }
 export interface TaskDuration { type: DurationType; count?: number; until?: string }
