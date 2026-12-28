@@ -163,6 +163,24 @@ jobs:
           grep -q 'android.intent.action.BOOT_COMPLETED' "$MANIFEST"
           grep -q 'android.permission.RECEIVE_BOOT_COMPLETED' "$MANIFEST"
 
+      - name: Configure permanent Daily Nova debug signing key
+        shell: bash
+        env:
+          DAILY_NOVA_KEYSTORE_BASE64: ${{ secrets.DAILY_NOVA_DEBUG_KEYSTORE_BASE64 }}
+          DAILY_NOVA_KEYSTORE_PASSWORD: ${{ secrets.DAILY_NOVA_DEBUG_KEYSTORE_PASSWORD }}
+          DAILY_NOVA_KEY_ALIAS: ${{ secrets.DAILY_NOVA_DEBUG_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          test -n "$DAILY_NOVA_KEYSTORE_BASE64" || { echo "Missing DAILY_NOVA_DEBUG_KEYSTORE_BASE64 repository secret."; exit 1; }
+          test -n "$DAILY_NOVA_KEYSTORE_PASSWORD" || { echo "Missing DAILY_NOVA_DEBUG_KEYSTORE_PASSWORD repository secret."; exit 1; }
+          test -n "$DAILY_NOVA_KEY_ALIAS" || { echo "Missing DAILY_NOVA_DEBUG_KEY_ALIAS repository secret."; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/daily-nova-debug.jks"
+          printf '%s' "$DAILY_NOVA_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "DAILY_NOVA_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "DAILY_NOVA_KEYSTORE_PASSWORD=$DAILY_NOVA_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "DAILY_NOVA_KEY_ALIAS=$DAILY_NOVA_KEY_ALIAS" >> "$GITHUB_ENV"
+
       - name: Assemble debug APK
         run: bash android/gradlew -p android --no-daemon --stacktrace assembleDebug
 
