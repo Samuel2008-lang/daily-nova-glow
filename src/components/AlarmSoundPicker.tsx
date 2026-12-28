@@ -1,5 +1,9 @@
+import { useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Volume2 } from "lucide-react";
 import type { ReminderSound } from "@/lib/storage";
+import { DailyNovaRingtonePicker } from "@/lib/native-ringtone-picker";
+import { useToast } from "@/hooks/use-toast";
 
 interface AlarmSoundPickerProps {
   value?: ReminderSound;
@@ -15,28 +19,62 @@ const SOUND_OPTIONS: Array<{ value: ReminderSound; label: string }> = [
   { value: "system_alarm", label: "Phone alarm tone" },
 ];
 
-/**
- * Selects one of the sound sources currently supported by the reminder
- * notification channels. Android channel sound changes are applied when the
- * channel is created; existing channels may retain their previous OS setting.
- */
 export const AlarmSoundPicker = ({
   value = "gentle",
   onChange,
   compact,
-}: AlarmSoundPickerProps) => (
-  <label className={`flex w-full items-center gap-2 ${compact ? "text-xs" : "text-sm"}`}>
-    <Volume2 className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
-    <span className="sr-only">Reminder sound</span>
-    <select
-      aria-label="Reminder sound"
-      value={value}
-      onChange={(event) => onChange?.(event.target.value as ReminderSound)}
-      className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-foreground"
-    >
-      {SOUND_OPTIONS.map((option) => (
-        <option key={option.value} value={option.value}>{option.label}</option>
-      ))}
-    </select>
-  </label>
-);
+}: AlarmSoundPickerProps) => {
+  const [choosing, setChoosing] = useState(false);
+  const { toast } = useToast();
+  const hasCustomSound = value.startsWith("custom:");
+
+  const choosePhoneSound = async () => {
+    if (!Capacitor.isNativePlatform() || choosing) return;
+    setChoosing(true);
+    try {
+      const result = await DailyNovaRingtonePicker.pick({ title: "Choose a reminder sound" });
+      if (result.uri) {
+        onChange?.(("custom:" + encodeURIComponent(result.uri)) as ReminderSound);
+        toast({ title: "Reminder sound selected", description: "Your phone sound will be used for this reminder." });
+      } else {
+        onChange?.("system_notification");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The phone sound picker could not be opened.";
+      if (!message.toLowerCase().includes("cancel")) {
+        toast({ title: "Sound selection unavailable", description: message, variant: "destructive" });
+      }
+    } finally {
+      setChoosing(false);
+    }
+  };
+
+  return (
+    <div className={`flex w-full items-center gap-2 ${compact ? "text-xs" : "text-sm"}`}>
+      <Volume2 className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+      <label className="sr-only" htmlFor="daily-nova-reminder-sound">Reminder sound</label>
+      <select
+        id="daily-nova-reminder-sound"
+        aria-label="Reminder sound"
+        value={hasCustomSound ? "custom-selected" : value}
+        onChange={(event) => onChange?.(event.target.value as ReminderSound)}
+        className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-foreground"
+      >
+        {SOUND_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+        {hasCustomSound && <option value="custom-selected">Custom phone sound selected</option>}
+      </select>
+      {Capacitor.isNativePlatform() && (
+        <button
+          type="button"
+          disabled={choosing}
+          onClick={() => void choosePhoneSound()}
+          className="shrink-0 rounded-md border border-input px-2 py-1.5 text-xs font-medium text-foreground disabled:opacity-50"
+        >
+          {choosing ? "Opening…" : "Choose from phone"}
+        </button>
+      )}
+    </div>
+  );
+};
