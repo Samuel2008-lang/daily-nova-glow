@@ -48,7 +48,7 @@ export const AlarmSoundPicker = ({
   };
 
   const choosePhoneSound = async () => {
-    if (!Capacitor.isNativePlatform() || choosing) return;
+    if (Capacitor.getPlatform() !== "android" || choosing) return;
     setChoosing(true);
     try {
       const result = await DailyNovaRingtonePicker.pick({ title: "Choose a reminder sound" });
