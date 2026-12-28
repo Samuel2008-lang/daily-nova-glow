@@ -49,6 +49,13 @@
             android:value="ca-app-pub-1017007756363897~9648031243"
         />
 
+        <receiver android:name=".DailyNovaSoundPermissionReceiver" android:enabled="true" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver android:name=".DailyNovaWidgetProvider" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
