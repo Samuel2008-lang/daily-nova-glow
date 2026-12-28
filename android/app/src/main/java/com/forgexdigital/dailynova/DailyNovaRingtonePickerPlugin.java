@@ -45,38 +45,12 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
         }
 
         Intent data = result.getData();
-        Uri selected = data == null ? null :
-            (Uri) data.getParcelableExtra(Intent.EXTRA_STREAM);
-        if (selected == null && data != null) selected = data.getData();
+        Uri selected = data == null ? null : data.getData();
         if (selected == null) {
             call.reject("The selected audio file did not provide a readable URI.");
             return;
         }
-
-        int grantedFlags = data.getFlags();
-        int readFlag = Intent.FLAG_GRANT_READ_URI_PERMISSION;
-        int persistableFlag = Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;
-        if ((grantedFlags & readFlag) == 0 || (grantedFlags & persistableFlag) == 0) {
-            call.reject("The selected audio provider did not grant persistent read access. Choose a file from a provider that supports document access.");
-            return;
-        }
-
-        try {
-            getContext().getContentResolver().takePersistableUriPermission(selected, readFlag);
-            try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(selected)) {
-                if (stream == null) {
-                    call.reject("The selected audio file could not be opened.");
-                    return;
-                }
-            }
-        } catch (Exception error) {
-            call.reject("Daily Nova could not retain access to the selected audio file. Choose another file or provider.", error);
-            return;
-        }
-
-        JSObject response = new JSObject();
-        response.put("uri", selected.toString());
-        call.resolve(response);
+        resolveCopiedAudio(call, selected);
     }
 
     @ActivityCallback
@@ -90,8 +64,56 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
         Intent data = result.getData();
         Uri selected = data == null ? null :
             (Uri) data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
-        JSObject response = new JSObject();
-        response.put("uri", selected == null ? null : selected.toString());
-        call.resolve(response);
+        if (selected == null) {
+            JSObject response = new JSObject();
+            response.put("uri", null);
+            call.resolve(response);
+            return;
+        }
+        resolveCopiedAudio(call, selected);
     }
-}
+
+    private void resolveCopiedAudio(PluginCall call, Uri source) {
+        java.io.File target = null;
+        try {
+            String mimeType = getContext().getContentResolver().getType(source);
+            String extension = android.webkit.MimeTypeMap.getSingleton()
+                .getExtensionFromMimeType(mimeType);
+            if (extension == null || extension.isEmpty()) extension = "audio";
+
+            java.io.File directory = new java.io.File(getContext().getFilesDir(), "reminder-sounds");
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw new java.io.IOException("Could not create the reminder sound directory.");
+            }
+            target = new java.io.File(directory, "sound-" + java.util.UUID.randomUUID() + "." + extension);
+
+            try (java.io.InputStream input = getContext().getContentResolver().openInputStream(source);
+                 java.io.OutputStream output = new java.io.FileOutputStream(target)) {
+                if (input == null) throw new java.io.IOException("The selected audio could not be opened.");
+                byte[] buffer = new byte[8192];
+                int read;
+                long total = 0L;
+                while ((read = input.read(buffer)) != -1) {
+                    total += read;
+                    if (total > 25L * 1024L * 1024L) {
+                        throw new java.io.IOException("Choose an audio file smaller than 25 MB.");
+                    }
+                    output.write(buffer, 0, read);
+                }
+                if (total == 0L) throw new java.io.IOException("The selected audio file is empty.");
+            }
+
+            Uri stableUri = androidx.core.content.FileProvider.getUriForFile(
+                getContext(),
+                getContext().getPackageName() + ".fileprovider",
+                target
+            );
+            getContext().grantUriPermission("com.android.systemui", stableUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            JSObject response = new JSObject();
+            response.put("uri", stableUri.toString());
+            call.resolve(response);
+        } catch (Exception error) {
+            if (target != null && target.exists()) target.delete();
+            call.reject("Daily Nova could not import that audio file. Choose another audio file.", error);
+        }
+    }}
