@@ -733,7 +733,7 @@ const DeveloperDiagnostics = () => {
     if (!session) return;
     const report = buildNddReport(session, runtimeEvents, {
       generatedAt: new Date().toISOString(),
-      appVersion: "1.2.0",
+      appVersion: "1.2.1",
       buildMode: import.meta.env.MODE,
       platform: navigator.platform,
     });
