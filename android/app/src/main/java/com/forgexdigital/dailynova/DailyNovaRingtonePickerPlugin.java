@@ -5,6 +5,7 @@ import android.media.RingtoneManager;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.net.Uri;
+import android.provider.Settings;
 
 import androidx.activity.result.ActivityResult;
 
@@ -137,6 +138,15 @@ public class DailyNovaRingtonePickerPlugin extends Plugin {
         Intent data = result.getData();
         Uri selected = data == null ? null :
             (Uri) data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+        if (selected != null) {
+            if (selected.equals(Settings.System.DEFAULT_NOTIFICATION_URI)) {
+                selected = RingtoneManager.getActualDefaultRingtoneUri(getContext(), RingtoneManager.TYPE_NOTIFICATION);
+            } else if (selected.equals(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))) {
+                selected = RingtoneManager.getActualDefaultRingtoneUri(getContext(), RingtoneManager.TYPE_RINGTONE);
+            } else if (selected.equals(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))) {
+                selected = RingtoneManager.getActualDefaultRingtoneUri(getContext(), RingtoneManager.TYPE_ALARM);
+            }
+        }
         if (selected == null) {
             JSObject response = new JSObject();
             response.put("uri", null);
