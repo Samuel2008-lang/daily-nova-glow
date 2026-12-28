@@ -9,6 +9,14 @@ import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH
 import { recordSpeechRecognitionDiagnostic } from "@/lib/speech-recognition-diagnostics";
 import { getSpeechRestartDelay } from "@/lib/speech-session";
 
+async function dismissKeyboardBeforePermission(): Promise<void> {
+  if (typeof document === "undefined") return;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body) active.blur();
+  // Let the Android WebView process the blur before showing a system prompt.
+  await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+}
+
 function confirmSpeechProcessingDisclosure(): boolean {
   let consentStorage: Pick<Storage, "getItem" | "setItem"> | null = null;
   try {
@@ -157,6 +165,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
     if (isListening || isProcessing) return;
+    await dismissKeyboardBeforePermission();
     if (!confirmSpeechProcessingDisclosure()) return;
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
     capturedInsertionRangeRef.current = getCapturedRange(initialContentRef.current, getInsertionRangeRef.current);
