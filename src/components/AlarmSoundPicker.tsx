@@ -28,6 +28,25 @@ export const AlarmSoundPicker = ({
   const { toast } = useToast();
   const hasCustomSound = value.startsWith("custom:");
 
+  const chooseMusicFile = async () => {
+    if (!Capacitor.isNativePlatform() || choosing) return;
+    setChoosing(true);
+    try {
+      const result = await DailyNovaRingtonePicker.pickAudioFile();
+      if (result.uri) {
+        onChange?.(("custom:" + encodeURIComponent(result.uri)) as ReminderSound);
+        toast({ title: "Music selected", description: "The selected audio file will be used for this reminder." });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The music library could not be opened.";
+      if (!message.toLowerCase().includes("cancel")) {
+        toast({ title: "Music selection unavailable", description: message, variant: "destructive" });
+      }
+    } finally {
+      setChoosing(false);
+    }
+  };
+
   const choosePhoneSound = async () => {
     if (!Capacitor.isNativePlatform() || choosing) return;
     setChoosing(true);
@@ -73,6 +92,14 @@ export const AlarmSoundPicker = ({
           className="shrink-0 rounded-md border border-input px-2 py-1.5 text-xs font-medium text-foreground disabled:opacity-50"
         >
           {choosing ? "Opening…" : "Choose from phone"}
+        </button>
+        <button
+          type="button"
+          disabled={choosing}
+          onClick={() => void chooseMusicFile()}
+          className="shrink-0 rounded-md border border-input px-2 py-1.5 text-xs font-medium text-foreground disabled:opacity-50"
+        >
+          Music library
         </button>
       )}
     </div>
