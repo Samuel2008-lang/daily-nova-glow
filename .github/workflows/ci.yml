@@ -110,6 +110,84 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  android-debug-apk:
+    name: Build and verify Android debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Install Android 36 SDK components
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build web assets for Capacitor
+        run: npm run build
+
+      - name: Sync Capacitor and apply native patches
+        run: npx cap sync android && node scripts/patch-native.mjs
+
+      - name: Generate merged Android debug manifest
+        run: bash android/gradlew -p android --no-daemon processDebugMainManifest
+
+      - name: Verify notification boot restoration in merged manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find android/app/build/intermediates -type f -path '*/merged_manifest/*/processDebugMainManifest/AndroidManifest.xml' -print -quit)"
+          test -n "$MANIFEST"
+          grep -q 'LocalNotificationRestoreReceiver' "$MANIFEST"
+          grep -q 'android.intent.action.BOOT_COMPLETED' "$MANIFEST"
+          grep -q 'android.permission.RECEIVE_BOOT_COMPLETED' "$MANIFEST"
+
+      - name: Assemble debug APK
+        run: bash android/gradlew -p android --no-daemon --stacktrace assembleDebug
+
+      - name: Verify APK package, version and debug signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$APKSIGNER" verify "$APK"
+          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/daily-nova-apk-badging.txt"
+          grep -q "package: name='com.forgexdigital.dailynova' versionCode='2' versionName='1.2.0'" "$RUNNER_TEMP/daily-nova-apk-badging.txt"
+          echo "Verified debug APK: $APK"
+          sha256sum "$APK"
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-nova-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
   android-native-compile:
     name: Compile Android native Java (no APK)
     runs-on: ubuntu-24.04
