@@ -25,8 +25,8 @@ export const getReminderBucket = (task: Task, now: Date = new Date()): ReminderB
     due = new Date(`${task.dueDate}T${task.dueTime || "23:59"}:00`);
   }
   if (!Number.isFinite(due.getTime())) return "nodate";
-  if (ymd(due) === ymd(now)) return "today";
   if (due.getTime() < now.getTime()) return "missed";
+  if (ymd(due) === ymd(now)) return "today";
   return "upcoming";
 };
 
