@@ -214,6 +214,8 @@ export const notificationService = {
           insistent: alertLevel === "strong",
           vibrationEnabled,
           repeatEveryMs,
+          repeatUnit: config.repeat?.unit,
+          repeatEvery,
           repeatIndex: idx,
         },
       }));
