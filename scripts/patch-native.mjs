@@ -214,6 +214,20 @@ function patchNotificationPlugin() {
                 if (interval <= 0L) return;
                 notificationIntent.putExtra("DN_REPEAT_INTERVAL_MS", interval);
                 notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());
+                // DN_CALENDAR_REPEAT_METADATA_PATCH: preserve the selected recurrence unit and local calendar anchor.
+                JSObject dnRepeatMetadata = request.getExtra();
+                if (dnRepeatMetadata != null) {
+                    String dnRepeatUnit = dnRepeatMetadata.getString("repeatUnit", null);
+                    Integer dnRepeatEvery = dnRepeatMetadata.getInteger("repeatEvery", 1);
+                    if (dnRepeatUnit != null) {
+                        notificationIntent.putExtra("DN_REPEAT_UNIT", dnRepeatUnit);
+                        notificationIntent.putExtra("DN_REPEAT_EVERY", dnRepeatEvery == null ? 1 : Math.max(1, dnRepeatEvery));
+                        java.util.Calendar dnAnchor = java.util.Calendar.getInstance();
+                        dnAnchor.setTime(at);
+                        notificationIntent.putExtra("DN_REPEAT_ANCHOR_DAY", dnAnchor.get(java.util.Calendar.DAY_OF_MONTH));
+                        notificationIntent.putExtra("DN_REPEAT_ANCHOR_MONTH", dnAnchor.get(java.util.Calendar.MONTH));
+                    }
+                }
                 PendingIntent dnExactPendingIntent = PendingIntent.getBroadcast(
                     context, request.getId(), notificationIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0)
@@ -245,9 +259,41 @@ function patchNotificationPlugin() {
         long repeatInterval = intent.getLongExtra("DN_REPEAT_INTERVAL_MS", 0L);
         if (repeatInterval > 0L) {
             long previousTrigger = intent.getLongExtra("DN_REPEAT_NEXT_TRIGGER_AT", System.currentTimeMillis());
-            long nextTrigger = previousTrigger + repeatInterval;
             long now = System.currentTimeMillis();
-            while (nextTrigger <= now) nextTrigger += repeatInterval;
+            String repeatUnit = intent.getStringExtra("DN_REPEAT_UNIT");
+            int repeatEvery = Math.max(1, intent.getIntExtra("DN_REPEAT_EVERY", 1));
+            long nextTrigger;
+            if (repeatUnit == null) {
+                nextTrigger = previousTrigger + repeatInterval;
+                while (nextTrigger <= now) nextTrigger += repeatInterval;
+            } else {
+                // DN_CALENDAR_REARM_PATCH: use local calendar arithmetic for DST-safe day/week/month/year recurrence.
+                java.util.Calendar nextCalendar = java.util.Calendar.getInstance();
+                nextCalendar.setTimeInMillis(previousTrigger);
+                int anchorDay = intent.getIntExtra("DN_REPEAT_ANCHOR_DAY", nextCalendar.get(java.util.Calendar.DAY_OF_MONTH));
+                int anchorMonth = intent.getIntExtra("DN_REPEAT_ANCHOR_MONTH", nextCalendar.get(java.util.Calendar.MONTH));
+                do {
+                    switch (repeatUnit) {
+                        case "minute": nextCalendar.add(java.util.Calendar.MINUTE, repeatEvery); break;
+                        case "hour": nextCalendar.add(java.util.Calendar.HOUR_OF_DAY, repeatEvery); break;
+                        case "day": nextCalendar.add(java.util.Calendar.DAY_OF_MONTH, repeatEvery); break;
+                        case "week": nextCalendar.add(java.util.Calendar.WEEK_OF_YEAR, repeatEvery); break;
+                        case "month":
+                            nextCalendar.set(java.util.Calendar.DAY_OF_MONTH, 1);
+                            nextCalendar.add(java.util.Calendar.MONTH, repeatEvery);
+                            nextCalendar.set(java.util.Calendar.DAY_OF_MONTH, Math.min(anchorDay, nextCalendar.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)));
+                            break;
+                        case "year":
+                            nextCalendar.set(java.util.Calendar.DAY_OF_MONTH, 1);
+                            nextCalendar.set(java.util.Calendar.MONTH, anchorMonth);
+                            nextCalendar.add(java.util.Calendar.YEAR, repeatEvery);
+                            nextCalendar.set(java.util.Calendar.DAY_OF_MONTH, Math.min(anchorDay, nextCalendar.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)));
+                            break;
+                        default: nextCalendar.add(java.util.Calendar.MILLISECOND, (int) Math.min(repeatInterval, Integer.MAX_VALUE)); break;
+                    }
+                    nextTrigger = nextCalendar.getTimeInMillis();
+                } while (nextTrigger <= now);
+            }
             Intent nextIntent = (Intent) intent.clone();
             nextIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", nextTrigger);
             int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -311,6 +357,8 @@ function patchNotificationPlugin() {
   assertPatchMarker(managerPath, 'DN_SYSTEM_SOUND_PATCH', 'system sound URI handling');
   assertPatchMarker(managerPath, 'DN_CUSTOM_SOUND_URI_PATCH', 'custom phone sound URI handling');
   assertPatchMarker(managerPath, 'DN_EXACT_REPEATING_PATCH', 'exact one-shot recurring reminder scheduling');
+  assertPatchMarker(managerPath, 'DN_CALENDAR_REPEAT_METADATA_PATCH', 'calendar recurrence metadata');
+  assertPatchMarker(publisherPath, 'DN_CALENDAR_REARM_PATCH', 'calendar-aware recurring reminder calculation');
   assertPatchMarker(publisherPath, 'DN_EXACT_REARM_PATCH', 'exact recurring reminder re-arming');
   assertPatchMarker(publisherPath, 'DN_VISIBLE_ID_PATCH', 'stable visible notification IDs');
 
