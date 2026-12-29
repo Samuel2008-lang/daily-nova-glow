@@ -321,6 +321,7 @@ const getAllUniqueNddTests = (): NddTestDefinition[] => {
     ...stage5aVoiceTests,
     ...originalGuidedTests,
     ...additionalNonVoiceGuidedTests,
+    ...extendedDeviceNddTests,
   ]) {
     if (!seen.has(test.id)) {
       seen.add(test.id);
@@ -328,6 +329,17 @@ const getAllUniqueNddTests = (): NddTestDefinition[] => {
     }
   }
   return combined;
+};
+
+const getCircularNddTests = (startSuiteId: NddSuiteId): { tests: NddTestDefinition[]; phaseOrder: NddSuiteId[] } => {
+  const phaseOrder = nddPhaseGroups.map((group) => group.id as NddSuiteId);
+  const requestedStart = startSuiteId === "run-all" ? phaseOrder[0] : startSuiteId;
+  const startIndex = Math.max(0, phaseOrder.indexOf(requestedStart));
+  const orderedPhaseIds = [...phaseOrder.slice(startIndex), ...phaseOrder.slice(0, startIndex)];
+  return {
+    phaseOrder: orderedPhaseIds,
+    tests: orderedPhaseIds.flatMap((phaseId) => getNddSuiteTests(phaseId)),
+  };
 };
 
 const getNddSuiteTests = (suiteId: NddSuiteId): NddTestDefinition[] => {
@@ -358,7 +370,7 @@ const getNddSuiteLabel = (suiteId: NddSuiteId): string => {
     case "phase-4-android-device":
       return "Phase 4 — Android device checks";
     case "run-all":
-      return "All NDD App Suites — Android device checks run separately";
+      return "All five NDD phases — 231 checks";
     default:
       return "Phase 1 — Automated visible app checks";
   }
@@ -450,6 +462,29 @@ const syncNddNativeNotification = async (session: NddSession): Promise<void> => 
     });
   } catch (error) {
     console.warn("Could not synchronize the native NDD session notification.", error);
+  }
+};
+
+const notifyNddMilestone = async (title: string, body: string): Promise<void> => {
+  try {
+    const { Capacitor } = await import("@capacitor/core");
+    if (Capacitor.getPlatform() !== "android") return;
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const permission = await LocalNotifications.checkPermissions();
+    if (permission.display !== "granted") return;
+    const id = 1_860_100_000 + (Date.now() % 80_000_000);
+    await LocalNotifications.schedule({ notifications: [{
+      id,
+      title,
+      body,
+      channelId: "dailynova-ndd-session",
+      smallIcon: "ic_stat_icon_config_sample",
+      iconColor: "#ff69b4",
+      autoCancel: true,
+      extra: { nddSession: true, route: "/__developer/diagnostics" },
+    }] });
+  } catch (error) {
+    console.warn("Could not send an NDD milestone notification.", error);
   }
 };
 
@@ -593,9 +628,9 @@ const DeveloperDiagnostics = () => {
   // A paused in-memory runner is deliberately reattached when returning to NDD.
   }, [navigate]);
 
-  const createRunner = (selectedMode: "manual" | "continuous", suiteId: NddSuiteId = "phase-1-automated-web") => {
+  const createRunner = (selectedMode: "manual" | "continuous", suiteId: NddSuiteId = "phase-1-automated-web", testsOverride?: NddTestDefinition[], cyclePhaseOrder?: NddSuiteId[]) => {
     assertNddSuiteAuthorized(suiteId, { phaseOnePassed, stage5aPassed });
-    const selectedTests = getNddSuiteTests(suiteId);
+    const selectedTests = testsOverride ?? getNddSuiteTests(suiteId);
     const previousSession = loadNddSession();
     const baseSession = createNddSession(selectedMode);
     const selectedTestIds = new Set(selectedTests.map((test) => test.id));
@@ -619,7 +654,9 @@ const DeveloperDiagnostics = () => {
         }],
       } : {}),
       suiteId,
-      suiteLabel: getNddSuiteLabel(suiteId),
+      suiteLabel: cyclePhaseOrder?.length
+        ? `Continuous NDD cycle · starts at ${getNddSuiteLabel(cyclePhaseOrder[0])}`
+        : getNddSuiteLabel(suiteId),
       suiteTestCount: selectedTests.length,
     };
     saveNddSession(nextSession);
@@ -636,6 +673,26 @@ const DeveloperDiagnostics = () => {
         setRuntimeEvents((items) => [
           ...items.slice(-29), { type: `test-finished:${result.testId}:${result.outcome}`, at: result.finishedAt },
         ]);
+        if (cyclePhaseOrder?.length) {
+          const phaseIndex = cyclePhaseOrder.findIndex((phaseId) => getNddSuiteTests(phaseId).some((test) => test.id === result.testId));
+          if (phaseIndex >= 0) {
+            const phaseId = cyclePhaseOrder[phaseIndex];
+            const phaseTestIds = new Set(getNddSuiteTests(phaseId).map((test) => test.id));
+            const latest = loadNddSession();
+            const completedIds = new Set((latest?.results ?? []).map((item) => item.testId));
+            if ([...phaseTestIds].every((id) => completedIds.has(id))) {
+              const nextPhaseId = cyclePhaseOrder[phaseIndex + 1];
+              if (nextPhaseId) {
+                void notifyNddMilestone(
+                  `${getNddSuiteLabel(phaseId)} completed`,
+                  `Starting next: ${getNddSuiteLabel(nextPhaseId)}.`,
+                );
+              } else {
+                void notifyNddMilestone("All five NDD phases completed", "All 231 checks in this continuous cycle have finished. Your report is ready to export.");
+              }
+            }
+          }
+        }
         if (window.location.pathname !== "/__developer/diagnostics") {
           navigate("/__developer/diagnostics", { replace: true });
         }
@@ -679,7 +736,10 @@ const DeveloperDiagnostics = () => {
   const startSuite = async (suiteId: NddSuiteId) => {
     if (isExecuting) return;
     controllerRef.current = null;
-    const runner = createRunner(mode, suiteId);
+    const cycle = mode === "continuous" ? getCircularNddTests(suiteId) : null;
+    const runner = cycle
+      ? createRunner("continuous", "run-all", cycle.tests, cycle.phaseOrder)
+      : createRunner(mode, suiteId);
     controllerRef.current = runner;
     setIsExecuting(true);
     try {
