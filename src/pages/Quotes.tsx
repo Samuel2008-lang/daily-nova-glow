@@ -23,7 +23,7 @@ const SEEN_QUOTES_KEY = "daily-quotes-seen"; // tracks deleted quote texts to pr
 const DAILY_QUOTE_LIMIT = 1;
 const REWARDED_QUOTE_COUNT = 1; // 1 ad = 1 quote point
 const SESSION_CAP = 5;          // max 5 quotes per day (1 daily + up to 4 from ads)
-const MAX_STORED_QUOTES = 21;
+const MAX_STORED_QUOTES = 20;
 const CLEANUP_COUNT = 9;
 const CLEANUP_INTERVAL_DAYS = 7;
 const QUOTES_CLEANUP_KEY = "daily-quotes-cleanup-date";
@@ -116,7 +116,7 @@ const Quotes = () => {
       localStorage.setItem(QUOTES_CLEANUP_KEY, String(now));
     }
 
-    // Hard cap at 21
+    // Hard cap at 20
     if (result.length > MAX_STORED_QUOTES) {
       const removed = result.slice(0, result.length - MAX_STORED_QUOTES);
       addToSeen(removed.map(q => q.text));
@@ -317,9 +317,6 @@ const Quotes = () => {
                 "{currentQuote.text}"
               </p>
               <p className="text-lg text-accent font-medium">— {currentQuote.author}</p>
-              <span className="mt-4 mx-auto inline-flex w-fit items-center rounded-full border border-accent/40 px-3 py-1 text-xs font-medium text-accent">
-                {currentQuote.category || "Inspiration"}
-              </span>
             </>
           )}
         </Card>
