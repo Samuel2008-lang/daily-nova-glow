@@ -14,6 +14,7 @@ const renderInline = (text: string, keyPrefix: string): ReactNode[] =>
   text.split(INLINE).filter(Boolean).map((part, i) => {
     const key = `${keyPrefix}-${i}`;
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*") && !part.startsWith("**")) return <strong key={key}>{part.slice(1, -1)}</strong>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={key} className="opacity-70">{part.slice(2, -2)}</s>;
     if (part.startsWith("_") && part.endsWith("_") && part.length > 2) return <em key={key}>{part.slice(1, -1)}</em>;
     return <Fragment key={key}>{part}</Fragment>;
