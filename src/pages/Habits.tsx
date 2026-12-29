@@ -250,7 +250,7 @@ const Habits = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
                   aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Voice input for new habit"} title={isListening ? "Stop recording" : isProcessing ? "Processing speech" : "Start voice input"}
                   disabled={isProcessing}
                   onClick={() => (isListening ? stopListening() : startHabitSpeech())}
-                  className={`absolute top-1/2 -translate-y-1/2 right-1 ${
+                  className={`absolute right-1 top-1/2 z-10 h-9 w-9 min-h-9 min-w-9 shrink-0 -translate-y-1/2 p-0 ${
                     isListening ? "animate-pulse-glow text-accent" : "text-muted-foreground hover:text-accent"
                   }`}
                 >
