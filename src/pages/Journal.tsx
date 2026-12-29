@@ -132,14 +132,13 @@ const Journal = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
           <Input ref={journalTagRef} onFocus={() => { journalSpeechTargetRef.current = "tag"; }} aria-label="Journal tag" placeholder="Optional tag (e.g. Ideas, Goals, Learning)" value={currentTag} onChange={(e) => setCurrentTag(e.target.value)} className="mb-3 bg-background/50" />
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-semibold text-muted-foreground">Start writing</h2>
             {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={handleVoiceClick} className={isListening ? "animate-pulse-glow text-secondary" : "text-muted-foreground hover:text-secondary"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"} title={isListening ? "Stop recording" : isProcessing ? "Processing speech" : "Start voice input"}>
               {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : isListening ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
             </Button>}
           </div>
           {isListening && <div role="status" aria-live="polite" className="mb-2 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" />Recording — tap Stop to finish</div>}
           {isProcessing && <div role="status" aria-live="polite" className="mb-2 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary"><LoaderCircle className="h-4 w-4 animate-spin" />Processing speech…</div>}
-          <Textarea ref={journalEditorRef} onFocus={() => { journalSpeechTargetRef.current = "entry"; }} aria-label="Journal entry" placeholder="What's on your mind? Write freely..." value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
+          <Textarea ref={journalEditorRef} onFocus={() => { journalSpeechTargetRef.current = "entry"; }} aria-label="Journal entry" placeholder="What's on your mind?" value={currentEntry} onChange={(e) => setCurrentEntry(e.target.value)} className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed" />
           <div className="flex items-center justify-between text-xs text-muted-foreground mt-2 shrink-0">
             <span>{currentEntry.length} characters</span>
             {isListening && <span className="text-secondary font-medium">Recording… tap mic to stop</span>}
