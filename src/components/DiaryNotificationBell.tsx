@@ -9,7 +9,7 @@ import { notificationService } from "@/lib/notifications";
 import { useToast } from "@/hooks/use-toast";
 
 export const DiaryNotificationBell = () => {
-  const [enabled, setEnabled] = useState(localStorage.getItem("dailynova_notify_diary") === "true");
+  const [enabled, setEnabled] = useState(localStorage.getItem("dailynova_notify_diary") !== "false");
   const [hour, setHour] = useState(localStorage.getItem("dailynova_diary_hour") || "21");
   const [minute, setMinute] = useState(localStorage.getItem("dailynova_diary_minute") || "0");
   const { toast } = useToast();
