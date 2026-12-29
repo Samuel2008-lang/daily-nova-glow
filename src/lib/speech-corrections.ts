@@ -1,3 +1,5 @@
+import { storage } from "@/lib/storage";
+
 // Personal Speech Corrections Dictionary.
 // Learns how the user fixes their own transcription (e.g. "forgex" → "ForgeX",
 // personal names, slang, dialect) and applies those fixes to future mic input.
@@ -43,14 +45,29 @@ function idbGetAll(): Promise<SpeechCorrection[]> {
         const tx = db.transaction(STORE, "readonly");
         const store = tx.objectStore(STORE);
         const getAll = store.getAll();
+        let records: SpeechCorrection[] = [];
+        let settled = false;
+        const fail = (error: unknown) => {
+          if (settled) return;
+          settled = true;
+          db.close();
+          reject(error instanceof Error ? error : new Error("Could not read speech corrections"));
+        };
+
+        // A request may succeed before its transaction aborts. Resolve only
+        // after the complete readonly transaction has committed.
         getAll.onsuccess = () => {
-          db.close();
-          resolve((getAll.result || []) as SpeechCorrection[]);
+          records = Array.isArray(getAll.result) ? getAll.result as SpeechCorrection[] : [];
         };
-        getAll.onerror = () => {
+        getAll.onerror = () => fail(getAll.error || new Error("Could not read speech corrections"));
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
           db.close();
-          reject(getAll.error);
+          resolve(records);
         };
+        tx.onerror = () => fail(tx.error || new Error("Could not read speech corrections"));
+        tx.onabort = () => fail(tx.error || new Error("Speech correction read was cancelled"));
       } catch (e) {
         db.close();
         reject(e);
@@ -81,7 +98,11 @@ function idbPut(entry: SpeechCorrection): Promise<void> {
         };
         tx.onerror = () => {
           db.close();
-          reject(tx.error);
+          reject(tx.error || new Error("Could not save speech correction"));
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(tx.error || new Error("Speech correction write was cancelled"));
         };
       } catch (e) {
         db.close();
@@ -91,21 +112,25 @@ function idbPut(entry: SpeechCorrection): Promise<void> {
   });
 }
 
+const isSpeechCorrection = (value: unknown): value is SpeechCorrection =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  typeof (value as Record<string, unknown>).heard_phrase === "string" &&
+  typeof (value as Record<string, unknown>).corrected_phrase === "string" &&
+  typeof (value as Record<string, unknown>).count === "number" &&
+  Number.isFinite((value as Record<string, unknown>).count) &&
+  typeof (value as Record<string, unknown>).updated_at === "string";
+
+const isSpeechCorrectionArray = (value: unknown): value is SpeechCorrection[] =>
+  Array.isArray(value) && value.every(isSpeechCorrection);
+
 function lsLoad(): SpeechCorrection[] {
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    return raw ? (JSON.parse(raw) as SpeechCorrection[]) : [];
-  } catch {
-    return [];
-  }
+  return storage.getJsonValue(LS_KEY, isSpeechCorrectionArray, []);
 }
 
 function lsSave(list: SpeechCorrection[]) {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(list));
-  } catch {
-    /* storage full — ignore */
-  }
+  storage.setJsonValue(LS_KEY, list, isSpeechCorrectionArray);
 }
 
 // ---------- pure text helpers (also used by tests) ----------
@@ -157,6 +182,37 @@ export function applyCorrectionsToText(text: string, corrections: SpeechCorrecti
     "gi"
   );
   return text.replace(re, (m) => map.get(m.toLowerCase()) ?? m);
+}
+
+/**
+ * Conservative gate for learning from an editor: only learn when the field
+ * was empty before dictation and the saved text has the same word count as
+ * the single dictated segment. This avoids treating pre-existing/manual text
+ * as if it were a correction to the transcript.
+ */
+export function isSafeSpeechCorrectionCandidate(heardText: string, savedText: string, initialContent: string): boolean {
+  if (initialContent.trim()) return false;
+  const heard = tokenizeWords(heardText);
+  const saved = tokenizeWords(savedText);
+  if (heard.length === 0 || heard.length !== saved.length) return false;
+
+  // Require at least one stable word anchor and a local correction run.
+  // Equal word counts alone are not enough: a complete same-length rewrite
+  // could otherwise be mislearned as a transcription correction.
+  const heardNorm = heard.map(normToken);
+  const savedNorm = saved.map(normToken);
+  let previous = new Array(savedNorm.length + 1).fill(0);
+  for (const heardWord of heardNorm) {
+    const current = new Array(savedNorm.length + 1).fill(0);
+    for (let j = 1; j <= savedNorm.length; j++) {
+      current[j] = heardWord === savedNorm[j - 1]
+        ? previous[j - 1] + 1
+        : Math.max(previous[j], current[j - 1]);
+    }
+    previous = current;
+  }
+
+  return previous[savedNorm.length] > 0 && extractCorrections(heardText, savedText).length > 0;
 }
 
 /**
@@ -361,7 +417,8 @@ export async function clearSpeechCorrections(): Promise<void> {
   }
   try {
     localStorage.removeItem(LS_KEY);
+    storage.clearReadIssue(LS_KEY);
   } catch {
-    /* ignore */
+    /* Preserve the original fallback data if removal is unavailable. */
   }
 }

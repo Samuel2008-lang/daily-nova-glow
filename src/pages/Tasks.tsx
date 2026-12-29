@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Bell, BellRing, AlarmClock, Repeat as RepeatIcon, Star, Search, ListChecks, Image as ImageIcon, RotateCcw, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,8 @@ import { syncWidget } from "@/lib/widget-sync";
 import { RichText, plainText } from "@/lib/rich-text";
 import ReminderEditor, { type ReminderEditorPayload } from "@/components/ReminderEditor";
 import DeleteConfirmation from "@/components/DeleteConfirmation";
-import { getReminderBucket } from "@/lib/reminder-status";
+import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
+import { readNddTaskFixtures, writeNddTaskFixtures } from "@/lib/ndd/tasks-adapter";
 
 const formatTime = (time?: string) => {
   if (!time) return "";
@@ -43,25 +44,44 @@ const sortByDue = (items: Task[]) =>
 const sortNewest = (items: Task[]) =>
   [...items].sort((a, b) => new Date(b.completedAt || b.createdAt).getTime() - new Date(a.completedAt || a.createdAt).getTime());
 
-const Tasks = () => {
-  const [tasks, setTasks] = useState<Task[]>(() => storage.getTasks());
+const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
+  const readTasks = () => nddSandbox ? readNddTaskFixtures() : storage.getTasks();
+  const saveTasks = (items: Task[]) => { if (nddSandbox) writeNddTaskFixtures(items); else storage.saveTasks(items); };
+  const [tasks, setTasks] = useState<Task[]>(readTasks);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [initialTitle, setInitialTitle] = useState("");
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("today");
+  const [attentionFilter, setAttentionFilter] = useState<"all" | "missed" | "paused" | "unscheduled">("all");
   const [thumbCache, setThumbCache] = useState<Record<string, string>>({});
   const { toast } = useToast();
+  const saveInProgressRef = useRef(false);
+
+  useEffect(() => {
+    const entryId = new URLSearchParams(window.location.search).get("entry");
+    if (!entryId) return;
+    const task = tasks.find((item) => item.id === entryId);
+    if (task) {
+      setSearch(task.title);
+      const target = getReminderNavigationTarget(task);
+      setTab(target.tab);
+      setAttentionFilter(target.attentionFilter);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [tasks]);
 
   // Keep the home-screen widget and offline geofences in sync with reminders.
   useEffect(() => {
+    if (nddSandbox) return;
     syncWidget();
     restartGeofenceEngine();
-  }, [tasks]);
+  }, [tasks, nddSandbox]);
 
   // Preload first thumbnail per task
   useEffect(() => {
+    if (nddSandbox) return;
     const ids = tasks.map((t) => t.imageIds?.[0]).filter((id): id is string => !!id && !thumbCache[id]);
     if (!ids.length) return;
     reminderImages.getMany(ids).then((imgs) => {
@@ -71,53 +91,69 @@ const Tasks = () => {
         return next;
       });
     });
-  }, [tasks]);
+  }, [tasks, thumbCache, nddSandbox]);
 
   const openNewEditor = () => {
+    saveInProgressRef.current = false;
     setEditingTask(null);
     setInitialTitle("");
     setEditorOpen(true);
   };
 
   const openEditFor = (t: Task) => {
+    saveInProgressRef.current = false;
     haptics.light();
     setEditingTask(t);
     setInitialTitle("");
     setEditorOpen(true);
   };
 
-  const handleSaveReminder = async (data: ReminderEditorPayload) => {
-    if (editingTask) {
-      await cancelTaskNotifications(editingTask);
-      const updated: Task = {
-        ...editingTask,
-        ...data,
-        title: data.title,
-      };
-      const next = tasks.map((x) => (x.id === editingTask.id ? updated : x));
-      setTasks(next);
-      storage.saveTasks(next);
-      if (data.dueDate && data.dueTime) await scheduleTaskNotifications(updated);
+  const handleSaveReminder = (data: ReminderEditorPayload) => {
+    // A ref closes the double-tap window before React has time to rerender.
+    if (saveInProgressRef.current) return;
+    saveInProgressRef.current = true;
+
+    const editing = editingTask;
+    let savedTask: Task;
+    if (editing) {
+      savedTask = { ...editing, ...data, title: data.title };
+      const nextTasks = tasks.map((item) => item.id === editing.id ? savedTask : item);
+      setTasks(nextTasks);
+      saveTasks(nextTasks);
       toast({ title: "Reminder updated" });
     } else {
-      const task: Task = {
-        id: Date.now().toString(),
+      const id = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      savedTask = {
+        id,
         ...data,
         title: data.title,
         completed: false,
         createdAt: new Date().toISOString(),
       };
-      const next = [task, ...tasks];
-      setTasks(next);
-      storage.saveTasks(next);
-      if (data.dueDate && data.dueTime) await scheduleTaskNotifications(task);
+      const nextTasks = [savedTask, ...tasks];
+      setTasks(nextTasks);
+      saveTasks(nextTasks);
       toast({
         title: "Reminder saved",
         description: data.dueDate ? `${data.dueDate} at ${formatTime(data.dueTime)}` : "Saved without time",
       });
     }
+
+    // Close immediately after the local save. Native scheduling is reconciled
+    // asynchronously and must not hold the editor open while Android responds.
     setEditingTask(null);
     setEditorOpen(false);
+    if (!nddSandbox) {
+      const scheduling = data.dueDate && data.dueTime
+        ? scheduleTaskNotifications(savedTask)
+        : editing ? cancelTaskNotifications(editing) : Promise.resolve();
+      void scheduling.catch((error) => {
+        console.error("Reminder saved, but notification scheduling needs attention:", error);
+        toast({ title: "Reminder saved", description: "Notification scheduling could not be confirmed. Check reminder permissions.", variant: "destructive" });
+      });
+    }
   };
 
   const toggleTask = async (id: string) => {
@@ -127,7 +163,8 @@ const Tasks = () => {
       t.id === id ? { ...t, completed: !t.completed, completedAt: !t.completed ? nowIso : undefined } : t
     );
     setTasks(next);
-    storage.saveTasks(next);
+    saveTasks(next);
+    if (nddSandbox) return;
     if (target && !target.completed) {
       haptics.success();
       await cancelTaskNotifications(target);
@@ -144,7 +181,8 @@ const Tasks = () => {
     const updated = { ...target, enabled };
     const next = tasks.map((task) => task.id === id ? updated : task);
     setTasks(next);
-    storage.saveTasks(next);
+    saveTasks(next);
+    if (nddSandbox) return;
     if (enabled) {
       await scheduleTaskNotifications(updated);
       toast({ title: "Reminder enabled" });
@@ -157,12 +195,12 @@ const Tasks = () => {
   const deleteTask = async (id: string) => {
     const task = tasks.find((t) => t.id === id);
     if (task) {
-      await cancelTaskNotifications(task);
-      if (task.imageIds?.length) reminderImages.removeMany(task.imageIds);
+      if (!nddSandbox) await cancelTaskNotifications(task);
+      if (!nddSandbox && task.imageIds?.length) reminderImages.removeMany(task.imageIds);
     }
     const next = tasks.filter((t) => t.id !== id);
     setTasks(next);
-    storage.saveTasks(next);
+    saveTasks(next);
     haptics.warning();
     toast({ title: "Reminder deleted" });
   };
@@ -171,7 +209,7 @@ const Tasks = () => {
     haptics.light();
     const next = tasks.map((t) => (t.id === id ? { ...t, important: !t.important } : t));
     setTasks(next);
-    storage.saveTasks(next);
+    saveTasks(next);
   };
 
   const filtered = useMemo(() => {
@@ -210,6 +248,7 @@ const Tasks = () => {
     return (
       <Card
         key={task.id}
+        data-testid={nddSandbox ? "ndd-task-card" : undefined}
         className="glass p-0 overflow-hidden cursor-pointer border-border/40 hover:border-primary/40 transition-colors"
         onClick={() => !task.completed && openEditFor(task)}
       >
@@ -350,6 +389,7 @@ const Tasks = () => {
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
+            aria-label="Search reminders"
             placeholder="Search reminders…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -358,21 +398,56 @@ const Tasks = () => {
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="grid grid-cols-3 sm:grid-cols-6 w-full h-auto">
-            <TabsTrigger value="today" className="px-1 text-[11px] sm:text-sm">Today</TabsTrigger>
-            <TabsTrigger value="upcoming" className="px-1 text-[11px] sm:text-sm">Upcoming</TabsTrigger>
-            <TabsTrigger value="missed" className="px-1 text-[11px] sm:text-sm">Missed</TabsTrigger>
-            <TabsTrigger value="paused" className="px-1 text-[11px] sm:text-sm">Paused</TabsTrigger>
-            <TabsTrigger value="unscheduled" className="px-1 text-[11px] sm:text-sm">No date</TabsTrigger>
-            <TabsTrigger value="completed" className="px-1 text-[11px] sm:text-sm">Completed</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-4 h-auto gap-1">
+            <TabsTrigger value="today" className="px-1.5 py-2 text-xs sm:text-sm">Today {shouldShowReminderCount(groups.today.length) && <span className="ml-1 text-[10px] opacity-70">{groups.today.length}</span>}</TabsTrigger>
+            <TabsTrigger value="upcoming" className="px-1.5 py-2 text-xs sm:text-sm">Upcoming {shouldShowReminderCount(groups.upcoming.length) && <span className="ml-1 text-[10px] opacity-70">{groups.upcoming.length}</span>}</TabsTrigger>
+            <TabsTrigger value="attention" className="px-1.5 py-2 text-xs sm:text-sm">Attention {shouldShowReminderCount(groups.missed.length + groups.paused.length + groups.unscheduled.length) && <span className="ml-1 text-[10px] opacity-70">{groups.missed.length + groups.paused.length + groups.unscheduled.length}</span>}</TabsTrigger>
+            <TabsTrigger value="done" className="px-1.5 py-2 text-xs sm:text-sm">Done {shouldShowReminderCount(groups.completed.length) && <span className="ml-1 text-[10px] opacity-70">{groups.completed.length}</span>}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="today" className="mt-4"><Section label="" items={groups.today} empty="No reminders for today." /></TabsContent>
           <TabsContent value="upcoming" className="mt-4"><Section label="" items={groups.upcoming} empty="Nothing scheduled ahead." /></TabsContent>
-          <TabsContent value="missed" className="mt-4"><Section label="" items={groups.missed} empty="No missed reminders." /></TabsContent>
-          <TabsContent value="paused" className="mt-4"><Section label="" items={groups.paused} empty="No paused reminders." /></TabsContent>
-          <TabsContent value="unscheduled" className="mt-4"><Section label="" items={groups.unscheduled} empty="No reminders without a date." /></TabsContent>
-          <TabsContent value="completed" className="mt-4"><Section label="" items={groups.completed} empty="Completed reminders will appear here." /></TabsContent>
+          <TabsContent value="attention" className="mt-4">
+            <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter attention reminders">
+              {([
+                { value: "all", label: "All", count: groups.missed.length + groups.paused.length + groups.unscheduled.length },
+                { value: "missed", label: "Missed", count: groups.missed.length },
+                { value: "paused", label: "Paused", count: groups.paused.length },
+                { value: "unscheduled", label: "Unscheduled", count: groups.unscheduled.length },
+              ] as const).map((filter) => (
+                <Button
+                  key={filter.value}
+                  type="button"
+                  size="sm"
+                  variant={attentionFilter === filter.value ? "default" : "outline"}
+                  aria-pressed={attentionFilter === filter.value}
+                  onClick={() => setAttentionFilter(filter.value)}
+                  className="gap-1.5"
+                >
+                  {filter.label}
+                  {shouldShowReminderCount(filter.count) && <span className="text-[10px] opacity-75">{filter.count}</span>}
+                </Button>
+              ))}
+            </div>
+            {attentionFilter === "all" ? (
+              groups.missed.length + groups.paused.length + groups.unscheduled.length === 0 ? (
+                <Empty text="Nothing needs attention right now." />
+              ) : (
+                <div className="space-y-5">
+                  {groups.missed.length > 0 && <Section label="Missed" items={groups.missed} empty="" />}
+                  {groups.paused.length > 0 && <Section label="Paused" items={groups.paused} empty="" />}
+                  {groups.unscheduled.length > 0 && <Section label="Unscheduled" items={groups.unscheduled} empty="" />}
+                </div>
+              )
+            ) : attentionFilter === "missed" ? (
+              <Section label="" items={groups.missed} empty="No missed reminders." />
+            ) : attentionFilter === "paused" ? (
+              <Section label="" items={groups.paused} empty="No paused reminders." />
+            ) : (
+              <Section label="" items={groups.unscheduled} empty="No reminders without a date." />
+            )}
+          </TabsContent>
+          <TabsContent value="done" className="mt-4"><Section label="" items={groups.completed} empty="Completed reminders will appear here." /></TabsContent>
         </Tabs>
       </div>
 
@@ -383,6 +458,7 @@ const Tasks = () => {
           initialTask={editingTask}
           onCancel={() => { setEditorOpen(false); setEditingTask(null); }}
           onSave={handleSaveReminder}
+          learnCorrectionsEnabled={!nddSandbox}
         />
       )}
     </div>

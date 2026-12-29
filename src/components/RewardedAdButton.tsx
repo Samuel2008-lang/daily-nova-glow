@@ -5,13 +5,14 @@ import { useAdMob } from "@/hooks/use-admob";
 import { useToast } from "@/hooks/use-toast";
 
 interface RewardedAdButtonProps {
-  onReward: () => void;
+  onReward: () => void | Promise<void>;
   onUnavailable?: () => void;
   label?: string;
   className?: string;
+  disabled?: boolean;
 }
 
-export const RewardedAdButton = ({ onReward, onUnavailable, label = "Watch Ad for Reward", className }: RewardedAdButtonProps) => {
+export const RewardedAdButton = ({ onReward, onUnavailable, label = "Watch Ad for Reward", className, disabled = false }: RewardedAdButtonProps) => {
   const { showRewarded, isNative } = useAdMob();
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
@@ -36,21 +37,23 @@ export const RewardedAdButton = ({ onReward, onUnavailable, label = "Watch Ad fo
     try {
       const result = await showRewarded();
       if (result === "rewarded") {
-        onReward();
-        toast({ title: "Reward unlocked!", description: "Thank you for watching!" });
+        // Do not acknowledge the reward until the feature has actually committed it.
+        await onReward();
+        toast({ title: "Reward unlocked!", description: "Your bonus quote is ready." });
       } else {
         // "dismissed" or "failed" — let the parent decide what to show.
         onUnavailable?.();
       }
     } catch (error) {
-      onUnavailable?.();
+      console.error("Reward was granted but the app could not apply it:", error);
+      toast({ title: "Reward could not be applied", description: "Please reopen Quote of the Day and try again.", variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <Button onClick={handleClick} disabled={isLoading} variant="outline" className={className}>
+    <Button onClick={handleClick} disabled={isLoading || disabled} variant="outline" className={className}>
       {isLoading ? (
         <span className="flex items-center">
           <span className="animate-spin mr-2">⏳</span>

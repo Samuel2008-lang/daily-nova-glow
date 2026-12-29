@@ -1,41 +1,37 @@
 import { useState, useEffect, useRef } from "react";
-import { Sparkles, RefreshCw, Wifi, WifiOff, Share2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Sparkles, Wifi, WifiOff, Share2, ChevronLeft, ChevronRight, Heart, History, Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { RewardedAdButton } from "@/components/RewardedAdButton";
 import { BannerAd } from "@/components/BannerAd";
 import { useQuoteShareImage } from "@/components/QuoteShareImage";
-import { supabase } from "@/integrations/supabase/client";
+import { refillQuoteCache } from "@/lib/quote-cache-service";
 import {
-  ALL_QUOTES_KEY,
   QUOTES_DATE_KEY,
   QUOTE_INDEX_KEY,
-  QUOTE_DAILY_FETCHED_KEY,
-  appendSingleBonusQuote,
-  fallbackQuotes,
-  getDailyFallbackQuote,
-  getTodayKey,
+  ensureDailyQuoteForToday,
+  getMsUntilLocalMidnight,
+  readQuoteHistory,
+  readFavoriteQuotes,
+  toggleFavoriteQuote,
+  takeCachedQuote,
   saveQuoteState,
   type Quote,
 } from "@/lib/quote-state";
 
-const SEEN_QUOTES_KEY = "daily-quotes-seen"; // tracks deleted quote texts to prevent re-appearance
 const DAILY_QUOTE_LIMIT = 1;
-const REWARDED_QUOTE_COUNT = 1; // 1 ad = 1 quote point
-const SESSION_CAP = 5;          // max 5 quotes per day (1 daily + up to 4 from ads)
-const MAX_STORED_QUOTES = 21;
-const CLEANUP_COUNT = 9;
-const CLEANUP_INTERVAL_DAYS = 7;
-const QUOTES_CLEANUP_KEY = "daily-quotes-cleanup-date";
+const REWARDED_QUOTE_COUNT = 1;
+const SESSION_CAP = DAILY_QUOTE_LIMIT + (4 * REWARDED_QUOTE_COUNT);
 
 const Quotes = () => {
-  const [allQuotes, setAllQuotes] = useState<Quote[]>(fallbackQuotes);
+  const [allQuotes, setAllQuotes] = useState<Quote[]>(() => ensureDailyQuoteForToday());
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const [isLoading, setIsLoading] = useState(false);
   const [showNavigation, setShowNavigation] = useState(false);
-  const [dailyQuotesFetched, setDailyQuotesFetched] = useState(false);
+  const [history, setHistory] = useState<Quote[]>([]);
+  const [favorites, setFavorites] = useState<Quote[]>([]);
+  const [activeLibraryPanel, setActiveLibraryPanel] = useState<"history" | "favorites" | null>(null);
   const rewardInProgress = useRef(false);
   const { toast } = useToast();
   const { shareAsImage } = useQuoteShareImage();
@@ -56,193 +52,72 @@ const Quotes = () => {
   }, []);
 
   useEffect(() => {
-    if (isOnline && !dailyQuotesFetched) {
-      checkAndFetchDailyQuotes();
-    }
+    void refillQuoteCache();
   }, [isOnline]);
 
   const loadQuotes = () => {
     try {
-      const today = getTodayKey();
-      const savedAllQuotes = localStorage.getItem(ALL_QUOTES_KEY);
-      const savedIndex = localStorage.getItem(QUOTE_INDEX_KEY);
-      const lastFetchDate = localStorage.getItem(QUOTES_DATE_KEY);
-      let loadedQuotes: Quote[] = [getDailyFallbackQuote()];
-      if (savedAllQuotes) {
-        const parsed = JSON.parse(savedAllQuotes);
-        if (Array.isArray(parsed) && parsed.length > 0 && lastFetchDate === today) loadedQuotes = parsed;
-      }
+      const loadedQuotes = ensureDailyQuoteForToday();
+      const savedIndex = Number.parseInt(localStorage.getItem(QUOTE_INDEX_KEY) || "0", 10);
+      const loadedIndex = Math.min(Math.max(savedIndex || 0, 0), loadedQuotes.length - 1);
       setAllQuotes(loadedQuotes);
-      const loadedIndex = savedIndex ? Math.min(parseInt(savedIndex, 10) || 0, loadedQuotes.length - 1) : 0;
       setCurrentIndex(loadedIndex);
       saveQuoteState(loadedQuotes, loadedIndex);
-      const fetchedDate = localStorage.getItem(QUOTE_DAILY_FETCHED_KEY);
-      setDailyQuotesFetched(fetchedDate === today || (!fetchedDate && lastFetchDate === today));
+      setHistory(readQuoteHistory());
+      setFavorites(readFavoriteQuotes());
     } catch (error) {
       console.error("Error loading quotes:", error);
+      const fallback = ensureDailyQuoteForToday();
+      setAllQuotes(fallback);
+      setCurrentIndex(0);
     }
   };
 
-  /** Get set of previously-deleted quote texts */
-  const getSeenQuotes = (): Set<string> => {
-    try {
-      const raw = localStorage.getItem(SEEN_QUOTES_KEY);
-      return raw ? new Set(JSON.parse(raw)) : new Set();
-    } catch { return new Set(); }
-  };
 
-  const addToSeen = (texts: string[]) => {
-    const seen = getSeenQuotes();
-    texts.forEach(t => seen.add(t));
-    // Keep seen list manageable (max 200)
-    const arr = Array.from(seen);
-    if (arr.length > 200) arr.splice(0, arr.length - 200);
-    localStorage.setItem(SEEN_QUOTES_KEY, JSON.stringify(arr));
-  };
-
-  /** Enforce max stored quotes + weekly auto-cleanup of oldest 9 */
-  const enforceStorageLimit = (quotes: Quote[]): Quote[] => {
-    let result = quotes;
-
-    const lastCleanup = localStorage.getItem(QUOTES_CLEANUP_KEY);
-    const now = Date.now();
-    const lastCleanupTime = lastCleanup ? parseInt(lastCleanup, 10) : 0;
-    const daysSinceCleanup = (now - lastCleanupTime) / (1000 * 60 * 60 * 24);
-
-    if (daysSinceCleanup >= CLEANUP_INTERVAL_DAYS && result.length > CLEANUP_COUNT) {
-      const removed = result.slice(0, CLEANUP_COUNT);
-      addToSeen(removed.map(q => q.text));
-      result = result.slice(CLEANUP_COUNT);
-      localStorage.setItem(QUOTES_CLEANUP_KEY, String(now));
-    }
-
-    // Hard cap at 21
-    if (result.length > MAX_STORED_QUOTES) {
-      const removed = result.slice(0, result.length - MAX_STORED_QUOTES);
-      addToSeen(removed.map(q => q.text));
-      result = result.slice(result.length - MAX_STORED_QUOTES);
-    }
-
-    localStorage.setItem(ALL_QUOTES_KEY, JSON.stringify(result));
-    return result;
-  };
-
-  /** Always returns one quote that is not already visible today. */
-  const getOfflineBonusQuote = (existing: Quote[]): Quote => {
-    const existingTexts = new Set(existing.map((quote) => quote.text));
-    const available = fallbackQuotes.filter((quote) => !existingTexts.has(quote.text));
-    if (available.length > 0) {
-      return available[existing.length % available.length];
-    }
-    return {
-      text: `A fresh beginning can start with one small step today — ${existing.length + 1}.`,
-      author: "Daily Nova",
-      category: "Inspiration",
+  useEffect(() => {
+    let midnightTimer = 0;
+    let disposed = false;
+    const scheduleMidnightRefresh = () => {
+      midnightTimer = window.setTimeout(() => {
+        if (disposed) return;
+        loadQuotes();
+        void refillQuoteCache();
+        scheduleMidnightRefresh();
+      }, getMsUntilLocalMidnight());
     };
-  };
+    const refreshIfDateChanged = () => {
+      if (localStorage.getItem(QUOTES_DATE_KEY) !== new Date().toDateString()) loadQuotes();
+    };
+    scheduleMidnightRefresh();
+    window.addEventListener("focus", refreshIfDateChanged);
+    document.addEventListener("visibilitychange", refreshIfDateChanged);
+    return () => {
+      disposed = true;
+      window.clearTimeout(midnightTimer);
+      window.removeEventListener("focus", refreshIfDateChanged);
+      document.removeEventListener("visibilitychange", refreshIfDateChanged);
+    };
+  }, []);
 
-  const checkAndFetchDailyQuotes = async () => {
-    const today = getTodayKey();
-    const lastFetchDate = localStorage.getItem(QUOTE_DAILY_FETCHED_KEY);
-    if (lastFetchDate !== today) {
-      const success = await fetchNewQuotes(DAILY_QUOTE_LIMIT, true);
-      if (success) {
-        localStorage.setItem(QUOTE_DAILY_FETCHED_KEY, today);
-        setDailyQuotesFetched(true);
-        setCurrentIndex(0);
-        saveQuoteState(JSON.parse(localStorage.getItem(ALL_QUOTES_KEY) || "[]"), 0);
-      }
-    }
-  };
-
-  const fetchNewQuotes = async (count = DAILY_QUOTE_LIMIT, replaceToday = false, retries = 3): Promise<boolean> => {
-    if (!isOnline) {
-      toast({ title: "No internet connection", description: "Turn on mobile data to watch ads for more quotes.", variant: "destructive" });
-      return false;
-    }
-
-    setIsLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("fetch-quotes");
-
-      if (error) {
-        if (retries > 0) {
-          console.log(`Retrying fetch-quotes... (${retries} left)`);
-          await new Promise(r => setTimeout(r, 2000));
-          setIsLoading(false);
-          return fetchNewQuotes(count, replaceToday, retries - 1);
-        }
-        throw error;
-      }
-
-      if (data?.quotes && Array.isArray(data.quotes) && data.quotes.length > 0) {
-        const seen = getSeenQuotes();
-        const newQuotes: Quote[] = data.quotes.map((q: any) => ({
-          text: q.text || q.q || "",
-          author: q.author || q.a || "Unknown",
-          category: q.category || q.type || "Inspiration",
-        })).filter((q: Quote) => q.text && !seen.has(q.text)); // filter out previously-seen quotes
-
-        const pickedQuotes = newQuotes.slice(0, count);
-
-        if (pickedQuotes.length > 0) {
-          const existing = replaceToday ? [] : allQuotes;
-          const merged = [...existing, ...pickedQuotes];
-          const unique = merged.filter((q, i, arr) => arr.findIndex(x => x.text === q.text) === i);
-          const final = enforceStorageLimit(unique);
-          setAllQuotes(final);
-          const nextIndex = replaceToday ? 0 : Math.max(0, final.length - pickedQuotes.length);
-          setCurrentIndex(nextIndex);
-          saveQuoteState(final, nextIndex);
-          toast({ title: "New quotes loaded!", description: `${pickedQuotes.length} fresh quote${pickedQuotes.length === 1 ? "" : "s"} ready.` });
-          return true;
-        }
-      }
-
-      // If we got here, no new unique quotes — try again
-      if (retries > 0) {
-        await new Promise(r => setTimeout(r, 2000));
-        setIsLoading(false);
-        return fetchNewQuotes(count, replaceToday, retries - 1);
-      }
-      throw new Error("No new quotes available");
-    } catch (error) {
-      console.error("Error fetching quotes:", error);
-      if (retries > 0) {
-        await new Promise(r => setTimeout(r, 2000));
-        setIsLoading(false);
-        return fetchNewQuotes(count, replaceToday, retries - 1);
-      }
-      toast({ title: "Couldn't fetch new quotes", description: "Using cached quotes instead.", variant: "destructive" });
-    } finally {
-      setIsLoading(false);
-    }
-    return false;
-  };
 
   const handleBonusQuoteReward = async () => {
     if (rewardInProgress.current) return;
     rewardInProgress.current = true;
     try {
-    if (allQuotes.length >= SESSION_CAP) {
-      toast({ title: "Daily limit reached", description: `You've unlocked all ${SESSION_CAP} quotes for today. Come back tomorrow!` });
-      return;
-    }
-    setShowNavigation(true);
-    const remaining = SESSION_CAP - allQuotes.length;
-    const want = Math.min(REWARDED_QUOTE_COUNT, remaining);
-    // A rewarded ad is one point, so this path appends exactly one quote.
-    // Network fetching gets one fast attempt; the local quote guarantees the reward offline.
-    const success = await fetchNewQuotes(want, false, 0);
-    if (!success) {
-      const bonus = getOfflineBonusQuote(allQuotes);
-      const final = enforceStorageLimit(appendSingleBonusQuote(allQuotes, bonus));
+      if (allQuotes.length >= SESSION_CAP) {
+        toast({ title: "Daily limit reached", description: "You've unlocked all " + SESSION_CAP + " quotes for today. Come back tomorrow!" });
+        return;
+      }
+      setShowNavigation(true);
+      const bonus = takeCachedQuote(new Set(allQuotes.map((quote) => quote.text)));
+      const final = [...allQuotes, bonus].slice(0, SESSION_CAP);
       const nextIndex = final.length - 1;
       setAllQuotes(final);
       setCurrentIndex(nextIndex);
       saveQuoteState(final, nextIndex);
-      toast({ title: "Quote unlocked", description: "A bonus quote is ready." });
-    }
+      setHistory(readQuoteHistory());
+      toast({ title: "Quote unlocked", description: "Your bonus quote is ready." });
+      void refillQuoteCache();
     } finally {
       rewardInProgress.current = false;
     }
@@ -254,7 +129,7 @@ const Quotes = () => {
 
   const seeMoreQuotes = () => setShowNavigation(true);
 
-  const nextQuote = async () => {
+  const nextQuote = () => {
     const nextIdx = currentIndex + 1;
     if (nextIdx >= allQuotes.length) {
       if (allQuotes.length >= SESSION_CAP) {
@@ -278,7 +153,7 @@ const Quotes = () => {
 
   const handleShare = async () => {
     const currentQuote = allQuotes[currentIndex] || allQuotes[0];
-    await shareAsImage(currentQuote.text, currentQuote.author, currentQuote.category || "Inspiration");
+    await shareAsImage(currentQuote.text, currentQuote.author);
   };
 
   const currentQuote = allQuotes[currentIndex] || allQuotes[0];
@@ -302,42 +177,39 @@ const Quotes = () => {
         </div>
 
         <Card className="glass glow-pink p-12 text-center mb-8 min-h-[300px] flex flex-col justify-center">
-          {isLoading ? (
-            <div className="flex items-center justify-center gap-2">
-              <RefreshCw className="w-6 h-6 animate-spin text-accent" />
-              <span className="text-muted-foreground">Loading new quotes...</span>
-            </div>
-          ) : (
-            <>
-              <p className="text-2xl md:text-3xl italic text-foreground mb-6 leading-relaxed">
-                "{currentQuote.text}"
-              </p>
-              <p className="text-lg text-accent font-medium">— {currentQuote.author}</p>
-              <span className="mt-4 mx-auto inline-flex w-fit items-center rounded-full border border-accent/40 px-3 py-1 text-xs font-medium text-accent">
-                {currentQuote.category || "Inspiration"}
-              </span>
-            </>
-          )}
+          <>
+            <p className="text-2xl md:text-3xl italic text-foreground mb-6 leading-relaxed">"{currentQuote.text}"</p>
+            <p className="text-lg text-accent font-medium">— {currentQuote.author}</p>
+          </>
         </Card>
 
         <div className="flex justify-center gap-4 flex-wrap">
-          <Button onClick={handleShare} size="lg" variant="outline" disabled={isLoading}>
+          <Button onClick={handleShare} size="lg" variant="outline">
             <Share2 className="w-5 h-5 mr-2" />
             Share Quote
           </Button>
+          <Button onClick={() => {
+            const result = toggleFavoriteQuote(currentQuote);
+            setFavorites(result.favorites);
+            if (result.limitReached) toast({ title: "Favourites limit reached", description: "You can save up to 30 favourite quotes." });
+            else toast({ title: result.added ? "Added to favourites" : "Removed from favourites" });
+          }} size="lg" variant="outline">
+            <Heart className={"mr-2 h-5 w-5 " + (favorites.some((quote) => quote.text === currentQuote.text) ? "fill-current text-pink-500" : "")} />
+            {favorites.some((quote) => quote.text === currentQuote.text) ? "Saved" : "Favourite"}
+          </Button>
           
           {!showNavigation ? (
-            <Button onClick={seeMoreQuotes} size="lg" className="glow-pink" disabled={isLoading}>
+            <Button onClick={seeMoreQuotes} size="lg" className="glow-pink" >
               <Sparkles className="w-5 h-5 mr-2" />
               See More Quotes
             </Button>
           ) : (
             <>
-              <Button onClick={prevQuote} size="lg" variant="outline" disabled={currentIndex === 0 || isLoading}>
+              <Button onClick={prevQuote} size="lg" variant="outline" disabled={currentIndex === 0}>
                 <ChevronLeft className="w-5 h-5 mr-1" />
                 Previous
               </Button>
-              <Button onClick={nextQuote} size="lg" className="glow-pink group" disabled={isLoading}>
+              <Button onClick={nextQuote} size="lg" className="glow-pink group" >
                 Next
                 <ChevronRight className="w-5 h-5 ml-1" />
               </Button>
@@ -350,6 +222,7 @@ const Quotes = () => {
             <RewardedAdButton
               onReward={handleBonusQuoteReward}
               onUnavailable={handleAdUnavailable}
+              disabled={allQuotes.length >= SESSION_CAP}
               label={
                 allQuotes.length >= SESSION_CAP
                   ? `Daily limit reached (${SESSION_CAP}/${SESSION_CAP})`
@@ -370,7 +243,41 @@ const Quotes = () => {
             </p>
           </div>
         )}
+        <div className="mt-8 flex justify-center gap-2 flex-wrap">
+          <Button variant={activeLibraryPanel === "history" ? "secondary" : "outline"} onClick={() => setActiveLibraryPanel(activeLibraryPanel === "history" ? null : "history")}>
+            <History className="mr-2 h-4 w-4" />History ({history.length})
+          </Button>
+          <Button variant={activeLibraryPanel === "favorites" ? "secondary" : "outline"} onClick={() => setActiveLibraryPanel(activeLibraryPanel === "favorites" ? null : "favorites")}>
+            <Bookmark className="mr-2 h-4 w-4" />Favourites ({favorites.length}/30)
+          </Button>
+        </div>
+        {activeLibraryPanel && (
+          <Card className="mt-4 glass p-4">
+            <h2 className="mb-3 font-semibold">{activeLibraryPanel === "history" ? "Recent quote history" : "Favourite quotes"}</h2>
+            {(activeLibraryPanel === "history" ? history : favorites).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No quotes here yet.</p>
+            ) : (
+              <div className="max-h-80 space-y-3 overflow-y-auto">
+                {(activeLibraryPanel === "history" ? history : favorites).map((quote, index) => (
+                  <div key={quote.text + index} className="flex items-start gap-3 border-b border-border/30 pb-3 last:border-0">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm leading-relaxed">“{quote.text}”</p>
+                      <p className="mt-1 text-xs text-muted-foreground">— {quote.author}</p>
+                    </div>
+                    {activeLibraryPanel === "favorites" && (
+                      <Button size="icon" variant="ghost" aria-label="Remove favourite" onClick={() => setFavorites(toggleFavoriteQuote(quote).favorites)}>
+                        <Heart className="h-4 w-4 fill-current text-pink-500" />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
       </div>
+      <p className="mt-5 text-center text-xs text-muted-foreground">Inspirational quotes provided by <a href="https://zenquotes.io/" target="_blank" rel="noreferrer" className="underline underline-offset-2">ZenQuotes</a>.</p>
       <BannerAd position="bottom" />
     </div>
   );

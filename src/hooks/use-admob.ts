@@ -1,4 +1,5 @@
 import { useEffect, useCallback } from "react";
+import { Capacitor } from "@capacitor/core";
 
 // AdMob configuration
 const AD_CONFIG = {
@@ -11,27 +12,34 @@ const AD_CONFIG = {
   nativeAdvanced: "ca-app-pub-1017007756363897/3651729143",
 };
 
-// Check if running in Capacitor native environment
-const isNative = () => {
-  return typeof (window as any).Capacitor !== "undefined" && (window as any).Capacitor.isNativePlatform();
+const isNative = () => Capacitor.isNativePlatform();
+type AdListener = { remove: () => void };
+
+// Share one initialization promise so the hook's mount effect and an ad action
+// cannot race by initializing the native SDK twice.
+let admobInitialization: Promise<typeof import("@capacitor-community/admob").AdMob> | null = null;
+
+const initializeAdMob = async () => {
+  if (!admobInitialization) {
+    admobInitialization = (async () => {
+      const { AdMob } = await import("@capacitor-community/admob");
+      await AdMob.initialize({ initializeForTesting: false });
+      return AdMob;
+    })().catch((error) => {
+      admobInitialization = null;
+      throw error;
+    });
+  }
+  return admobInitialization;
 };
 
 export const useAdMob = () => {
   useEffect(() => {
-    const initAdMob = async () => {
-      if (!isNative()) {
-        return;
-      }
+    if (!isNative()) return;
 
-      try {
-        const { AdMob } = await import("@capacitor-community/admob");
-        await AdMob.initialize({
-          initializeForTesting: false,
-        });
-      } catch {}
-    };
-
-    initAdMob();
+    void initializeAdMob().catch((error) => {
+      console.error("Failed to initialize AdMob:", error);
+    });
   }, []);
 
   const showBanner = useCallback(async (
@@ -44,31 +52,29 @@ export const useAdMob = () => {
     try {
       const { AdMob, BannerAdPosition, BannerAdSize, BannerAdPluginEvents } = await import("@capacitor-community/admob");
       let settled = false;
-      let loadedListener: { remove: () => void } | undefined;
-      let failedListener: { remove: () => void } | undefined;
-      let sizeListener: { remove: () => void } | undefined;
+      const listeners: AdListener[] = [];
       const cleanupBannerListeners = () => {
-        loadedListener?.remove();
-        failedListener?.remove();
-        sizeListener?.remove();
+        listeners.splice(0).forEach((listener) => listener.remove());
       };
-      loadedListener = await AdMob.addListener(BannerAdPluginEvents.Loaded, () => {
+
+      listeners.push(await AdMob.addListener(BannerAdPluginEvents.Loaded, () => {
         settled = true;
         onVisible?.();
         cleanupBannerListeners();
-      });
-      failedListener = await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => {
+      }));
+      listeners.push(await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => {
         settled = true;
         onFailed?.();
         cleanupBannerListeners();
-      });
-      sizeListener = await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (info: any) => {
-        if (Number(info?.height || 0) > 0) {
+      }));
+      listeners.push(await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (info: { height?: number }) => {
+        if (Number(info.height || 0) > 0) {
           settled = true;
           onVisible?.();
           cleanupBannerListeners();
         }
-      });
+      }));
+
       await AdMob.showBanner({
         adId: AD_CONFIG.banner,
         adSize: BannerAdSize.ADAPTIVE_BANNER,
@@ -80,6 +86,7 @@ export const useAdMob = () => {
       }, 5000);
       return true;
     } catch (error) {
+      console.error("Failed to show banner ad:", error);
       onFailed?.();
       return false;
     }
@@ -91,7 +98,9 @@ export const useAdMob = () => {
     try {
       const { AdMob } = await import("@capacitor-community/admob");
       await AdMob.hideBanner();
-    } catch {}
+    } catch (error) {
+      console.error("Failed to hide banner ad:", error);
+    }
   }, []);
 
   const showInterstitial = useCallback(async () => {
@@ -101,7 +110,9 @@ export const useAdMob = () => {
       const { AdMob } = await import("@capacitor-community/admob");
       await AdMob.prepareInterstitial({ adId: AD_CONFIG.interstitial });
       await AdMob.showInterstitial();
-    } catch {}
+    } catch (error) {
+      console.error("Failed to show interstitial ad:", error);
+    }
   }, []);
 
   const showRewarded = useCallback(async (): Promise<"rewarded" | "dismissed" | "failed"> => {
@@ -109,63 +120,35 @@ export const useAdMob = () => {
 
     try {
       const { AdMob, RewardAdPluginEvents } = await import("@capacitor-community/admob");
-      
-      return new Promise(async (resolve) => {
+
+      return await new Promise((resolve) => {
         let resolved = false;
-        const cleanup = (listeners: Array<{ remove: () => void } | undefined>) => {
-          listeners.forEach((listener) => listener?.remove());
+        const listeners: AdListener[] = [];
+        const settle = (result: "rewarded" | "dismissed" | "failed") => {
+          if (resolved) return;
+          resolved = true;
+          listeners.splice(0).forEach((listener) => listener.remove());
+          resolve(result);
         };
-        let rewardListener: { remove: () => void } | undefined;
-        let dismissListener: { remove: () => void } | undefined;
-        let failedLoadListener: { remove: () => void } | undefined;
-        let failedShowListener: { remove: () => void } | undefined;
-        
-        rewardListener = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
-          if (!resolved) {
-            resolved = true;
-            cleanup([rewardListener, dismissListener, failedLoadListener, failedShowListener]);
-            resolve("rewarded");
-          }
-        });
 
-        dismissListener = await AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
-          if (!resolved) {
-            resolved = true;
-            cleanup([rewardListener, dismissListener, failedLoadListener, failedShowListener]);
-            resolve("dismissed");
-          }
-        });
+        void (async () => {
+          try {
+            listeners.push(await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => settle("rewarded")));
+            listeners.push(await AdMob.addListener(RewardAdPluginEvents.Dismissed, () => settle("dismissed")));
+            listeners.push(await AdMob.addListener(RewardAdPluginEvents.FailedToLoad, () => settle("failed")));
+            listeners.push(await AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => settle("failed")));
 
-        failedLoadListener = await AdMob.addListener(RewardAdPluginEvents.FailedToLoad, () => {
-          if (!resolved) {
-            resolved = true;
-            cleanup([rewardListener, dismissListener, failedLoadListener, failedShowListener]);
-            resolve("failed");
+            await AdMob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded });
+            const directReward = await AdMob.showRewardVideoAd();
+            if (directReward) settle("rewarded");
+          } catch (error) {
+            console.error("Failed to show rewarded ad:", error);
+            settle("failed");
           }
-        });
-
-        failedShowListener = await AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
-          if (!resolved) {
-            resolved = true;
-            cleanup([rewardListener, dismissListener, failedLoadListener, failedShowListener]);
-            resolve("failed");
-          }
-        });
-
-        try {
-          await AdMob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded });
-          const directReward = await AdMob.showRewardVideoAd();
-          if (!resolved && directReward) {
-            resolved = true;
-            cleanup([rewardListener, dismissListener, failedLoadListener, failedShowListener]);
-            resolve("rewarded");
-          }
-        } catch (error) {
-          cleanup([rewardListener, dismissListener, failedLoadListener, failedShowListener]);
-          resolve("failed");
-        }
+        })();
       });
     } catch (error) {
+      console.error("Failed to load AdMob plugin:", error);
       return "failed";
     }
   }, []);
@@ -174,10 +157,18 @@ export const useAdMob = () => {
     if (!isNative()) return;
 
     try {
-      const { AdMob } = await import("@capacitor-community/admob");
-      await AdMob.prepareInterstitial({ adId: AD_CONFIG.appOpen });
-      await AdMob.showInterstitial();
-    } catch {}
+      const { AdMob } = await initializeAdMob();
+
+      // App Open is a separate ad format. Never load an App Open unit through
+      // the interstitial API; use the dedicated plugin methods instead.
+      await AdMob.loadAppOpen({ adId: AD_CONFIG.appOpen });
+      const { value: isLoaded } = await AdMob.isAppOpenLoaded({ adId: AD_CONFIG.appOpen });
+      if (isLoaded) {
+        await AdMob.showAppOpen({ adId: AD_CONFIG.appOpen });
+      }
+    } catch (error) {
+      console.error("Failed to show app-open ad:", error);
+    }
   }, []);
 
   return {

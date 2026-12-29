@@ -1,0 +1,287 @@
+name: Daily Nova CI
+
+on:
+  push:
+    branches: [main, "setup/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: "Build an installable debug APK only when explicitly requested."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-nova-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Install, lint and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Report dependency audit findings
+        run: |
+          npm audit --json > "$RUNNER_TEMP/daily-nova-npm-audit.json" || true
+          node - "$RUNNER_TEMP/daily-nova-npm-audit.json" <<'NODE'
+          const fs = require("node:fs");
+          let report;
+          try {
+            report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          } catch {
+            console.log("npm audit report unavailable; install and build checks will continue.");
+            process.exit(0);
+          }
+          const counts = report.metadata?.vulnerabilities;
+          if (counts) console.log("npm audit totals:", JSON.stringify(counts));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            const fix = item.fixAvailable === true ? "fix available" :
+              item.fixAvailable === false ? "no automatic fix" :
+              item.fixAvailable ? "fix: " + JSON.stringify(item.fixAvailable) : "fix status unknown";
+            console.log(`- ${name}: ${item.severity}; direct=${item.isDirect}; range=${item.range}; ${fix}`);
+          }
+          NODE
+          npm audit --omit=dev --json > "$RUNNER_TEMP/daily-nova-production-audit.json" || true
+          node - "$RUNNER_TEMP/daily-nova-production-audit.json" <<'NODE'
+          const fs = require("node:fs");
+          let report;
+          try {
+            report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          } catch {
+            console.log("Production-only npm audit report unavailable.");
+            process.exit(0);
+          }
+          console.log("Production dependency audit totals:", JSON.stringify(report.metadata?.vulnerabilities || {}));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            console.log(`- production dependency ${name}: ${item.severity}; direct=${item.isDirect}; range=${item.range}`);
+          }
+          NODE
+
+      - name: Install browser test runner
+        run: npm install --no-save --legacy-peer-deps @playwright/test@1.56.1 @axe-core/playwright@4.10.2
+
+      - name: Install Chromium for browser tests
+        run: npx playwright install chromium
+
+      - name: Run browser smoke tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-nova-playwright-failure-diagnostics-${{ github.run_id }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build standalone FSIE package
+        run: npm run build:fsie
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-nova-web-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  android-debug-apk:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
+    name: Build and verify Android debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Install Android 36 SDK components
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build web assets for Capacitor
+        run: npm run build
+
+      - name: Sync Capacitor and apply native patches
+        run: npx cap sync android && node scripts/patch-native.mjs
+
+      - name: Generate merged Android debug manifest
+        run: bash android/gradlew -p android --no-daemon processDebugMainManifest
+
+      - name: Verify notification boot restoration in merged manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find android/app/build/intermediates -type f -path '*/merged_manifest/*/processDebugMainManifest/AndroidManifest.xml' -print -quit)"
+          test -n "$MANIFEST"
+          grep -q 'LocalNotificationRestoreReceiver' "$MANIFEST"
+          grep -q 'android.intent.action.BOOT_COMPLETED' "$MANIFEST"
+          grep -q 'android.permission.RECEIVE_BOOT_COMPLETED' "$MANIFEST"
+
+      - name: Configure permanent Daily Nova debug signing key
+        shell: bash
+        env:
+          DAILY_NOVA_KEYSTORE_BASE64: ${{ secrets.DAILY_NOVA_DEBUG_KEYSTORE_BASE64 }}
+          DAILY_NOVA_KEYSTORE_PASSWORD: ${{ secrets.DAILY_NOVA_DEBUG_KEYSTORE_PASSWORD }}
+          DAILY_NOVA_KEY_ALIAS: ${{ secrets.DAILY_NOVA_DEBUG_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          test -n "$DAILY_NOVA_KEYSTORE_BASE64" || { echo "Missing DAILY_NOVA_DEBUG_KEYSTORE_BASE64 repository secret."; exit 1; }
+          test -n "$DAILY_NOVA_KEYSTORE_PASSWORD" || { echo "Missing DAILY_NOVA_DEBUG_KEYSTORE_PASSWORD repository secret."; exit 1; }
+          test -n "$DAILY_NOVA_KEY_ALIAS" || { echo "Missing DAILY_NOVA_DEBUG_KEY_ALIAS repository secret."; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/daily-nova-debug.jks"
+          printf '%s' "$DAILY_NOVA_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "DAILY_NOVA_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "DAILY_NOVA_KEYSTORE_PASSWORD=$DAILY_NOVA_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "DAILY_NOVA_KEY_ALIAS=$DAILY_NOVA_KEY_ALIAS" >> "$GITHUB_ENV"
+
+      - name: Assemble debug APK
+        run: bash android/gradlew -p android --no-daemon --stacktrace assembleDebug
+
+      - name: Verify APK package, version and debug signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$APKSIGNER" verify "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | tee "$RUNNER_TEMP/daily-nova-apk-cert.txt"
+          grep -qi "eb147bc44e19499311125f5e10eaf3c927f84825e9f3a1c10d822d066b4af45f" "$RUNNER_TEMP/daily-nova-apk-cert.txt"
+          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/daily-nova-apk-badging.txt"
+          grep -q "package: name='com.forgexdigital.dailynova' versionCode='3' versionName='1.2.1'" "$RUNNER_TEMP/daily-nova-apk-badging.txt"
+          echo "Verified debug APK: $APK"
+          sha256sum "$APK"
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-nova-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  android-native-compile:
+    name: Compile Android native Java (no APK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Install Android 36 SDK components
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build web assets for Capacitor sync
+        run: npm run build
+
+      - name: Sync and apply native patches
+        run: npx cap sync android && node scripts/patch-native.mjs
+
+      - name: Generate merged Android debug manifest
+        run: bash android/gradlew -p android --no-daemon processDebugMainManifest
+
+      - name: Verify local notification boot restoration is merged
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find android/app/build/intermediates -type f -path '*/merged_manifest/*/processDebugMainManifest/AndroidManifest.xml' -print -quit)"
+          if [ -z "$MANIFEST" ]; then
+            echo "Merged Android manifest was not generated."
+            find android/app/build/intermediates -type f -name AndroidManifest.xml -print
+            exit 1
+          fi
+          echo "Checking merged manifest: $MANIFEST"
+          grep -q 'LocalNotificationRestoreReceiver' "$MANIFEST" || {
+            echo "Capacitor Local Notifications boot restore receiver is missing from the merged manifest."
+            exit 1
+          }
+          grep -q 'android.intent.action.BOOT_COMPLETED' "$MANIFEST" || {
+            echo "BOOT_COMPLETED action is missing from the merged notification receiver."
+            exit 1
+          }
+          grep -q 'android.permission.RECEIVE_BOOT_COMPLETED' "$MANIFEST" || {
+            echo "RECEIVE_BOOT_COMPLETED permission is missing from the merged manifest."
+            exit 1
+          }
+          echo "Merged manifest contains the Capacitor notification boot receiver and required permission."
+
+      - name: Compile Android debug Java sources
+        run: bash android/gradlew -p android --no-daemon compileDebugJavaWithJavac

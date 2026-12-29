@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Star, Camera, ListChecks, Clock, Repeat as RepeatIcon, AlarmClock, Volume2, Mic, Tag, Plus, Trash2, Bell, BellRing, Play, Square, ChevronDown } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { ArrowLeft, Star, Camera, ListChecks, Clock, Repeat as RepeatIcon, AlarmClock, Volume2, Mic, Tag, Plus, Trash2, Bell, BellRing, Play, Square, ChevronDown, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +24,10 @@ import VisualMemoEditor from "@/components/reminders/VisualMemoEditor";
 import { plainText } from "@/lib/rich-text";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useToast } from "@/hooks/use-toast";
+import { ensureTagExists } from "@/lib/tags";
+import { buildSpeechInsertion } from "@/lib/speech-insertion";
+import { AlarmSoundPicker } from "@/components/AlarmSoundPicker";
+import { DailyNovaRingtonePicker } from "@/lib/native-ringtone-picker";
 
 const REPEAT_UNITS: { value: RepeatUnit; label: string }[] = [
   { value: "none", label: "Don't repeat" },
@@ -40,13 +45,7 @@ const ALERT_LEVELS: { value: AlertLevel; label: string; desc: string }[] = [
   { value: "strong", label: "Strong", desc: "Full-screen alarm that sounds until dismissed." },
 ];
 
-const SOUND_OPTIONS: { value: ReminderSound; label: string }[] = [
-  { value: "gentle", label: "Nova (soft)" },
-  { value: "classic", label: "Classic (bright)" },
-  { value: "system_notification", label: "Phone notification" },
-  { value: "system_ringtone", label: "Phone ringtone" },
-  { value: "system_alarm", label: "Phone alarm" },
-];
+
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -76,9 +75,10 @@ interface Props {
   initialTask?: Task | null;
   onCancel: () => void;
   onSave: (data: ReminderEditorPayload) => void | Promise<void>;
+  learnCorrectionsEnabled?: boolean;
 }
 
-const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSave }: Props) => {
+const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSave, learnCorrectionsEnabled = true }: Props) => {
   const isEdit = !!initialTask;
   const { toast } = useToast();
   const now = new Date();
@@ -127,11 +127,42 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
     stopSound();
   }, []);
 
-  const { isListening, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
+  const categoryInputRef = useRef<HTMLInputElement>(null);
+  const speechTargetRef = useRef<"memo" | "category">("memo");
+  const capturedSpeechTargetRef = useRef<"memo" | "category" | null>(null);
+  const memoSelectionRef = useRef({ start: memo.length, end: memo.length });
+  const activeSpeechTarget = () => capturedSpeechTargetRef.current ?? speechTargetRef.current;
+  const getSpeechTarget = () => activeSpeechTarget() === "category" ? category : memo;
+  const getSpeechRange = () => {
+    const length = getSpeechTarget().length;
+    if (activeSpeechTarget() === "memo") return memoSelectionRef.current;
+    const input = categoryInputRef.current;
+    return { start: input?.selectionStart ?? length, end: input?.selectionEnd ?? length };
+  };
+  const applyTaskSpeech = (transcript: string, range: { start: number; end: number }, initialText: string) => {
+    const insertion = buildSpeechInsertion(initialText, transcript, range);
+    if (activeSpeechTarget() === "category") {
+      setCategory(insertion.value);
+    } else {
+      setMemo(insertion.value);
+      memoSelectionRef.current = { start: insertion.insertedEnd, end: insertion.insertedEnd };
+    }
+  };
+  const { isListening, isProcessing, isSupported, startListening, stopListening, learnCorrections } = useSpeechRecognition({
     onResult: (t) => setMemo((prev) => (prev ? prev + " " + t : t)),
+    getCurrentText: getSpeechTarget,
+    getInsertionRange: getSpeechRange,
+    onResultAtRange: applyTaskSpeech,
+    onInterimResult: applyTaskSpeech,
   });
+  const startTaskSpeech = () => {
+    capturedSpeechTargetRef.current = speechTargetRef.current;
+    void startListening(false, "task");
+  };
 
-  const applyPreset = (preset: "1h" | "07" | "12" | "18" | "22") => {
+  type ReminderPreset = "1h" | "07" | "12" | "18" | "22";
+
+  const applyPreset = (preset: ReminderPreset) => {
     haptics.light();
     const d = new Date();
     if (preset === "1h") d.setTime(d.getTime() + 60 * 60 * 1000);
@@ -158,8 +189,26 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
     setIsPreviewing(false);
   };
 
-  const previewSound = () => {
+  const previewSound = async () => {
     stopPreview();
+    if (notificationSound.startsWith("custom:") && Capacitor.getPlatform() === "android") {
+      const stop = () => { void DailyNovaRingtonePicker.stopPreview(); };
+      previewStopRef.current = stop;
+      try {
+        const uri = decodeURIComponent(notificationSound.slice("custom:".length));
+        await DailyNovaRingtonePicker.preview({ uri });
+        if (previewStopRef.current !== stop) return;
+        setIsPreviewing(true);
+        previewTimerRef.current = window.setTimeout(() => {
+          if (previewStopRef.current === stop) stopPreview();
+        }, 1800);
+      } catch (error) {
+        previewStopRef.current = null;
+        const message = error instanceof Error ? error.message : "The selected sound could not be previewed.";
+        toast({ title: "Sound preview unavailable", description: message, variant: "destructive" });
+      }
+      return;
+    }
     const stop = playSound(notificationSound);
     previewStopRef.current = stop;
     setIsPreviewing(true);
@@ -170,7 +219,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
 
   const handleSave = async () => {
     if (!memo.trim()) return;
-    void learnCorrections(memo);
+    if (learnCorrectionsEnabled) void learnCorrections(memo);
     const title = plainText(memo.trim()).split("\n")[0].trim();
     const dueTime = `${pad(parseInt(hour, 10))}:${pad(parseInt(minute, 10))}`;
     if (!isValidFutureReminder(title, date, dueTime)) {
@@ -178,6 +227,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
       return;
     }
     haptics.success();
+    if (category.trim()) ensureTagExists(category);
     const payload: ReminderEditorPayload = {
       title: title.slice(0, 200),
       memo: memo.trim(),
@@ -239,22 +289,25 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 autoFocus
                 value={memo}
                 onChange={setMemo}
+                onFocus={() => { speechTargetRef.current = "memo"; }}
+                onSelectionRangeChange={(range) => { if (!isListening) memoSelectionRef.current = range; }}
                 placeholder="What do you want to remember?"
               />
               {isSupported && (
                 <Button
                   size="icon"
                   variant="ghost"
-                  onClick={() => (isListening ? stopListening() : startListening(false, "task"))}
+                  disabled={isProcessing}
+                  onClick={() => (isListening ? stopListening() : startTaskSpeech())}
                   className={`absolute top-2 right-2 ${isListening ? "text-primary animate-pulse" : "text-muted-foreground"}`}
-                  aria-label={isListening ? "Stop voice" : "Start voice"}
+                  aria-label={isListening ? "Stop voice recording" : isProcessing ? "Processing voice input" : "Start voice"} title={isListening ? "Stop recording" : isProcessing ? "Processing speech" : "Start voice input"}
                 >
-                  <Mic className="w-4 h-4" />
+                  {isProcessing ? <LoaderCircle className="w-4 h-4 animate-spin" /> : isListening ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-4 h-4" />}
                 </Button>
               )}
             </div>
-
-
+            {isListening && <div role="status" aria-live="polite" className="mt-2 flex items-center gap-2 text-xs text-primary"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" />Recording — tap Stop to finish</div>}
+            {isProcessing && <div role="status" aria-live="polite" className="mt-2 flex items-center gap-2 text-xs text-primary"><LoaderCircle className="h-4 w-4 animate-spin" />Processing speech…</div>}
 
             {/* Attachments row */}
             <div className="flex items-center gap-2 mt-3">
@@ -358,6 +411,15 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 </button>
               ))}
             </div>
+            <Input
+              ref={categoryInputRef}
+              onFocus={() => { speechTargetRef.current = "category"; }}
+              aria-label="Task tag"
+              placeholder="Or enter a custom tag…"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              className="mt-3 bg-background/50"
+            />
           </section>
 
           {/* Time */}
@@ -375,7 +437,7 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
                 { k: "18", label: "18:00" },
                 { k: "22", label: "22:00" },
               ].map((p) => (
-                <Button key={p.k} size="sm" variant="outline" className="text-xs h-8" onClick={() => applyPreset(p.k as any)}>
+                <Button key={p.k} size="sm" variant="outline" className="text-xs h-8" onClick={() => applyPreset(p.k as ReminderPreset)}>
                   {p.label}
                 </Button>
               ))}
@@ -448,11 +510,14 @@ const ReminderEditor = ({ initialTitle = "", initialTask = null, onCancel, onSav
 
                 <div>
                   <div className="flex items-center gap-2 text-sm font-medium mb-2"><Volume2 className="w-4 h-4 text-muted-foreground" /> Sound</div>
-                  <div className="flex gap-2">
-                    <Select value={notificationSound} onValueChange={(v) => { stopPreview(); setNotificationSound(v as ReminderSound); }}>
-                      <SelectTrigger className="bg-background border-border/40 text-sm flex-1"><SelectValue /></SelectTrigger>
-                      <SelectContent>{SOUND_OPTIONS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
-                    </Select>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <AlarmSoundPicker
+                        compact
+                        value={notificationSound}
+                        onChange={(sound) => { stopPreview(); setNotificationSound(sound); }}
+                      />
+                    </div>
                     <Button type="button" size="icon" variant="outline" onClick={isPreviewing ? stopPreview : previewSound} aria-label={isPreviewing ? "Stop sound preview" : "Play sound preview"}>
                       {isPreviewing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                     </Button>

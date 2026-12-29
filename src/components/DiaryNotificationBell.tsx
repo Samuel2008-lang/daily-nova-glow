@@ -32,7 +32,7 @@ export const DiaryNotificationBell = () => {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className={enabled ? "text-success" : "text-muted-foreground"}>
+        <Button variant="ghost" size="icon" aria-label="Diary reminder settings" className={enabled ? "text-success" : "text-muted-foreground"}>
           {enabled ? <Bell className="w-5 h-5" /> : <BellOff className="w-5 h-5" />}
         </Button>
       </PopoverTrigger>

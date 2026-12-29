@@ -30,6 +30,18 @@ describe("reminder buckets", () => {
     expect(isValidFutureReminder("Read", "", "12:01", now)).toBe(false);
     expect(isValidFutureReminder("Read", "2026-11-07", "11:59", now)).toBe(false);
   });
+  it("buckets repeating reminders by their next due occurrence", () => {
+    const task = { ...base, dueDate: "2026-11-06", dueTime: "09:00", repeat: { unit: "day" as const, every: 1 } };
+    expect(getReminderBucket(task, now)).toBe("upcoming");
+  });
+  it("keeps a monthly reminder anchored to the original calendar day", () => {
+    const task = { ...base, dueDate: "2026-01-31", dueTime: "09:00", repeat: { unit: "month" as const, every: 1 } };
+    expect(getReminderBucket(task, new Date("2026-02-01T08:00:00"))).toBe("upcoming");
+  });
+  it("marks a repeating series missed after its finite count is exhausted", () => {
+    const task = { ...base, dueDate: "2026-11-01", dueTime: "09:00", repeat: { unit: "day" as const, every: 1 }, duration: { type: "count" as const, count: 2 } };
+    expect(getReminderBucket(task, new Date("2026-11-04T12:00:00"))).toBe("missed");
+  });
   it("uses the snoozed time for the dashboard bucket", () => {
     expect(getReminderBucket({ ...base, dueDate: "2026-11-06", dueTime: "09:00", snoozedUntil: "2026-11-07T13:00:00" }, now)).toBe("today");
   });

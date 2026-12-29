@@ -1,0 +1,27 @@
+{
+  "name": "Daily Nova Development",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "Daily Nova Vite development server",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "ms-vscode.vscode-typescript-next"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "files.eol": "\n"
+      }
+    }
+  },
+  "postCreateCommand": "npm ci --legacy-peer-deps",
+  "postStartCommand": "if ! curl -fsS http://localhost:8080/ >/dev/null 2>&1; then nohup npm run dev -- --host 0.0.0.0 > /tmp/daily-nova-vite.log 2>&1 & fi"
+}

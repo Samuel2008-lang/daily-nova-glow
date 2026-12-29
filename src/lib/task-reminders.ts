@@ -1,28 +1,9 @@
 import { storage, Task } from "@/lib/storage";
 import { notificationService } from "@/lib/notifications";
 import { earlyReminderLevel } from "@/lib/reminder-status";
+import { getNextRepeatOccurrenceInfo } from "@/lib/task-occurrence";
 
 const minutes = (value: number) => value * 60 * 1000;
-
-const nextFutureOccurrence = (start: Date, task: Task): Date => {
-  const repeat = getTaskRepeatConfig(task);
-  if (!repeat || start > new Date()) return start;
-
-  const next = new Date(start);
-  const now = new Date();
-  const every = Math.max(1, repeat.every || 1);
-  while (next <= now) {
-    switch (repeat.unit) {
-      case "minute": next.setMinutes(next.getMinutes() + every); break;
-      case "hour": next.setHours(next.getHours() + every); break;
-      case "day": next.setDate(next.getDate() + every); break;
-      case "week": next.setDate(next.getDate() + every * 7); break;
-      case "month": next.setMonth(next.getMonth() + every); break;
-      case "year": next.setFullYear(next.getFullYear() + every); break;
-    }
-  }
-  return next;
-};
 
 export const getTaskNotificationId = (taskId: string, offset: number) => {
   const numeric = Number.parseInt(taskId, 10);
@@ -68,17 +49,28 @@ export const parseTaskReminder = (text: string): Pick<Task, "dueDate" | "dueTime
 };
 
 export const scheduleTaskNotifications = async (task: Task) => {
-  if (task.enabled === false || !task.dueDate || !task.dueTime || task.completed) {
-    await cancelTaskNotifications(task);
-    return;
-  }
-  let taskTime = new Date(`${task.dueDate}T${task.dueTime}`);
-  if (Number.isNaN(taskTime.getTime())) return;
-  taskTime = nextFutureOccurrence(taskTime, task);
-  if (taskTime <= new Date()) return;
+  // Clear the previous schedule first so edits, completion, disabled reminders,
+  // invalid dates and past one-off tasks cannot leave stale notifications behind.
+  await cancelTaskNotifications(task);
+  if (task.enabled === false || !task.dueDate || !task.dueTime || task.completed) return;
+
+  const originalTaskTime = new Date(`${task.dueDate}T${task.dueTime}`);
+  if (Number.isNaN(originalTaskTime.getTime())) return;
+  const occurrence = getNextRepeatOccurrenceInfo(originalTaskTime, task.repeat, task.duration);
+  if (!occurrence) return;
+  const taskTime = occurrence.date;
 
   const label = taskTime.toDateString() === new Date().toDateString() ? "Today" : taskTime.toLocaleDateString();
   const repeat = getTaskRepeatConfig(task);
+  // The native scheduler's count starts at the supplied date. Reduce it by
+  // the occurrences that have already elapsed so a past reminder cannot gain
+  // extra repeats when it is reconciled after a long absence.
+  if (repeat?.count) repeat.count = Math.max(1, repeat.count - occurrence.index);
+  const remainingRepeatDuration = repeat?.count
+    ? { type: "count" as const, count: repeat.count }
+    : repeat?.until
+      ? { type: "until" as const, until: repeat.until }
+      : undefined;
   const description = task.description?.trim();
 
   await notificationService.scheduleTaskAlarm({
@@ -96,13 +88,42 @@ export const scheduleTaskNotifications = async (task: Task) => {
   });
 
   if (task.reminderBefore) {
-    const beforeTime = new Date(taskTime.getTime() - minutes(task.reminderBefore));
-    if (beforeTime > new Date()) {
+    const offsetMs = minutes(task.reminderBefore);
+    let earlyAnchor = taskTime;
+    let earlyTime = new Date(taskTime.getTime() - offsetMs);
+    let earlyRepeat = repeat;
+
+    // If the next due time is already inside its early-reminder window,
+    // skip that early alert but retain the early alerts for later repetitions.
+    if (earlyTime <= new Date() && repeat) {
+      let searchAfter = taskTime;
+      let found = false;
+      for (let attempts = 0; attempts < 2_000; attempts += 1) {
+        const next = getNextRepeatOccurrenceInfo(taskTime, task.repeat, remainingRepeatDuration, searchAfter);
+        if (!next) break;
+        earlyAnchor = next.date;
+        earlyTime = new Date(earlyAnchor.getTime() - offsetMs);
+        if (earlyTime > new Date()) {
+          earlyRepeat = repeat.count
+            ? { ...repeat, count: Math.max(1, repeat.count - next.index) }
+            : repeat;
+          found = true;
+          break;
+        }
+        searchAfter = next.date;
+      }
+      if (!found) earlyTime = new Date(0);
+    }
+
+    if (earlyTime > new Date()) {
       await notificationService.scheduleTaskAlarm({
         id: getTaskNotificationId(task.id, 3000),
         title: task.title,
         body: `Reminder in ${task.reminderBefore} minutes${description ? ` · ${description}` : ""}`,
-        at: beforeTime,
+        at: earlyTime,
+        repeat: earlyRepeat,
+        repeatAnchorAt: earlyAnchor,
+        repeatOffsetMs: -offsetMs,
         alertLevel: earlyReminderLevel(),
         notificationSound: task.notificationSound || 'gentle',
         vibrationEnabled: task.vibrationEnabled !== false,
@@ -114,11 +135,15 @@ export const scheduleTaskNotifications = async (task: Task) => {
   }
 
   if (task.reminderAfter) {
+    const offsetMs = minutes(task.reminderAfter);
     await notificationService.scheduleTaskAlarm({
       id: getTaskNotificationId(task.id, 4000),
       title: task.title,
       body: `Did you complete it?`,
-      at: new Date(taskTime.getTime() + minutes(task.reminderAfter)),
+      at: new Date(taskTime.getTime() + offsetMs),
+      repeat,
+      repeatAnchorAt: taskTime,
+      repeatOffsetMs: offsetMs,
       alertLevel: task.alertLevel || 'light',
       notificationSound: task.notificationSound || 'gentle',
       vibrationEnabled: task.vibrationEnabled !== false,
@@ -130,15 +155,13 @@ export const scheduleTaskNotifications = async (task: Task) => {
 };
 
 export const cancelTaskNotifications = async (task: Task) => {
-  await notificationService.cancelNotification(getTaskNotificationId(task.id, 2000));
-  await notificationService.cancelNotification(getTaskNotificationId(task.id, 3000));
-  await notificationService.cancelNotification(getTaskNotificationId(task.id, 4000));
-  await notificationService.cancelNotification(getTaskNotificationId(task.id, 9000));
+  await notificationService.cancelTaskNotifications(task.id);
 };
 
 export const rescheduleAllTaskNotifications = async () => {
-  const tasks = storage.getTasks().filter((task) => !task.completed && task.enabled !== false && task.dueDate && task.dueTime);
-  for (const task of tasks) {
+  // Reconcile every stored task, not just active ones. The scheduler cancels
+  // stale IDs for completed, paused, unscheduled and invalid tasks.
+  for (const task of storage.getTasks()) {
     await scheduleTaskNotifications(task);
   }
 };

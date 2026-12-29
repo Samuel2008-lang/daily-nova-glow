@@ -16,9 +16,11 @@ const ImageStrip = ({ ids, onRemove, onAdd, maxCount = 10, compact = false }: Pr
   const [images, setImages] = useState<StoredImage[]>([]);
   const [viewer, setViewer] = useState<number | null>(null);
 
+  const idsKey = ids.join(",");
   useEffect(() => {
-    reminderImages.getMany(ids).then(setImages);
-  }, [ids.join(",")]);
+    const stableIds = idsKey ? idsKey.split(",") : [];
+    reminderImages.getMany(stableIds).then(setImages);
+  }, [idsKey]);
 
   if (!ids.length && !onAdd) return null;
 

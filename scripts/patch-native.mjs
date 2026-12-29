@@ -27,7 +27,6 @@ const ANDROID_PERMISSIONS = [
   'android.permission.WAKE_LOCK',
   'android.permission.RECEIVE_BOOT_COMPLETED',
   'android.permission.SCHEDULE_EXACT_ALARM',
-  'android.permission.USE_EXACT_ALARM',
   'android.permission.USE_FULL_SCREEN_INTENT',
   'android.permission.USE_BIOMETRIC',
   'android.permission.USE_FINGERPRINT',
@@ -47,6 +46,16 @@ function patchAndroidManifest() {
   let xml = readFileSync(manifestPath, 'utf8');
   let changed = false;
 
+  // Daily Nova stores private productivity data locally. Do not allow Android
+  // Auto Backup or device-to-device transfer to copy that data outside the app.
+  if (/android:allowBackup="true"/.test(xml)) {
+    xml = xml.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
+    changed = true;
+  } else if (!/android:allowBackup="false"/.test(xml)) {
+    xml = xml.replace(/(<application(?=[\s>]))/, '$1\n        android:allowBackup="false"');
+    changed = true;
+  }
+
   // 1. AdMob APPLICATION_ID inside <application>
   if (!xml.includes('com.google.android.gms.ads.APPLICATION_ID')) {
     const metaTag = `\n        <meta-data\n            android:name="com.google.android.gms.ads.APPLICATION_ID"\n            android:value="${ADMOB_APP_ID}"/>\n    `;
@@ -58,7 +67,7 @@ function patchAndroidManifest() {
   for (const perm of ANDROID_PERMISSIONS) {
     if (!xml.includes(`android:name="${perm}"`)) {
       const tag = `    <uses-permission android:name="${perm}" />\n`;
-      xml = xml.replace(/(<application )/, `${tag}$1`);
+      xml = xml.replace(/(<application(?=[\s>]))/, `${tag}$1`);
       changed = true;
     }
   }
@@ -136,8 +145,24 @@ function patchNotificationPlugin() {
       java = java.replace('import android.media.AudioAttributes;\n', 'import android.media.AudioAttributes;\nimport android.media.RingtoneManager;\nimport android.provider.Settings;\n');
       java = java.replace(
         `            String sound = channel.getString(CHANNEL_SOUND, null);\n            if (sound != null && !sound.isEmpty()) {\n                if (sound.contains(".")) {\n                    sound = sound.substring(0, sound.lastIndexOf('.'));\n                }\n                AudioAttributes audioAttributes = new AudioAttributes.Builder()\n                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)\n                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)\n                    .build();\n                Uri soundUri = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + context.getPackageName() + "/raw/" + sound);\n                notificationChannel.setSound(soundUri, audioAttributes);\n            }`,
-        `            // DN_SYSTEM_SOUND_PATCH: resolve system_* names to the phone's actual tones.\n            String sound = channel.getString(CHANNEL_SOUND, null);\n            if (sound != null && !sound.isEmpty()) {\n                AudioAttributes audioAttributes = new AudioAttributes.Builder()\n                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)\n                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)\n                    .build();\n                Uri soundUri;\n                if ("system_notification".equals(sound)) {\n                    soundUri = Settings.System.DEFAULT_NOTIFICATION_URI;\n                } else if ("system_ringtone".equals(sound)) {\n                    soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);\n                } else if ("system_alarm".equals(sound)) {\n                    soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);\n                } else {\n                    if (sound.contains(".")) sound = sound.substring(0, sound.lastIndexOf('.'));\n                    soundUri = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + context.getPackageName() + "/raw/" + sound);\n                }\n                notificationChannel.setSound(soundUri, audioAttributes);\n            }`
+        `            // DN_SYSTEM_SOUND_PATCH: resolve system_* names to the phone's actual tones.\n            String sound = channel.getString(CHANNEL_SOUND, null);\n            if (sound != null && !sound.isEmpty()) {\n                AudioAttributes audioAttributes = new AudioAttributes.Builder()\n                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)\n                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)\n                    .build();\n                Uri soundUri;\n                if ("system_notification".equals(sound)) {\n                    soundUri = Settings.System.DEFAULT_NOTIFICATION_URI;\n                } else if ("system_ringtone".equals(sound)) {\n                    soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);\n                } else if ("system_alarm".equals(sound)) {\n                    soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);\n                } else if (sound.startsWith("content://") || sound.startsWith("android.resource://") || sound.startsWith("file://")) {\n                    soundUri = Uri.parse(sound);\n                } else {\n                    if (sound.contains(".")) sound = sound.substring(0, sound.lastIndexOf('.'));\n                    soundUri = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + context.getPackageName() + "/raw/" + sound);\n                }\n                notificationChannel.setSound(soundUri, audioAttributes);\n            }`
       );
+      writeFileSync(channelManagerPath, java, 'utf8');
+      changed = true;
+    }
+  }
+
+  if (existsSync(channelManagerPath)) {
+    let java = readFileSync(channelManagerPath, 'utf8');
+    if (!java.includes('DN_CHANNEL_URI_GRANT_PATCH')) {
+      if (!java.includes('import android.content.Intent;')) {
+        java = java.replace('import android.content.Context;\\n', 'import android.content.Context;\\nimport android.content.Intent;\\n');
+      }
+      const soundLine = '                notificationChannel.setSound(soundUri, audioAttributes);';
+      if (!java.includes(soundLine)) {
+        throw new Error('Daily Nova native patch could not locate the notification-channel sound URI hook.');
+      }
+      java = java.replace(soundLine, '                // DN_CHANNEL_URI_GRANT_PATCH: allow System UI to read the selected app-owned audio.\\n                context.grantUriPermission("com.android.systemui", soundUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);\\n' + soundLine);
       writeFileSync(channelManagerPath, java, 'utf8');
       changed = true;
     }
@@ -149,11 +174,11 @@ function patchNotificationPlugin() {
       java = java.replace('import android.media.AudioAttributes;\n', 'import android.media.AudioAttributes;\nimport android.media.RingtoneManager;\nimport android.provider.Settings;\n');
       java = java.replace(
         '        String sound = localNotification.getSound(context, getDefaultSound(context));\n        if (sound != null) {',
-        `        String sound = localNotification.getSound(context, getDefaultSound(context));\n        // DN_SYSTEM_SOUND_PATCH: use the real system tone selected by the phone.\n        if ("system_notification".equals(sound)) sound = Settings.System.DEFAULT_NOTIFICATION_URI.toString();\n        else if ("system_ringtone".equals(sound)) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE).toString();\n        else if ("system_alarm".equals(sound)) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString();\n        if (sound != null) {`
+        `        String sound = localNotification.getSound(context, getDefaultSound(context));\n        // DN_SYSTEM_SOUND_PATCH: use the real system tone selected by the phone.\n        if ("system_notification".equals(sound)) sound = Settings.System.DEFAULT_NOTIFICATION_URI.toString();\n        else if ("system_ringtone".equals(sound)) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE).toString();\n        else if ("system_alarm".equals(sound)) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString();\n        else if (sound != null && (sound.startsWith("content://") || sound.startsWith("android.resource://") || sound.startsWith("file://"))) {\n            // DN_CUSTOM_SOUND_URI_PATCH: preserve the selected phone sound URI.\n        }\n        JSObject dnSoundExtra = localNotification.getExtra();\n        String dnCustomSoundUri = dnSoundExtra == null ? null : dnSoundExtra.getString("customSoundUri");\n        if (dnCustomSoundUri != null && !dnCustomSoundUri.isEmpty()) sound = dnCustomSoundUri;\n        if (sound != null) {`
       );
       java = java.replace(
         '        createActionIntents(localNotification, mBuilder);',
-        `        createActionIntents(localNotification, mBuilder);\n        // DN_FULLSCREEN_PATCH: Samsung-style Daily Nova reminder behavior.\n        JSObject dnExtra = localNotification.getExtra();\n        if (dnExtra != null) {\n            Boolean dnFullScreen = dnExtra.getBoolean("fullScreen", false);\n            Boolean dnInsistent = dnExtra.getBoolean("insistent", false);\n            Integer dnImportance = dnExtra.getInteger("importance", 3);\n            Integer dnTimeout = dnExtra.getInteger("timeoutAfterMs", null);\n            if (dnImportance != null && dnImportance >= 5) {\n                mBuilder.setPriority(NotificationCompat.PRIORITY_MAX);\n                mBuilder.setCategory(NotificationCompat.CATEGORY_ALARM);\n            } else if (dnImportance != null && dnImportance >= 4) {\n                mBuilder.setPriority(NotificationCompat.PRIORITY_HIGH);\n            }\n            if (dnTimeout != null && dnTimeout > 0) {\n                mBuilder.setTimeoutAfter(dnTimeout.longValue());\n            }\n            if (Boolean.TRUE.equals(dnInsistent)) {\n                mBuilder.setOnlyAlertOnce(false);\n            }\n            if (Boolean.TRUE.equals(dnFullScreen)) {\n                Intent fsIntent = buildIntent(localNotification, DEFAULT_PRESS_ACTION);\n                PendingIntent fsPendingIntent = PendingIntent.getActivity(context, localNotification.getId() + 900000, fsIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);\n                mBuilder.setFullScreenIntent(fsPendingIntent, true);\n            }\n        }`
+        `        createActionIntents(localNotification, mBuilder);\n        // DN_FULLSCREEN_PATCH: Samsung-style Daily Nova reminder behavior.\n        JSObject dnExtra = localNotification.getExtra();\n        if (dnExtra != null) {\n            Boolean dnFullScreen = dnExtra.getBoolean("fullScreen", false);\n            Boolean dnInsistent = dnExtra.getBoolean("insistent", false);\n            Boolean dnOngoing = dnExtra.getBoolean("ongoing", false);\n            Integer dnImportance = dnExtra.getInteger("importance", 3);\n            Integer dnTimeout = dnExtra.getInteger("timeoutAfterMs", null);\n            if (dnImportance != null && dnImportance >= 5) {\n                mBuilder.setPriority(NotificationCompat.PRIORITY_MAX);\n                mBuilder.setCategory(NotificationCompat.CATEGORY_ALARM);\n            } else if (dnImportance != null && dnImportance >= 4) {\n                mBuilder.setPriority(NotificationCompat.PRIORITY_HIGH);\n            }\n            if (dnTimeout != null && dnTimeout > 0) {\n                mBuilder.setTimeoutAfter(dnTimeout.longValue());\n            }\n            if (Boolean.TRUE.equals(dnInsistent)) {\n                mBuilder.setOnlyAlertOnce(false);\n            }\n            if (Boolean.TRUE.equals(dnOngoing)) {\n                mBuilder.setOngoing(true);\n                mBuilder.setAutoCancel(false);\n            }\n            if (Boolean.TRUE.equals(dnFullScreen)) {\n                Intent fsIntent = buildIntent(localNotification, DEFAULT_PRESS_ACTION);\n                PendingIntent fsPendingIntent = PendingIntent.getActivity(context, localNotification.getId() + 900000, fsIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);\n                mBuilder.setFullScreenIntent(fsPendingIntent, true);\n            }\n        }`
       );
       java = java.replace(
         '        Notification buildNotification = mBuilder.build();',
@@ -166,10 +191,211 @@ function patchNotificationPlugin() {
       writeFileSync(managerPath, java, 'utf8');
       changed = true;
     }
+
+    // DN_EXACT_REPEATING_PATCH: replace Android's inexact setRepeating with
+    // exact one-shot alarms that the publisher re-arms after each delivery.
+    if (!java.includes('DN_EXACT_REPEATING_PATCH')) {
+      const oldRepeat = `                long interval = at.getTime() - new Date().getTime();
+                try {
+                    JSObject dnRepeatExtra = request.getExtra();
+                    if (dnRepeatExtra != null && dnRepeatExtra.has("repeatEveryMs") && !dnRepeatExtra.isNull("repeatEveryMs")) {
+                        interval = dnRepeatExtra.getLong("repeatEveryMs");
+                    }
+                } catch (Exception ignored) {}
+                alarmManager.setRepeating(AlarmManager.RTC_WAKEUP, at.getTime(), interval, pendingIntent);`;
+      const exactRepeat = `                // DN_EXACT_REPEATING_PATCH: use one exact wake-up alarm per occurrence.
+                long interval = at.getTime() - new Date().getTime();
+                try {
+                    JSObject dnRepeatExtra = request.getExtra();
+                    if (dnRepeatExtra != null && dnRepeatExtra.has("repeatEveryMs") && !dnRepeatExtra.isNull("repeatEveryMs")) {
+                        interval = dnRepeatExtra.getLong("repeatEveryMs");
+                    }
+                } catch (Exception ignored) {}
+                if (interval <= 0L) return;
+                notificationIntent.putExtra("DN_REPEAT_INTERVAL_MS", interval);
+                // DN_CALENDAR_REPEAT_METADATA_PATCH: preserve the original due-date anchor and offset.
+                JSObject dnRepeatMetadata = request.getExtra();
+                if (dnRepeatMetadata != null) {
+                    String dnRepeatUnit = dnRepeatMetadata.getString("repeatUnit", null);
+                    Integer dnRepeatEvery = dnRepeatMetadata.getInteger("repeatEvery", 1);
+                    // DN_REPEAT_METADATA_OPT_LONG_PATCH: use non-throwing JSON accessors in the alarm scheduler.
+                    long dnAnchorTime = dnRepeatMetadata.optLong("repeatAnchorAt", at.getTime());
+                    long dnOffset = dnRepeatMetadata.optLong("repeatOffsetMs", 0L);
+                    long dnUntilTime = dnRepeatMetadata.optLong("repeatUntilAt", 0L);
+                    Integer dnRemainingCount = dnRepeatMetadata.getInteger("repeatCountRemaining", 0);
+                    notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", dnAnchorTime);
+                    notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", dnOffset);
+                    notificationIntent.putExtra("DN_REPEAT_UNTIL_AT", dnUntilTime);
+                    notificationIntent.putExtra("DN_REPEAT_COUNT_REMAINING", dnRemainingCount == null ? 0 : Math.max(0, dnRemainingCount));
+                    if (dnRepeatUnit != null) {
+                        notificationIntent.putExtra("DN_REPEAT_UNIT", dnRepeatUnit);
+                        notificationIntent.putExtra("DN_REPEAT_EVERY", dnRepeatEvery == null ? 1 : Math.max(1, dnRepeatEvery));
+                        java.util.Calendar dnAnchor = java.util.Calendar.getInstance();
+                        dnAnchor.setTimeInMillis(dnAnchorTime);
+                        notificationIntent.putExtra("DN_REPEAT_ANCHOR_DAY", dnAnchor.get(java.util.Calendar.DAY_OF_MONTH));
+                        notificationIntent.putExtra("DN_REPEAT_ANCHOR_MONTH", dnAnchor.get(java.util.Calendar.MONTH));
+                    }
+                } else {
+                    notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());
+                    notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", 0L);
+                }
+                PendingIntent dnExactPendingIntent = PendingIntent.getBroadcast(
+                    context, request.getId(), notificationIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0)
+                );
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTime(), dnExactPendingIntent);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTime(), dnExactPendingIntent);
+                } else {
+                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, at.getTime(), dnExactPendingIntent);
+                }`;
+      if (!java.includes(oldRepeat)) {
+        throw new Error('Daily Nova native patch could not locate the repeating alarm block; refusing to leave inexact repeating alarms in place.');
+      }
+      java = java.replace(oldRepeat, exactRepeat);
+      writeFileSync(managerPath, java, 'utf8');
+      changed = true;
+    }
+
+    if (!java.includes('DN_CALENDAR_REPEAT_METADATA_PATCH')) {
+      const oldAnchor = '                notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());';
+      const calendarMetadata = `                // DN_CALENDAR_REPEAT_METADATA_PATCH: preserve the original due-date anchor and offset.
+                JSObject dnRepeatMetadata = request.getExtra();
+                if (dnRepeatMetadata != null) {
+                    String dnRepeatUnit = dnRepeatMetadata.getString("repeatUnit", null);
+                    Integer dnRepeatEvery = dnRepeatMetadata.getInteger("repeatEvery", 1);
+                    // DN_REPEAT_METADATA_OPT_LONG_PATCH: use non-throwing JSON accessors in the alarm scheduler.
+                    long dnAnchorTime = dnRepeatMetadata.optLong("repeatAnchorAt", at.getTime());
+                    long dnOffset = dnRepeatMetadata.optLong("repeatOffsetMs", 0L);
+                    notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", dnAnchorTime);
+                    notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", dnOffset);
+                    if (dnRepeatUnit != null) {
+                        notificationIntent.putExtra("DN_REPEAT_UNIT", dnRepeatUnit);
+                        notificationIntent.putExtra("DN_REPEAT_EVERY", dnRepeatEvery == null ? 1 : Math.max(1, dnRepeatEvery));
+                        java.util.Calendar dnAnchor = java.util.Calendar.getInstance();
+                        dnAnchor.setTimeInMillis(dnAnchorTime);
+                        notificationIntent.putExtra("DN_REPEAT_ANCHOR_DAY", dnAnchor.get(java.util.Calendar.DAY_OF_MONTH));
+                        notificationIntent.putExtra("DN_REPEAT_ANCHOR_MONTH", dnAnchor.get(java.util.Calendar.MONTH));
+                    }
+                } else {
+                    notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", at.getTime());
+                    notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", 0L);
+                }`;
+      if (!java.includes(oldAnchor)) {
+        throw new Error('Daily Nova native patch could not locate the repeating alarm anchor metadata hook.');
+      }
+      java = java.replace(oldAnchor, calendarMetadata);
+      writeFileSync(managerPath, java, 'utf8');
+      changed = true;
+    }
+
+    if (!java.includes('DN_REPEAT_METADATA_OPT_LONG_PATCH')) {
+      const oldGetLong = `                    // DN_REPEAT_METADATA_GETLONG_PATCH: JSONObject has getLong(key), not a default-value overload.
+                    long dnAnchorTime = at.getTime();
+                    long dnOffset = 0L;
+                    if (dnRepeatMetadata.has("repeatAnchorAt") && !dnRepeatMetadata.isNull("repeatAnchorAt")) {
+                        dnAnchorTime = dnRepeatMetadata.getLong("repeatAnchorAt");
+                    }
+                    if (dnRepeatMetadata.has("repeatOffsetMs") && !dnRepeatMetadata.isNull("repeatOffsetMs")) {
+                        dnOffset = dnRepeatMetadata.getLong("repeatOffsetMs");
+                    }`;
+      const legacyGetLong = `                    Long dnAnchorValue = dnRepeatMetadata.getLong("repeatAnchorAt", at.getTime());
+                    Long dnOffsetValue = dnRepeatMetadata.getLong("repeatOffsetMs", 0L);
+                    long dnAnchorTime = dnAnchorValue == null ? at.getTime() : dnAnchorValue;
+                    long dnOffset = dnOffsetValue == null ? 0L : dnOffsetValue;`;
+      const validOptLong = `                    // DN_REPEAT_METADATA_OPT_LONG_PATCH: use non-throwing JSON accessors in the alarm scheduler.
+                    long dnAnchorTime = dnRepeatMetadata.optLong("repeatAnchorAt", at.getTime());
+                    long dnOffset = dnRepeatMetadata.optLong("repeatOffsetMs", 0L);`;
+      if (java.includes(oldGetLong)) {
+        java = java.replace(oldGetLong, validOptLong);
+      } else if (java.includes(legacyGetLong)) {
+        java = java.replace(legacyGetLong, validOptLong);
+      } else {
+        throw new Error('Daily Nova native patch could not locate the repeat metadata getter block.');
+      }
+      writeFileSync(managerPath, java, 'utf8');
+      changed = true;
+    }
   }
 
   if (existsSync(publisherPath)) {
     let java = readFileSync(publisherPath, 'utf8');
+    if (!java.includes('DN_EXACT_REARM_PATCH')) {
+      if (!java.includes('import android.os.Build;')) {
+        java = java.replace('import android.content.Intent;\\n', 'import android.content.Intent;\\nimport android.os.Build;\\n');
+      }
+      const cronStart = '        String dateString = intent.getStringExtra(CRON_KEY);';
+      const exactRearm = `        // DN_EXACT_REARM_PATCH: re-arm indefinite intervals as exact one-shot wake-up alarms.
+        long repeatInterval = intent.getLongExtra("DN_REPEAT_INTERVAL_MS", 0L);
+        if (repeatInterval > 0L) {
+            long previousAnchor = intent.getLongExtra("DN_REPEAT_NEXT_TRIGGER_AT", System.currentTimeMillis());
+            long repeatOffset = intent.getLongExtra("DN_REPEAT_OFFSET_MS", 0L);
+            long now = System.currentTimeMillis();
+            String repeatUnit = intent.getStringExtra("DN_REPEAT_UNIT");
+            int repeatEvery = Math.max(1, intent.getIntExtra("DN_REPEAT_EVERY", 1));
+            long nextAnchor;
+            if (repeatUnit == null) {
+                nextAnchor = previousAnchor + repeatInterval;
+                while (nextAnchor + repeatOffset <= now) nextAnchor += repeatInterval;
+            } else if ("minute".equals(repeatUnit) || "hour".equals(repeatUnit)) {
+                long unitMillis = "minute".equals(repeatUnit) ? 60_000L : 3_600_000L;
+                long intervalMillis = unitMillis * repeatEvery;
+                long missedSteps = Math.max(1L, (now - (previousAnchor + repeatOffset)) / intervalMillis + 1L);
+                nextAnchor = previousAnchor + missedSteps * intervalMillis;
+            } else {
+                // DN_CALENDAR_REARM_PATCH: use local calendar arithmetic for DST-safe day/week/month/year recurrence.
+                java.util.Calendar nextCalendar = java.util.Calendar.getInstance();
+                nextCalendar.setTimeInMillis(previousAnchor);
+                int anchorDay = intent.getIntExtra("DN_REPEAT_ANCHOR_DAY", nextCalendar.get(java.util.Calendar.DAY_OF_MONTH));
+                int anchorMonth = intent.getIntExtra("DN_REPEAT_ANCHOR_MONTH", nextCalendar.get(java.util.Calendar.MONTH));
+                do {
+                    switch (repeatUnit) {
+                        case "day": nextCalendar.add(java.util.Calendar.DAY_OF_MONTH, repeatEvery); break;
+                        case "week": nextCalendar.add(java.util.Calendar.WEEK_OF_YEAR, repeatEvery); break;
+                        case "month":
+                            nextCalendar.set(java.util.Calendar.DAY_OF_MONTH, 1);
+                            nextCalendar.add(java.util.Calendar.MONTH, repeatEvery);
+                            nextCalendar.set(java.util.Calendar.DAY_OF_MONTH, Math.min(anchorDay, nextCalendar.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)));
+                            break;
+                        case "year":
+                            nextCalendar.set(java.util.Calendar.DAY_OF_MONTH, 1);
+                            nextCalendar.set(java.util.Calendar.MONTH, anchorMonth);
+                            nextCalendar.add(java.util.Calendar.YEAR, repeatEvery);
+                            nextCalendar.set(java.util.Calendar.DAY_OF_MONTH, Math.min(anchorDay, nextCalendar.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)));
+                            break;
+                        default: nextCalendar.add(java.util.Calendar.MILLISECOND, (int) Math.min(repeatInterval, Integer.MAX_VALUE)); break;
+                    }
+                    nextAnchor = nextCalendar.getTimeInMillis();
+                } while (nextAnchor + repeatOffset <= now);
+            }
+            long nextTrigger = nextAnchor + repeatOffset;
+            long repeatUntilAt = intent.getLongExtra("DN_REPEAT_UNTIL_AT", 0L);
+            int repeatCountRemaining = intent.getIntExtra("DN_REPEAT_COUNT_REMAINING", 0);
+            if (repeatCountRemaining == 1 || (repeatUntilAt > 0L && nextTrigger > repeatUntilAt)) return true;
+            Intent nextIntent = (Intent) intent.clone();
+            nextIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", nextAnchor);
+            if (repeatCountRemaining > 1) nextIntent.putExtra("DN_REPEAT_COUNT_REMAINING", repeatCountRemaining - 1);
+            int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) pendingFlags |= PendingIntent.FLAG_MUTABLE;
+            PendingIntent nextPendingIntent = PendingIntent.getBroadcast(context, id, nextIntent, pendingFlags);
+            AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger, nextPendingIntent);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger, nextPendingIntent);
+            } else {
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, nextTrigger, nextPendingIntent);
+            }
+            return true;
+        }
+
+        String dateString = intent.getStringExtra(CRON_KEY);`;
+      if (!java.includes(cronStart)) throw new Error('Daily Nova native patch could not locate the notification repeat receiver hook.');
+      java = java.replace(cronStart, exactRearm);
+      writeFileSync(publisherPath, java, 'utf8');
+      changed = true;
+    }
     if (!java.includes('DN_VISIBLE_ID_PATCH')) {
       java = java.replace(
         '        notificationManager.notify(id, notification);',
@@ -187,6 +413,36 @@ function patchNotificationPlugin() {
     writeWav(join(rawDir, 'dailynova_alarm_classic.wav'), 0.55, 1040);
     changed = true;
   }
+  // Fail loudly when an upstream Capacitor update changes a patch anchor.
+  // Without these checks, String.replace() can silently do nothing while the
+  // script still reports success and the Android build ships without the fix.
+  const assertPatchMarker = (filePath, marker, description) => {
+    // Android projects must never silently skip a required plugin patch. A
+    // missing upstream source file is just as unsafe as a missing patch marker.
+    if (!existsSync(filePath)) {
+      if (existsSync(join(ROOT, 'android'))) {
+        throw new Error(`Daily Nova native patch cannot run: required source for ${description} is missing at ${filePath}. Verify the installed @capacitor/local-notifications version.`);
+      }
+      return;
+    }
+    const source = readFileSync(filePath, 'utf8');
+    if (!source.includes(marker)) {
+      throw new Error(`Daily Nova native patch was not applied: ${description}. Expected marker "${marker}" in ${filePath}. Check the installed Capacitor Local Notifications source before building.`);
+    }
+  };
+
+  assertPatchMarker(channelManagerPath, 'DN_SYSTEM_SOUND_PATCH', 'system notification sound resolution');
+  assertPatchMarker(channelManagerPath, 'DN_CHANNEL_URI_GRANT_PATCH', 'selected reminder sound URI access for System UI');
+  assertPatchMarker(managerPath, 'DN_FULLSCREEN_PATCH', 'full-screen alarm notification support');
+  assertPatchMarker(managerPath, 'DN_SYSTEM_SOUND_PATCH', 'system sound URI handling');
+  assertPatchMarker(managerPath, 'DN_CUSTOM_SOUND_URI_PATCH', 'custom phone sound URI handling');
+  assertPatchMarker(managerPath, 'DN_EXACT_REPEATING_PATCH', 'exact one-shot recurring reminder scheduling');
+  assertPatchMarker(managerPath, 'DN_CALENDAR_REPEAT_METADATA_PATCH', 'calendar recurrence metadata');
+  assertPatchMarker(managerPath, 'DN_REPEAT_METADATA_OPT_LONG_PATCH', 'non-throwing native repeat metadata extraction');
+  assertPatchMarker(publisherPath, 'DN_CALENDAR_REARM_PATCH', 'calendar-aware recurring reminder calculation');
+  assertPatchMarker(publisherPath, 'DN_EXACT_REARM_PATCH', 'exact recurring reminder re-arming');
+  assertPatchMarker(publisherPath, 'DN_VISIBLE_ID_PATCH', 'stable visible notification IDs');
+
   if (changed) console.log('✓ Patched local notifications (replace repeats + full-screen alerts + sounds)');
   return changed;
 }

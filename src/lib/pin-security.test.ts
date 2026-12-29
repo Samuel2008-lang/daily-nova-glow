@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, it } from "bun:test";
-import { hasStoredPin, savePin, verifyPin } from "./pin-security";
+import { clearPinLockout, getPinLockoutRemainingMs, hasStoredPin, recordFailedPinAttempt, savePin, verifyPin } from "./pin-security";
 
 const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 const values = new Map<string, string>();
@@ -61,6 +61,31 @@ describe("PIN security", () => {
 
     expect(hasStoredPin("dailynova_app_pin")).toBe(true);
     expect(await verifyPin("dailynova_diary_pin", "5082")).toBe(true);
+  });
+
+  it("temporarily locks PIN entry after five failed attempts", () => {
+    const now = 1_000_000;
+    for (let i = 0; i < 4; i++) recordFailedPinAttempt(now);
+    expect(getPinLockoutRemainingMs(now)).toBe(0);
+
+    expect(recordFailedPinAttempt(now)).toBe(30_000);
+    expect(getPinLockoutRemainingMs(now + 10_000)).toBe(20_000);
+    expect(getPinLockoutRemainingMs(now + 30_000)).toBe(0);
+  });
+
+  it("increases cooldown gradually without permanently locking the user out", () => {
+    const now = 2_000_000;
+    for (let i = 0; i < 10; i++) recordFailedPinAttempt(now);
+    expect(getPinLockoutRemainingMs(now)).toBe(120_000);
+    for (let i = 0; i < 5; i++) recordFailedPinAttempt(now + 120_000);
+    expect(getPinLockoutRemainingMs(now + 120_000)).toBe(300_000);
+  });
+
+  it("clears failed-attempt state after successful PIN recovery", () => {
+    const now = 3_000_000;
+    for (let i = 0; i < 5; i++) recordFailedPinAttempt(now);
+    clearPinLockout();
+    expect(getPinLockoutRemainingMs(now)).toBe(0);
   });
 
   it("rejects PINs that are not four digits", async () => {

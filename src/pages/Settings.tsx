@@ -2,14 +2,13 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Settings as SettingsIcon,
+  Activity,
   Bell,
   Trash2,
   Download,
   Info,
   BookOpen,
   BookMarked,
-  MessageCircle,
-  Send,
   Lock,
   ShieldCheck,
   ChevronDown,
@@ -44,8 +43,11 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useToast } from "@/hooks/use-toast";
 import { storage } from "@/lib/storage";
 import { format } from "date-fns";
+import { plainText } from "@/lib/rich-text";
 import { haptics } from "@/lib/haptics";
 import { hasStoredPin, savePin } from "@/lib/pin-security";
+import { clearAllDailyNovaData } from "@/lib/data-management";
+import BackupRestore from "@/components/BackupRestore";
 
 const Settings = () => {
   const navigate = useNavigate();
@@ -115,18 +117,57 @@ const Settings = () => {
 
   const exportAllData = async () => {
     try {
-      const data = {
-        notes: storage.getNotes(),
-        diaryEntries: storage.getDiaryEntries(),
-        journalEntries: storage.getJournalEntries(),
-        habits: storage.getHabits(),
-        tasks: storage.getTasks(),
-        exportedAt: new Date().toISOString(),
-      };
-      const selectedFormat = await pickFormat(["pdf", "text", "json"], "Export all data");
+      const notes = storage.getNotes();
+      const tasks = storage.getTasks();
+      const habits = storage.getHabits();
+      const diaryEntries = storage.getDiaryEntries();
+      const journalEntries = storage.getJournalEntries();
+      const lines = [
+        "DAILY NOVA — PERSONAL DATA EXPORT",
+        `Exported: ${new Date().toLocaleString()}`,
+        "",
+        "NOTES",
+        ...(notes.length ? notes.map((item) => [
+          `• ${item.topic || "Untitled note"}${item.category ? ` [${item.category}]` : ""}`,
+          plainText(item.content),
+          "",
+        ].join("\n")) : ["No notes saved."]),
+        "",
+        "TASKS",
+        ...(tasks.length ? tasks.map((item) => [
+          `${item.completed ? "[Completed]" : "[Pending]"} ${item.title}${item.category ? ` [${item.category}]` : ""}`,
+          item.dueDate ? `Due: ${item.dueDate}${item.dueTime ? ` at ${item.dueTime}` : ""}` : "",
+          plainText(item.memo || item.description || ""),
+          item.checklist?.length ? `Checklist: ${item.checklist.map((entry) => `${entry.done ? "[x]" : "[ ]"} ${entry.text}`).join("; ")}` : "",
+          "",
+        ].filter(Boolean).join("\n")) : ["No tasks saved."]),
+        "",
+        "HABITS",
+        ...(habits.length ? habits.map((item) => [
+          `${item.name}${item.category ? ` [${item.category}]` : ""}`,
+          item.description ? plainText(item.description) : "",
+          `Current streak: ${item.streak}`,
+          "",
+        ].filter(Boolean).join("\n")) : ["No habits saved."]),
+        "",
+        "DIARY",
+        ...(diaryEntries.length ? diaryEntries.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((item) => [
+          `— ${format(new Date(item.date), "MMMM d, yyyy")}${item.category ? ` [${item.category}]` : ""} —`,
+          plainText(item.content),
+          "",
+        ].join("\n")) : ["No diary entries saved."]),
+        "",
+        "JOURNAL",
+        ...(journalEntries.length ? journalEntries.slice().sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()).map((item) => [
+          `— ${format(new Date(item.createdAt), "MMMM d, yyyy")}${item.category ? ` [${item.category}]` : ""} —`,
+          plainText(item.content),
+          "",
+        ].join("\n")) : ["No journal entries saved."]),
+      ];
+      const selectedFormat = await pickFormat(["pdf", "text"], "Export personal data");
       if (!selectedFormat || selectedFormat === "image") return;
-      await exportData(data, selectedFormat, `dailynova-backup-${new Date().toISOString().split("T")[0]}`);
-      toast({ title: "Export successful", description: "Your data has been exported." });
+      await exportData(lines.join("\n"), selectedFormat, `dailynova-export-${new Date().toISOString().split("T")[0]}`);
+      toast({ title: "Export successful", description: "Your readable data export has been created. Use Full Backup for a complete restorable copy." });
     } catch {
       toast({ title: "Export failed", description: "Could not export data.", variant: "destructive" });
     }
@@ -181,16 +222,18 @@ const Settings = () => {
     }
   };
 
-  const clearAllData = () => {
-    localStorage.clear();
-    sessionStorage.setItem("dailynova_splash_shown", "true");
-    toast({ title: "Data cleared", description: "All app data has been deleted." });
-    setLockEnabled(false);
-    setDiaryLock(false);
-    setJournalLock(false);
-    setHasDiaryPin(false);
-    setHasJournalPin(false);
-    setBiometricEnabled(false);
+  const clearAllData = async () => {
+    const result = await clearAllDailyNovaData();
+    if (result.failures.length > 0) {
+      toast({
+        title: "Some data could not be cleared",
+        description: `Daily Nova removed what it could, but these areas need attention: ${result.failures.join(", ")}.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "Daily Nova data cleared", description: "The app will restart with fresh settings. Exported files outside the app are untouched." });
+    window.setTimeout(() => window.location.reload(), 900);
   };
 
   if (showPinSetup) {
@@ -209,6 +252,19 @@ const Settings = () => {
           <SettingsIcon className="w-7 h-7 text-primary" />
           <h1 className="text-3xl font-bold text-primary">Settings</h1>
         </div>
+
+          {import.meta.env.MODE === "development" && (
+            <Card className="glass p-5 border-primary/50 bg-primary/5">
+              <div className="flex items-center gap-2 mb-2">
+                <Activity className="w-5 h-5 text-primary" />
+                <h2 className="text-lg font-semibold">Nova Developer Diagnostics (NDD)</h2>
+              </div>
+              <p className="mb-3 text-sm text-muted-foreground">Developer-only diagnostics for app health, storage, permissions, platform readiness, and runtime events. Reports stay on this device unless you manually export them.</p>
+              <Button className="w-full justify-start gap-2" onClick={() => navigate("/__developer/diagnostics")}>
+                <Activity className="w-4 h-4" /> Open NDD Dashboard
+              </Button>
+            </Card>
+          )}
 
         <div className="space-y-5">
           {/* Reminders — unified */}
@@ -454,7 +510,8 @@ const Settings = () => {
               <Database className="w-5 h-5 text-primary" />
               <h2 className="text-lg font-semibold">Data Management</h2>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-3">
+              <BackupRestore />
               <Button onClick={exportAllData} variant="outline" className="w-full justify-start gap-2">
                 <Download className="w-4 h-4" /> Export All Data
               </Button>
@@ -476,7 +533,7 @@ const Settings = () => {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Clear All Data?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This will permanently delete all your notes, diary entries, journal entries, habits, and tasks. This action cannot be undone.
+                      This permanently deletes Daily Nova content, settings, learning data, reminder images, saved preferences, and Daily Nova notifications where supported. It does not delete exported files outside the app or unrelated website data. This action cannot be undone.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -488,24 +545,6 @@ const Settings = () => {
                 </AlertDialogContent>
               </AlertDialog>
             </div>
-          </Card>
-
-          {/* Feedback — link to dedicated screen */}
-          <Card className="glass p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <MessageCircle className="w-5 h-5 text-accent" />
-              <h2 className="text-lg font-semibold">Send Feedback</h2>
-            </div>
-            <p className="text-sm text-muted-foreground mb-3">
-              Share thoughts, report bugs, or suggest features.
-            </p>
-            <Button
-              onClick={() => { haptics.light(); navigate("/feedback"); }}
-              className="w-full gap-2"
-            >
-              <Send className="w-4 h-4" />
-              Open Feedback
-            </Button>
           </Card>
 
           {/* About */}

@@ -8,12 +8,13 @@ import { Fragment, type ReactNode } from "react";
  * Supported: **bold**, _italic_, ~~strike~~, `- ` bullets, `1. ` numbers, `# ` heading.
  */
 
-const INLINE = /(\*\*[^*\n]+\*\*|~~[^~\n]+~~|(?<!\w)_(?!\s)[^_\n]+?(?<!\s)_(?!\w))/g;
+const INLINE = /(\*\*[^*\n]+\*\*|(?<!\*)\*[^*\n]+\*(?!\*)|~~[^~\n]+~~|(?<!\w)_(?!\s)[^_\n]+?(?<!\s)_(?!\w))/g;
 
 const renderInline = (text: string, keyPrefix: string): ReactNode[] =>
   text.split(INLINE).filter(Boolean).map((part, i) => {
     const key = `${keyPrefix}-${i}`;
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*") && !part.startsWith("**")) return <strong key={key}>{part.slice(1, -1)}</strong>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={key} className="opacity-70">{part.slice(2, -2)}</s>;
     if (part.startsWith("_") && part.endsWith("_") && part.length > 2) return <em key={key}>{part.slice(1, -1)}</em>;
     return <Fragment key={key}>{part}</Fragment>;
@@ -64,6 +65,7 @@ export const RichText = ({ text, className = "" }: { text: string; className?: s
 export const plainText = (text: string) =>
   (text || "")
     .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "$1")
     .replace(/~~([^~\n]+)~~/g, "$1")
     .replace(/(?<!\w)_([^_\n]+)_(?!\w)/g, "$1")
     .replace(/^#\s+/gm, "")

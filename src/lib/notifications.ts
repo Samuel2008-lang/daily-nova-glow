@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
-import type { ReminderSound } from "@/lib/storage";
+import { storage, type ReminderSound } from "@/lib/storage";
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -12,6 +12,13 @@ type AlertLevel = "light" | "medium" | "strong";
  * notification / ringtone / alarm tones (see scripts/patch-native.mjs).
  */
 const soundFileFor = (sound: ReminderSound = "gentle") => {
+  if (sound.startsWith("custom:")) {
+    try {
+      return decodeURIComponent(sound.slice("custom:".length));
+    } catch {
+      return "dailynova_alarm_short.wav";
+    }
+  }
   switch (sound) {
     case "classic": return "dailynova_alarm_classic.wav";
     case "system_notification": return "system_notification";
@@ -30,7 +37,8 @@ export const REMINDER_SOUNDS: ReminderSound[] = [
 ];
 
 const channelForAlert = (level: AlertLevel, sound: ReminderSound = "gentle", vibrationEnabled = true): string => {
-  return `dailynova-reminders-${level}-${sound}-v4-${vibrationEnabled ? "vibrate" : "silent"}`;
+  const soundKey = sound.startsWith("custom:") ? `custom-${Math.abs(hashCode(sound))}` : sound;
+  return `dailynova-reminders-${level}-${soundKey}-v5-${vibrationEnabled ? "vibrate" : "silent"}`;
 };
 
 /**
@@ -108,6 +116,8 @@ export const notificationService = {
       count?: number;
       until?: string; // YYYY-MM-DD
     };
+    repeatAnchorAt?: Date;
+    repeatOffsetMs?: number;
     alertLevel?: AlertLevel;
     notificationSound?: ReminderSound;
     taskId?: string;
@@ -124,9 +134,24 @@ export const notificationService = {
 
     try {
       await this.ensureAlarmsChannel();
+      if (notificationSound.startsWith("custom:")) {
+        await LocalNotifications.createChannel?.({
+          id: channelId,
+          name: `Reminders ${alertLevel} (custom sound)`,
+          description: "Reminder using the selected phone sound.",
+          importance: alertLevel === "strong" ? 5 : alertLevel === "medium" ? 4 : 3,
+          visibility: 1,
+          vibration: vibrationEnabled,
+          lights: true,
+          lightColor: "#ff69b4",
+          sound: soundFileFor(notificationSound),
+        } as Parameters<typeof LocalNotifications.createChannel>[0]);
+      }
       const repeatEvery = Math.max(1, config.repeat?.every || 1);
       const repeatEveryMs = config.repeat ? intervalMs(config.repeat.unit, repeatEvery) : undefined;
-      const repeatsForever = Capacitor.getPlatform() === "android" && !!config.repeat && !config.repeat.count && !config.repeat.until;
+      const repeatAnchorAt = config.repeatAnchorAt || config.at;
+      const repeatOffsetMs = config.repeatOffsetMs || 0;
+      const repeatsForever = Capacitor.getPlatform() === "android" && !!config.repeat;
       const occurrences: Date[] = [config.at];
 
       if (config.repeat && !repeatsForever) {
@@ -137,28 +162,48 @@ export const notificationService = {
           ? Math.min(config.repeat.count, MAX)
           : MAX;
 
-        const stepFromUnit = (d: Date): Date => {
-          const next = new Date(d);
+        const stepFromUnit = (stepIndex: number): Date => {
+          const next = new Date(repeatAnchorAt);
+          const steps = repeatEvery * stepIndex;
           switch (config.repeat!.unit) {
-            case "minute": next.setMinutes(next.getMinutes() + repeatEvery); break;
-            case "hour":   next.setHours(next.getHours() + repeatEvery); break;
-            case "day":    next.setDate(next.getDate() + repeatEvery); break;
-            case "week":   next.setDate(next.getDate() + repeatEvery * 7); break;
-            case "month":  next.setMonth(next.getMonth() + repeatEvery); break;
-            case "year":   next.setFullYear(next.getFullYear() + repeatEvery); break;
+            case "minute": next.setMinutes(next.getMinutes() + steps); break;
+            case "hour": next.setHours(next.getHours() + steps); break;
+            case "day": next.setDate(next.getDate() + steps); break;
+            case "week": next.setDate(next.getDate() + steps * 7); break;
+            case "month": {
+              const anchorDay = repeatAnchorAt.getDate();
+              const totalMonths = repeatAnchorAt.getFullYear() * 12 + repeatAnchorAt.getMonth() + steps;
+              const targetYear = Math.floor(totalMonths / 12);
+              const targetMonth = totalMonths - targetYear * 12;
+              next.setDate(1);
+              next.setFullYear(targetYear, targetMonth, 1);
+              next.setDate(Math.min(anchorDay, new Date(targetYear, targetMonth + 1, 0).getDate()));
+              break;
+            }
+            case "year": {
+              const anchorDay = repeatAnchorAt.getDate();
+              const anchorMonth = repeatAnchorAt.getMonth();
+              const targetYear = repeatAnchorAt.getFullYear() + steps;
+              next.setDate(1);
+              next.setFullYear(targetYear, anchorMonth, 1);
+              next.setDate(Math.min(anchorDay, new Date(targetYear, anchorMonth + 1, 0).getDate()));
+              break;
+            }
           }
           return next;
         };
 
-        let current = config.at;
+        let occurrenceIndex = 0;
         while (occurrences.length < targetCount) {
-          current = stepFromUnit(current);
-          if (untilDate && current > untilDate) break;
-          occurrences.push(current);
+          occurrenceIndex += 1;
+          const currentAnchor = stepFromUnit(occurrenceIndex);
+          if (untilDate && currentAnchor > untilDate) break;
+          occurrences.push(new Date(currentAnchor.getTime() + repeatOffsetMs));
         }
       }
 
-      await this.cancelNotification(config.id);
+      if (config.taskId) await this.cancelTaskNotificationGroup(config.taskId, config.id);
+      else await this.cancelNotification(config.id);
       const notifications = occurrences.filter((date) => date > new Date()).map((date, idx) => ({
         id: repeatsForever ? config.id : config.id + idx,
         title: config.title,
@@ -185,6 +230,7 @@ export const notificationService = {
           route: config.route || "/tasks",
           alertLevel,
           notificationSound,
+          customSoundUri: notificationSound.startsWith("custom:") ? soundFileFor(notificationSound) : undefined,
           snoozeMinutes: config.snoozeMinutes || 10,
           importance: alertLevel === "strong" ? 5 : alertLevel === "medium" ? 4 : 3,
           fullScreen: alertLevel === "strong",
@@ -192,6 +238,12 @@ export const notificationService = {
           insistent: alertLevel === "strong",
           vibrationEnabled,
           repeatEveryMs,
+          repeatUnit: config.repeat?.unit,
+          repeatEvery,
+          repeatAnchorAt: repeatAnchorAt.getTime(),
+          repeatOffsetMs,
+          repeatCountRemaining: config.repeat?.count || 0,
+          repeatUntilAt: config.repeat?.until ? new Date(config.repeat.until + "T23:59:59").getTime() : 0,
           repeatIndex: idx,
         },
       }));
@@ -230,7 +282,7 @@ export const notificationService = {
             lights: true,
             lightColor: "#ff69b4",
             sound: soundFileFor(sound),
-          } as any);
+          } as unknown as Parameters<typeof LocalNotifications.createChannel>[0]);
 
           await LocalNotifications.createChannel?.({
             id: channelForAlert("medium", sound, vibrationEnabled),
@@ -242,7 +294,7 @@ export const notificationService = {
             lights: true,
             lightColor: "#ff69b4",
             sound: soundFileFor(sound),
-          } as any);
+          } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
 
           await LocalNotifications.createChannel?.({
             id: channelForAlert("strong", sound, vibrationEnabled),
@@ -254,7 +306,7 @@ export const notificationService = {
             lights: true,
             lightColor: "#ff69b4",
             sound: soundFileFor(sound),
-          } as any);
+          } as unknown as Parameters<typeof LocalNotifications.createChannel>[0]);
         }
       }
     } catch (err) {
@@ -262,12 +314,83 @@ export const notificationService = {
     }
   },
 
+  async cancelExactNotification(id: number) {
+    if (!isNative) return;
+    try {
+      const [pending, delivered] = await Promise.all([
+        LocalNotifications.getPending(),
+        LocalNotifications.getDeliveredNotifications(),
+      ]);
+      const pendingIds = pending.notifications.filter((item) => item.id === id).map(({ id: notificationId }) => ({ id: notificationId }));
+      const deliveredIds = delivered.notifications.filter((item) => item.id === id).map(({ id: notificationId }) => ({ id: notificationId }));
+      if (pendingIds.length) await LocalNotifications.cancel({ notifications: pendingIds });
+      if (deliveredIds.length) {
+        await LocalNotifications.removeDeliveredNotifications?.({ notifications: deliveredIds } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
+      }
+    } catch (error) {
+      console.error("Failed to cancel exact notification:", error);
+    }
+  },
+
+  async cancelTaskNotificationGroup(taskId: string, groupId: number) {
+    if (!isNative) return;
+    try {
+      const [pending, delivered] = await Promise.all([
+        LocalNotifications.getPending(),
+        LocalNotifications.getDeliveredNotifications(),
+      ]);
+      const belongsToGroup = (item: { id: number; extra?: unknown }) => {
+        const extra = item.extra as Record<string, unknown> | undefined;
+        return extra?.taskId === taskId && Number(extra?.taskGroupId) === groupId;
+      };
+      const pendingIds = pending.notifications.filter(belongsToGroup).map(({ id: notificationId }) => ({ id: notificationId }));
+      const deliveredIds = delivered.notifications.filter(belongsToGroup).map(({ id: notificationId }) => ({ id: notificationId }));
+      if (pendingIds.length) await LocalNotifications.cancel({ notifications: pendingIds });
+      if (deliveredIds.length) {
+        await LocalNotifications.removeDeliveredNotifications?.({ notifications: deliveredIds } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
+      }
+    } catch (error) {
+      console.error("Failed to cancel task notification group:", error);
+    }
+  },
+
+  async cancelTaskNotifications(taskId: string) {
+    if (!isNative) return;
+    try {
+      const [pending, delivered] = await Promise.all([
+        LocalNotifications.getPending(),
+        LocalNotifications.getDeliveredNotifications(),
+      ]);
+      const belongsToTask = (item: { id: number; extra?: unknown }) => {
+        const extra = item.extra as Record<string, unknown> | undefined;
+        return extra?.taskId === taskId;
+      };
+      const pendingIds = pending.notifications.filter(belongsToTask).map(({ id: notificationId }) => ({ id: notificationId }));
+      const deliveredIds = delivered.notifications.filter(belongsToTask).map(({ id: notificationId }) => ({ id: notificationId }));
+      if (pendingIds.length) await LocalNotifications.cancel({ notifications: pendingIds });
+      if (deliveredIds.length) {
+        await LocalNotifications.removeDeliveredNotifications?.({ notifications: deliveredIds } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
+      }
+    } catch (error) {
+      console.error("Failed to cancel task notifications:", error);
+    }
+  },
+
   async cancelNotification(id: number) {
     if (!isNative) return;
     try {
-      const ids = Array.from({ length: 500 }, (_, i) => ({ id: id + i }));
-      await LocalNotifications.cancel({ notifications: ids });
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: ids } as any);
+      const end = id + 500;
+      const [pending, delivered] = await Promise.all([
+        LocalNotifications.getPending(),
+        LocalNotifications.getDeliveredNotifications(),
+      ]);
+      const inRange = (notification: { id: number }) => notification.id >= id && notification.id < end;
+      const pendingIds = pending.notifications.filter(inRange).map(({ id: notificationId }) => ({ id: notificationId }));
+      const deliveredIds = delivered.notifications.filter(inRange).map(({ id: notificationId }) => ({ id: notificationId }));
+      if (pendingIds.length) await LocalNotifications.cancel({ notifications: pendingIds });
+      if (deliveredIds.length) {
+        await LocalNotifications.removeDeliveredNotifications?.({ notifications: deliveredIds } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
+      }
     } catch (err) {
       console.error("Failed to cancel notification:", err);
     }
@@ -276,8 +399,10 @@ export const notificationService = {
   async clearVisibleNotification(id: number) {
     if (!isNative) return;
     try {
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as any);
-    } catch {}
+      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id }] } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
+    } catch (error) {
+      console.error("Failed to clear visible notification:", error);
+    }
   },
 
   async cancelAll() {
@@ -296,8 +421,8 @@ export const notificationService = {
     if (!isNative) return;
     const granted = await this.requestPermission();
     if (!granted) return;
-    await this.cancelNotification(1001);
-    await this.cancelNotification(1011);
+    await this.cancelExactNotification(1001);
+    await this.cancelExactNotification(1011);
     const enabled = isReminderChannelEnabled("diary");
     if (!enabled) return;
     const hour = parseInt(localStorage.getItem("dailynova_diary_hour") || "21", 10);
@@ -311,8 +436,8 @@ export const notificationService = {
     if (!isNative) return;
     const granted = await this.requestPermission();
     if (!granted) return;
-    await this.cancelNotification(1002);
-    await this.cancelNotification(1012);
+    await this.cancelExactNotification(1002);
+    await this.cancelExactNotification(1012);
     const enabled = isReminderChannelEnabled("journal");
     if (!enabled) return;
     const hour = parseInt(localStorage.getItem("dailynova_journal_hour") || "21", 10);
@@ -327,8 +452,8 @@ export const notificationService = {
     const granted = await this.requestPermission();
     if (!granted) return;
     const idNum = Math.abs(hashCode(habitId)) % 50000;
-    await this.cancelNotification(5000 + idNum);
-    await this.cancelNotification(5500 + idNum);
+    await this.cancelExactNotification(5000 + idNum);
+    await this.cancelExactNotification(5500 + idNum);
     if (!isReminderChannelEnabled("habits")) return;
     await this.scheduleDailyReminder({ id: 5000 + idNum, title: `🌱 Habit: ${habitName}`, body: `Time to complete: ${habitName}`, hour, minute });
     const followHour = (hour + 3) % 24;
@@ -338,15 +463,14 @@ export const notificationService = {
   async cancelHabitReminder(habitId: string) {
     if (!isNative) return;
     const idNum = Math.abs(hashCode(habitId)) % 50000;
-    await this.cancelNotification(5000 + idNum);
-    await this.cancelNotification(5500 + idNum);
+    await this.cancelExactNotification(5000 + idNum);
+    await this.cancelExactNotification(5500 + idNum);
   },
 
   async cancelAllHabitReminders() {
     if (!isNative) return;
-    const habits = JSON.parse(localStorage.getItem("dailynova_habits") || "[]") as { id?: string }[];
-    for (const habit of habits) {
-      if (habit.id) await this.cancelHabitReminder(habit.id);
+    for (const habit of storage.getHabits()) {
+      await this.cancelHabitReminder(habit.id);
     }
   },
 
@@ -357,13 +481,19 @@ export const notificationService = {
   async ensureExactAlarms() {
     if (!isNative) return;
     try {
-      const check = await (LocalNotifications as any).checkExactNotificationSetting?.();
+      const exactAlarmNotifications = LocalNotifications as typeof LocalNotifications & {
+        checkExactNotificationSetting?: () => Promise<{ exact_alarm?: string }>;
+        changeExactNotificationSetting?: () => Promise<void>;
+      };
+      const check = await exactAlarmNotifications.checkExactNotificationSetting?.();
       if (check && check.exact_alarm !== "granted") {
         if (localStorage.getItem("dailynova_exact_alarm_asked") === "true") return;
         localStorage.setItem("dailynova_exact_alarm_asked", "true");
-        await (LocalNotifications as any).changeExactNotificationSetting?.();
+        await exactAlarmNotifications.changeExactNotificationSetting?.();
       }
-    } catch {}
+    } catch (error) {
+      console.error("Notification cleanup failed:", error);
+    }
   },
 
   async setupDailyReminders() {

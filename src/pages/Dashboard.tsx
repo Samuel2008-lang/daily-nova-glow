@@ -4,7 +4,9 @@ import { FileText, CheckSquare, Target, BookOpen, Sparkles, BookMarked } from "l
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { storage } from "@/lib/storage";
-import { getDailyFallbackQuote, QUOTE_STATE_EVENT, readActiveQuote, type Quote } from "@/lib/quote-state";
+import { getNextUpcomingTask } from "@/lib/dashboard-next-task";
+import { getDailyFallbackQuote, getMsUntilLocalMidnight, QUOTE_STATE_EVENT, readActiveQuote, type Quote } from "@/lib/quote-state";
+import { refillQuoteCache } from "@/lib/quote-cache-service";
 
 const FALLBACK_QUOTE = getDailyFallbackQuote();
 
@@ -29,8 +31,7 @@ const Dashboard = () => {
       (note) => new Date(note.createdAt).toDateString() === todayStr
     ).length;
 
-    const incompleteTasks = tasks.filter((task) => !task.completed);
-    const nextTask = incompleteTasks.length > 0 ? incompleteTasks[0].title : "No pending tasks";
+    const nextTask = getNextUpcomingTask(tasks, now)?.title || "No upcoming tasks";
 
     const habitsCompleted = habits.filter((habit) =>
       habit.completedDates.includes(todayLocal)
@@ -47,13 +48,38 @@ const Dashboard = () => {
       setQuote(readActiveQuote());
     };
     loadQuote();
+    void refillQuoteCache();
+    let midnightTimer = 0;
+    let disposed = false;
+    const scheduleMidnightRefresh = () => {
+      midnightTimer = window.setTimeout(() => {
+        if (disposed) return;
+        loadQuote();
+        void refillQuoteCache();
+        scheduleMidnightRefresh();
+      }, getMsUntilLocalMidnight());
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        loadQuote();
+        void refillQuoteCache();
+      }
+    };
+    const refreshOnReconnect = () => { void refillQuoteCache(); };
+    scheduleMidnightRefresh();
     window.addEventListener("focus", loadQuote);
     window.addEventListener("storage", loadQuote);
     window.addEventListener(QUOTE_STATE_EVENT, loadQuote);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("online", refreshOnReconnect);
     return () => {
+      disposed = true;
+      window.clearTimeout(midnightTimer);
       window.removeEventListener("focus", loadQuote);
       window.removeEventListener("storage", loadQuote);
       window.removeEventListener(QUOTE_STATE_EVENT, loadQuote);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("online", refreshOnReconnect);
     };
   }, []);
 
@@ -166,9 +192,6 @@ const Dashboard = () => {
               "{quote.text}"
             </p>
             <p className="text-sm text-muted-foreground">— {quote.author}</p>
-            <span className="mt-3 inline-flex items-center rounded-full border border-accent/40 px-3 py-1 text-xs font-medium text-accent">
-              {quote.category || "Inspiration"}
-            </span>
             <p className="text-xs text-primary mt-4">Click for more inspiration →</p>
           </Card>
         </Link>
