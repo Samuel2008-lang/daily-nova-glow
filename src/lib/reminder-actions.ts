@@ -20,13 +20,24 @@ const getTask = (taskId?: string): Task | undefined => {
 };
 
 export const completeReminder = async (payload: ReminderActionPayload) => {
-  if (payload.visibleId) await notificationService.clearVisibleNotification(payload.visibleId);
+  const clearVisible = payload.visibleId
+    ? notificationService.clearVisibleNotification(payload.visibleId).catch((error) => {
+        console.warn("Could not immediately clear the delivered reminder notification.", error);
+      })
+    : Promise.resolve();
   const task = getTask(payload.taskId);
-  if (!task) return;
+  if (!task) {
+    await clearVisible;
+    return;
+  }
   const nowIso = new Date().toISOString();
-  storage.saveTasks(storage.getTasks().map((t) => (t.id === task.id ? { ...t, completed: true, completedAt: nowIso, snoozedUntil: undefined } : t)));
-  await cancelTaskNotifications(task);
+  storage.saveTasks(storage.getTasks().map((item) => item.id === task.id
+    ? { ...item, completed: true, completedAt: nowIso, snoozedUntil: undefined }
+    : item));
+  // Update open screens immediately; Android notification cleanup can finish
+  // afterwards without delaying the user's completion action.
   notifyTaskChanges();
+  await Promise.all([clearVisible, cancelTaskNotifications(task)]);
 };
 
 
