@@ -366,7 +366,7 @@ const getNddSuiteLabel = (suiteId: NddSuiteId): string => {
 
 const nddPhaseGroups = [
   { id: "phase-1-automated-web", title: "Phase 1 — Automated visible app checks", count: automatedVisibleAppTests.length, detail: "Seven automated checks run first." },
-  { id: "stage-5a-voice", title: "Engineering Stage 5A — Voice and speech", count: stage5aVoiceTests.length, detail: "Unlocks after all seven Phase 1 checks pass; each manual check gives you instructions." },
+  { id: "stage-5a-voice", title: "Engineering Stage 5A — Voice and speech", count: stage5aVoiceTests.length, detail: "Available immediately; each guided check provides its own instructions." },
   { id: "phase-2-original-guided", title: "Phase 2 — Remaining original guided checks", count: originalGuidedTests.length, detail: "All 20 original guided checks, including the original cross-feature voice observations; separate from Stage 5A sign-off." },
   { id: "phase-3-additional-guided", title: "Phase 3 — Additional guided checks", count: additionalNonVoiceGuidedTests.length, detail: "Separate extended NDD coverage, not required for Stage 5A sign-off." },
   { id: "phase-4-android-device", title: "Phase 4 — Android device checks", count: extendedDeviceNddTests.length, detail: "Requires a separately approved Android test build and physical device." },
@@ -678,13 +678,6 @@ const DeveloperDiagnostics = () => {
 
   const startSuite = async (suiteId: NddSuiteId) => {
     if (isExecuting) return;
-    if (suiteId === "stage-5a-voice") {
-      const priorSession = loadNddSession();
-      const priorResults = priorSession?.results.filter((result) => automatedVisibleAppTests.some((test) => test.id === result.testId)) ?? [];
-      const priorPhaseOnePassed = priorResults.length === automatedVisibleAppTests.length
-        && priorResults.every((result) => result.outcome === "PASS");
-      if (!priorPhaseOnePassed) return;
-    }
     controllerRef.current = null;
     const runner = createRunner(mode, suiteId);
     controllerRef.current = runner;
