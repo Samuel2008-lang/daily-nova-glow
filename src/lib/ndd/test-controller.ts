@@ -262,10 +262,11 @@ export class NddExecutionController {
       });
       publish(this.session, this.options);
     };
-    if (typeof window !== "undefined") {
-      window.addEventListener("dailynova:ndd-interaction-required", onInteractionRequired);
-      window.addEventListener("dailynova:ndd-interaction-completed", onInteractionCompleted);
-    }
+    const interactionEventTarget = typeof window !== "undefined" && typeof window.addEventListener === "function"
+      ? window
+      : null;
+    interactionEventTarget?.addEventListener("dailynova:ndd-interaction-required", onInteractionRequired);
+    interactionEventTarget?.addEventListener("dailynova:ndd-interaction-completed", onInteractionCompleted);
 
     try {
       if (this.abortController.signal.aborted) {
@@ -325,10 +326,8 @@ export class NddExecutionController {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       if (sessionAbortListener) this.abortController.signal.removeEventListener("abort", sessionAbortListener);
       if (stopListener) this.abortController.signal.removeEventListener("abort", stopListener);
-      if (typeof window !== "undefined") {
-        window.removeEventListener("dailynova:ndd-interaction-required", onInteractionRequired);
-        window.removeEventListener("dailynova:ndd-interaction-completed", onInteractionCompleted);
-      }
+      interactionEventTarget?.removeEventListener("dailynova:ndd-interaction-required", onInteractionRequired);
+      interactionEventTarget?.removeEventListener("dailynova:ndd-interaction-completed", onInteractionCompleted);
       this.running = false;
     }
 
