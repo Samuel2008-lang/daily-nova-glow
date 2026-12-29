@@ -31,6 +31,9 @@ export const requestNddGuidedCheck = (
     const response = (event as CustomEvent<NddGuidedResponse>).detail;
     if (!response || response.requestId !== requestId) return;
     cleanup();
+    window.dispatchEvent(new CustomEvent("dailynova:ndd-interaction-completed", {
+      detail: { testId: prompt.testId },
+    }));
     resolve(response);
   };
   const onAbort = () => {
@@ -43,6 +46,9 @@ export const requestNddGuidedCheck = (
   };
   window.addEventListener(RESPONSE_EVENT, onResponse);
   signal.addEventListener("abort", onAbort, { once: true });
+  window.dispatchEvent(new CustomEvent("dailynova:ndd-interaction-required", {
+    detail: { testId: prompt.testId, title: prompt.title, screen: prompt.screen },
+  }));
   window.dispatchEvent(new CustomEvent<NddGuidedPrompt>(REQUEST_EVENT, {
     detail: { ...prompt, requestId },
   }));
