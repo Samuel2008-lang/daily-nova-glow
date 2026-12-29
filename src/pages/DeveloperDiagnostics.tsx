@@ -844,7 +844,7 @@ const DeveloperDiagnostics = () => {
           <span className="text-xs text-muted-foreground">{totalCatalogTests} catalogued tests</span>
         </div>
         <p className="mb-3 text-sm text-muted-foreground">
-          Complete the seven automated app checks first. When all seven pass, Stage 5A unlocks with 49 voice checks. NDD will take you to the relevant feature screen and show the exact action it needs you to perform.
+          All five phases are available immediately. Choose any phase to run on its own, or select Continuous and choose a starting phase to run all five phases once in circular order. Guided checks pause when your input is needed.
         </p>
         <div className="space-y-3">
           {phaseGroups.map((group) => (
@@ -865,9 +865,11 @@ const DeveloperDiagnostics = () => {
           <p className="font-semibold">NDD test runner</p>
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
-          {activeSuiteId === "stage-5a-voice"
-            ? "Stage 5A is a guided voice/speech test suite. Each test takes you to the correct feature and pauses for your observation. Use synthetic phrases only; never dictate personal or sensitive content."
-            : "Phase 1 runs seven automated visible app checks using isolated NDD test data. Your personal notes, tasks, habits, Diary and Journal records are not used."}
+          {mode === "continuous"
+            ? "Continuous mode runs every phase exactly once, starting from the phase you select and wrapping around to the beginning. It pauses at guided checks that need your interaction, then resumes from that check."
+            : activeSuiteId === "stage-5a-voice"
+              ? "Stage 5A is a guided voice/speech test suite. Each test takes you to the correct feature and pauses for your observation. Use synthetic phrases only; never dictate personal or sensitive content."
+              : "Select any phase to run its checks independently. Automated and guided checks use isolated NDD test data; your personal notes, tasks, habits, Diary and Journal records are not used."}
         </p>
         <div className="mb-4 flex flex-wrap gap-2">
           <Button size="sm" aria-pressed={mode === "manual"} variant={mode === "manual" ? "default" : "outline"} disabled={isExecuting || Boolean(session && !isTerminal)} onClick={() => setMode("manual")}>Step-by-step</Button>
