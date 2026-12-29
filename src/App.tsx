@@ -386,7 +386,7 @@ const FullScreenReminderOverlay = () => {
   const task = storage.getTasks().find((t) => t.id === reminder.taskId);
   const title = task?.title || reminder.title || "Reminder";
   const fullMemo = plainText(task?.memo || task?.description || "");
-  const description = task?.description || fullMemo.split("\n").filter((line) => line.trim() && line.trim() !== title.trim()).join("\n").trim();
+  const description = plainText(task?.description || task?.memo || "").split("\n").filter((line) => line.trim() && line.trim() !== title.trim()).join("\n").trim();
   const scheduledAt = task?.dueDate ? new Date(`${task.dueDate}T${task.dueTime || "00:00"}:00`) : null;
 
   return (
