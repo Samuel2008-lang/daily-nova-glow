@@ -9,6 +9,7 @@ import {
   reconcileSpeechTranscript,
   selectLatestSpeechHypothesis,
   updateBrowserSpeechSegments,
+  NativeSpeechTranscriptAccumulator,
 } from "./speech-insertion";
 
 describe("insertSpeechAtRange", () => {
@@ -195,5 +196,72 @@ describe("browser speech result snapshots", () => {
       { isFinal: true, 0: { transcript: "one" } },
     ]);
     expect(buildBrowserSpeechTranscript(shortened)).toBe("one");
+  });
+});
+
+
+describe("native speech session lifecycle", () => {
+  it("commits each Android session once even if stopped is emitted repeatedly", () => {
+    const transcript = new NativeSpeechTranscriptAccumulator();
+    transcript.beginSession();
+    transcript.updateHypothesis("I finished the first phrase");
+    expect(transcript.endSession()).toBe(true);
+    expect(transcript.endSession()).toBe(false);
+    expect(transcript.getTranscript()).toBe("I finished the first phrase");
+  });
+
+  it("ignores late partial callbacks after a session has stopped", () => {
+    const transcript = new NativeSpeechTranscriptAccumulator();
+    transcript.beginSession();
+    transcript.updateHypothesis("first phrase");
+    transcript.endSession();
+    expect(transcript.updateHypothesis("stale replacement")).toBe(false);
+    expect(transcript.getTranscript()).toBe("first phrase");
+  });
+
+  it("preserves an intentionally repeated phrase spoken in a new session", () => {
+    const transcript = new NativeSpeechTranscriptAccumulator();
+    transcript.beginSession();
+    transcript.updateHypothesis("thank you");
+    transcript.endSession();
+    transcript.beginSession();
+    transcript.updateHypothesis("thank you");
+    transcript.endSession();
+    expect(transcript.getTranscript()).toBe("thank you thank you");
+  });
+
+  it("keeps the current phrase live while retaining all completed phrases", () => {
+    const transcript = new NativeSpeechTranscriptAccumulator();
+    transcript.beginSession();
+    transcript.updateHypothesis("first phrase");
+    transcript.endSession();
+    transcript.beginSession();
+    transcript.updateHypothesis("second phrase");
+    expect(transcript.getTranscript()).toBe("first phrase second phrase");
+  });
+});
+
+describe("browser speech restart boundaries", () => {
+  it("keeps a completed phrase when the browser resets result indexes after a pause", () => {
+    const firstSession = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: true, 0: { transcript: "first phrase" } },
+    ]);
+    const completed = buildBrowserSpeechTranscript(firstSession);
+    const nextSession = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: false, 0: { transcript: "second phrase" } },
+    ]);
+    expect(buildBrowserSpeechTranscript(nextSession, [completed]))
+      .toBe("first phrase second phrase");
+  });
+
+  it("preserves the same words when they are genuinely spoken again after a pause", () => {
+    const firstSession = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: true, 0: { transcript: "thank you" } },
+    ]);
+    const secondSession = updateBrowserSpeechSegments(new Map(), 0, [
+      { isFinal: true, 0: { transcript: "thank you" } },
+    ]);
+    expect(buildBrowserSpeechTranscript(secondSession, [buildBrowserSpeechTranscript(firstSession)]))
+      .toBe("thank you thank you");
   });
 });
