@@ -24,6 +24,7 @@ import {
 } from "@/lib/ndd/session-store";
 import {
   NddExecutionController,
+  getCircularNddPhaseOrder,
   isNddSuiteAuthorized,
   assertNddSuiteAuthorized,
   getNddSuiteLockReason,
@@ -334,8 +335,7 @@ const getAllUniqueNddTests = (): NddTestDefinition[] => {
 const getCircularNddTests = (startSuiteId: NddSuiteId): { tests: NddTestDefinition[]; phaseOrder: NddSuiteId[] } => {
   const phaseOrder = nddPhaseGroups.map((group) => group.id as NddSuiteId);
   const requestedStart = startSuiteId === "run-all" ? phaseOrder[0] : startSuiteId;
-  const startIndex = Math.max(0, phaseOrder.indexOf(requestedStart));
-  const orderedPhaseIds = [...phaseOrder.slice(startIndex), ...phaseOrder.slice(0, startIndex)];
+  const orderedPhaseIds = getCircularNddPhaseOrder(phaseOrder, requestedStart);
   return {
     phaseOrder: orderedPhaseIds,
     tests: orderedPhaseIds.flatMap((phaseId) => getNddSuiteTests(phaseId)),
@@ -828,14 +828,14 @@ const DeveloperDiagnostics = () => {
   const isTerminal = session && ["completed", "failed", "interrupted"].includes(session.state);
   const progress = Math.min(Math.max(results.length, session?.nextTestIndex ?? 0), activeTests.length);
   const stage5aReady = phaseOnePassed && stage5aResults.length === 0 && activeSuiteId !== "stage-5a-voice";
-  const phaseGroups = nddPhaseGroups.map((group) => ({
-    ...group,
-    status: group.id === "phase-1-automated-web"
-      ? phaseOnePassed ? "COMPLETE" : phaseOneResults.length > 0 ? "REVIEW" : "ACTIVE"
-      : group.id === "stage-5a-voice"
-        ? stage5aPassed ? "COMPLETE" : stage5aResults.length > 0 ? "REVIEW" : phaseOnePassed ? "READY" : "LOCKED"
-        : group.id === "phase-4-android-device" ? "DEVICE ONLY" : "LATER",
-  }));
+  const phaseGroups = nddPhaseGroups.map((group) => {
+    const testIds = new Set(getNddSuiteTests(group.id as NddSuiteId).map((test) => test.id));
+    const groupResults = (session?.results ?? []).filter((result) => testIds.has(result.testId));
+    const status = groupResults.length >= group.count
+      ? groupResults.some((result) => result.outcome === "FAIL") ? "REVIEW" : "COMPLETE"
+      : groupResults.length > 0 ? "IN PROGRESS" : "AVAILABLE";
+    return { ...group, status };
+  });
 
   return (
     <main className="container mx-auto max-w-3xl px-4 py-8 pb-24 md:pt-24">
