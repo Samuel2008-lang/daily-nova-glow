@@ -388,80 +388,24 @@ const totalCatalogTests = nddPhaseGroups.reduce((total, group) => total + group.
 let sharedNddController: NddExecutionController | null = null;
 let sharedContinuousRun: Promise<NddSession> | null = null;
 
-const NDD_NATIVE_NOTIFICATION_ID = 1_860_000_000;
-const NDD_NATIVE_ACTION_TYPE = "dailynova_ndd_session_actions";
-let nddNativeNotificationSetup: Promise<void> | null = null;
-
 const syncNddNativeNotification = async (session: NddSession): Promise<void> => {
   try {
-    const { Capacitor } = await import("@capacitor/core");
-    if (Capacitor.getPlatform() !== "android") return;
-    const { LocalNotifications } = await import("@capacitor/local-notifications");
-
-    if (!nddNativeNotificationSetup) {
-      const setup = (async () => {
-        await LocalNotifications.registerActionTypes({
-          types: [{
-            id: NDD_NATIVE_ACTION_TYPE,
-            actions: [
-              { id: "pause", title: "Pause" },
-              { id: "resume", title: "Resume" },
-              { id: "stop", title: "Stop" },
-              { id: "open", title: "Open diagnostics" },
-            ],
-          }],
-        });
-        await LocalNotifications.createChannel({
-          id: "dailynova-ndd-session",
-          name: "Daily Nova diagnostics",
-          description: "Ongoing status and controls for a developer diagnostics session.",
-          importance: 2,
-          visibility: 1,
-          vibration: false,
-          lights: false,
-        });
-      })();
-      nddNativeNotificationSetup = setup.catch((error) => {
-        // A transient native setup failure must not poison every later sync.
-        nddNativeNotificationSetup = null;
-        throw error;
-      });
-    }
-    await nddNativeNotificationSetup;
-
-    const active = ["preparing", "running", "waiting", "paused", "stopping"].includes(session.state);
-    if (!active) {
-      await LocalNotifications.cancel({ notifications: [{ id: NDD_NATIVE_NOTIFICATION_ID }] });
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: [{ id: NDD_NATIVE_NOTIFICATION_ID }] });
-      return;
-    }
-
-    const permission = await LocalNotifications.checkPermissions();
-    if (permission.display !== "granted") return;
+    const active = session.mode === "continuous"
+      && ["preparing", "running", "waiting", "paused", "stopping"].includes(session.state);
     const current = session.nextTestIndex + (session.currentTestId ? 1 : 0);
     const total = session.suiteTestCount ?? 0;
-    const status = session.state === "waiting" ? "Waiting for your input" : session.state === "paused" ? "Paused" : session.state === "stopping" ? "Stopping" : "Running";
+    const stateLabel = session.state === "waiting"
+      ? "Waiting for your input"
+      : session.state === "paused"
+        ? "Paused — open Daily Nova to resume"
+        : session.state === "stopping"
+          ? "Stopping diagnostics"
+          : "Running continuous diagnostics";
     const suite = session.suiteLabel || "Developer diagnostics";
-    await LocalNotifications.schedule({
-      notifications: [{
-        id: NDD_NATIVE_NOTIFICATION_ID,
-        title: "Daily Nova diagnostics " + status,
-        body: suite + " · " + current + "/" + total + " checks",
-        channelId: "dailynova-ndd-session",
-        actionTypeId: NDD_NATIVE_ACTION_TYPE,
-        autoCancel: false,
-        smallIcon: "ic_stat_icon_config_sample",
-        iconColor: "#ff69b4",
-        extra: {
-          nddSession: true,
-          ongoing: true,
-          route: "/__developer/diagnostics",
-          sessionId: session.sessionId,
-        },
-      }],
-    });
+    const { syncNddForegroundService } = await import("@/lib/ndd/foreground-service");
+    await syncNddForegroundService(active, stateLabel + " · " + suite + " · " + current + "/" + total + " checks");
   } catch (error) {
-    console.warn("Could not synchronize the native NDD session notification.", error);
+    console.warn("Could not synchronize the NDD foreground service.", error);
   }
 };
 
@@ -470,6 +414,16 @@ const notifyNddMilestone = async (title: string, body: string): Promise<void> =>
     const { Capacitor } = await import("@capacitor/core");
     if (Capacitor.getPlatform() !== "android") return;
     const { LocalNotifications } = await import("@capacitor/local-notifications");
+    await LocalNotifications.createChannel({
+      id: "dailynova-ndd-alerts",
+      name: "Daily Nova diagnostics alerts",
+      description: "Phase completion and user-input alerts for continuous diagnostics.",
+      importance: 4,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: "#ff69b4",
+    });
     const permission = await LocalNotifications.checkPermissions();
     if (permission.display !== "granted") return;
     const id = 1_860_100_000 + (Date.now() % 80_000_000);
@@ -477,7 +431,7 @@ const notifyNddMilestone = async (title: string, body: string): Promise<void> =>
       id,
       title,
       body,
-      channelId: "dailynova-ndd-session",
+      channelId: "dailynova-ndd-alerts",
       smallIcon: "ic_stat_icon_config_sample",
       iconColor: "#ff69b4",
       autoCancel: true,
