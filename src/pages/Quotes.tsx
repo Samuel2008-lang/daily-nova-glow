@@ -12,6 +12,7 @@ import {
   QUOTE_INDEX_KEY,
   QUOTE_CACHE_REFILL_THRESHOLD,
   QUOTE_CACHE_TARGET,
+  fallbackQuotes,
   ensureDailyQuoteForToday,
   getMsUntilLocalMidnight,
   mergeQuoteCache,
