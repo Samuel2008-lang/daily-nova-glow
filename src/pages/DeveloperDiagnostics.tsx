@@ -810,7 +810,8 @@ const DeveloperDiagnostics = () => {
   const deviceTests = results.filter((item) => item.outcome === "NEEDS_DEVICE_TEST").length;
   const skipped = results.filter((item) => ["SKIPPED", "STOPPED_BY_USER", "INTERRUPTED"].includes(item.outcome)).length;
   const isPaused = session?.state === "paused";
-  const isTerminal = session && ["completed", "failed", "interrupted"].includes(session.state);
+  const canResumeInterruptedCycle = session?.state === "interrupted" && session.mode === "continuous" && session.cyclePhaseOrder?.length === 5;
+  const isTerminal = session && (["completed", "failed"].includes(session.state) || (session.state === "interrupted" && !canResumeInterruptedCycle));
   const progress = Math.min(Math.max(results.length, session?.nextTestIndex ?? 0), activeTests.length);
   const stage5aReady = phaseOnePassed && stage5aResults.length === 0 && activeSuiteId !== "stage-5a-voice";
   const phaseGroups = nddPhaseGroups.map((group) => {
@@ -928,7 +929,7 @@ const DeveloperDiagnostics = () => {
               {isPaused ? (
                 <Button onClick={resume} className="gap-2"><Play className="h-4 w-4" />Resume</Button>
               ) : !isExecuting ? (
-                <Button onClick={() => void startContinuous()} disabled={session.state === "completed" || session.state === "interrupted"} className="gap-2"><Play className="h-4 w-4" />Continue testing</Button>
+                <Button onClick={() => void startContinuous()} disabled={session.state === "completed" || (session.state === "interrupted" && !canResumeInterruptedCycle)} className="gap-2"><Play className="h-4 w-4" />{canResumeInterruptedCycle ? "Resume continuous run" : "Continue testing"}</Button>
               ) : (
                 <Button onClick={pause} className="gap-2"><Pause className="h-4 w-4" />Pause</Button>
               )}
