@@ -328,7 +328,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             ref={noteTopicRef}
             onFocus={() => { noteSpeechTargetRef.current = "topic"; }}
             aria-label="Note topic"
-            placeholder="Note topic..."
+            placeholder="Title"
             value={noteTopic}
             onChange={(e) => setNoteTopic(e.target.value)}
             className="mb-3 bg-transparent border-0 border-b border-border/30 rounded-none px-0 text-xl font-semibold focus-visible:ring-0 focus-visible:border-primary"
@@ -343,7 +343,6 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             className="mb-3 bg-background/50"
           />
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-semibold text-muted-foreground">Start writing</h2>
             {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={() => (isListening ? stopListening() : startNoteSpeech())} className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
               {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : isListening ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
             </Button>}
