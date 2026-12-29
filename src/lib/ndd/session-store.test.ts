@@ -74,6 +74,34 @@ describe("NDD isolated persistence", () => {
     expect(isNddExclusiveModeActive()).toBe(false);
   });
 
+  test("continuous phase order and completed progress survive process interruption", () => {
+    const session = createNddSession("continuous");
+    const resumable = {
+      ...session,
+      suiteId: "run-all",
+      suiteTestCount: 231,
+      cyclePhaseOrder: ["phase-3-additional-guided", "phase-4-android-device", "phase-1-automated-web", "stage-5a-voice", "phase-2-original-guided"],
+      nextTestIndex: 17,
+      results: [{
+        testId: "completed-check",
+        label: "Completed check",
+        outcome: "PASS" as const,
+        startedAt: new Date().toISOString(),
+        finishedAt: new Date().toISOString(),
+        durationMs: 1,
+        evidence: ["Saved result"],
+      }],
+    };
+    expect(saveNddSession(resumable)).toBe(true);
+    const interrupted = markNddSessionInterrupted(loadNddSession()!);
+    expect(saveNddSession(interrupted)).toBe(true);
+    const restored = loadNddSession();
+    expect(restored?.cyclePhaseOrder).toEqual(resumable.cyclePhaseOrder);
+    expect(restored?.nextTestIndex).toBe(17);
+    expect(restored?.results).toHaveLength(1);
+    expect(restored?.state).toBe("interrupted");
+  });
+
   test("interrupted recovery does not invent a result", () => {
     const session = createNddSession("continuous");
     const interrupted = markNddSessionInterrupted(session);
