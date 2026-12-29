@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { applyRichAction, continueListOnEnter, activeRichActions, plainText } from "./rich-text";
+import { markdownToHtml } from "./rich-text-html";
 
 describe("applyRichAction", () => {
   test("bold with no selection inserts empty markers, not placeholder text", () => {
@@ -100,6 +101,10 @@ describe("activeRichActions", () => {
 });
 
 describe("plainText", () => {
+  test("strips legacy single-asterisk bold markers", () => {
+    expect(plainText("*bold* and **strong**")).toBe("bold and strong");
+  });
+
   test("strips all markers for notifications and previews", () => {
     const out = plainText("# Title\n**bold** and _ital_ and ~~gone~~\n- bullet\n1. first");
     expect(out).toContain("Title");
@@ -111,5 +116,12 @@ describe("plainText", () => {
     expect(out).not.toContain("**");
     expect(out).not.toContain("~~");
     expect(out).not.toContain("_ital_");
+  });
+});
+
+
+describe("legacy reminder bold formatting", () => {
+  test("renders single-asterisk bold without exposing marker characters", () => {
+    expect(markdownToHtml("*bold*")).toBe("<div><b>bold</b></div>");
   });
 });
