@@ -362,17 +362,11 @@ export interface NddSuitePrerequisites {
 }
 
 export function getNddSuiteLockReason(
-  suiteId: string,
-  prereqs: NddSuitePrerequisites,
+  _suiteId: string,
+  _prereqs: NddSuitePrerequisites,
 ): string | null {
-  if (suiteId === "phase-1-automated-web") return null;
-  if (!prereqs.phaseOnePassed) {
-    return "Locked until all Phase 1 automated web checks pass.";
-  }
-  if (suiteId === "stage-5a-voice") return null;
-  if (!prereqs.stage5aPassed) {
-    return "Locked until Engineering Stage 5A voice/speech checks pass.";
-  }
+  // All NDD phases are independently selectable. Prerequisite ordering belongs
+  // to the continuous runner, not to phase accessibility.
   return null;
 }
 
