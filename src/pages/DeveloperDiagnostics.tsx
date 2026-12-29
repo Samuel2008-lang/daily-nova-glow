@@ -632,7 +632,28 @@ const DeveloperDiagnostics = () => {
     assertNddSuiteAuthorized(suiteId, { phaseOnePassed, stage5aPassed });
     const selectedTests = testsOverride ?? getNddSuiteTests(suiteId);
     const previousSession = loadNddSession();
-    const baseSession = createNddSession(selectedMode);
+    const resumeExistingCycle = selectedMode === "continuous"
+      && previousSession?.mode === "continuous"
+      && previousSession.state === "interrupted"
+      && previousSession.suiteId === "run-all"
+      && previousSession.cyclePhaseOrder?.length === 5
+      && cyclePhaseOrder?.length === 5
+      && previousSession.cyclePhaseOrder.every((phaseId, index) => phaseId === cyclePhaseOrder[index]);
+    const resumedAt = new Date().toISOString();
+    const baseSession: NddSession = resumeExistingCycle && previousSession
+      ? {
+          ...previousSession,
+          state: "preparing",
+          finishedAt: undefined,
+          currentTestId: undefined,
+          stopReason: undefined,
+          events: [...previousSession.events, {
+            type: "session-resumed-after-process-restart",
+            at: resumedAt,
+            detail: "Continuous NDD resumed from its persisted next test. Completed results were preserved.",
+          }],
+        }
+      : createNddSession(selectedMode);
     const selectedTestIds = new Set(selectedTests.map((test) => test.id));
     const carriedResults = getNddResultsForNextSuite(
       suiteId,
@@ -658,6 +679,7 @@ const DeveloperDiagnostics = () => {
         ? `Continuous NDD cycle · starts at ${getNddSuiteLabel(cyclePhaseOrder[0])}`
         : getNddSuiteLabel(suiteId),
       suiteTestCount: selectedTests.length,
+      cyclePhaseOrder: cyclePhaseOrder ?? (resumeExistingCycle ? previousSession?.cyclePhaseOrder : undefined),
     };
     saveNddSession(nextSession);
     let lastPublishedState = nextSession.state;
@@ -728,7 +750,16 @@ const DeveloperDiagnostics = () => {
   const startContinuous = async () => {
     if (isExecuting) return;
     const suiteId: NddSuiteId = resolveNddSuiteId(session?.suiteId);
-    const runner = controllerRef.current ?? createRunner("continuous", suiteId);
+    const allowedPhaseIds = nddPhaseGroups.map((group) => group.id as NddSuiteId);
+    const savedOrder = session?.state === "interrupted" && session.mode === "continuous"
+      ? session.cyclePhaseOrder?.filter((phaseId): phaseId is NddSuiteId => allowedPhaseIds.includes(phaseId as NddSuiteId))
+      : undefined;
+    const resumableCycle = savedOrder?.length === 5
+      ? { phaseOrder: savedOrder, tests: savedOrder.flatMap((phaseId) => getNddSuiteTests(phaseId)) }
+      : null;
+    const runner = controllerRef.current ?? (resumableCycle
+      ? createRunner("continuous", "run-all", resumableCycle.tests, resumableCycle.phaseOrder)
+      : createRunner("continuous", suiteId));
     setIsExecuting(true);
     try {
       const activeRun = sharedContinuousRun ?? (sharedContinuousRun = runner.runContinuous().finally(() => {
