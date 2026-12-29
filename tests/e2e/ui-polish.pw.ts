@@ -24,11 +24,12 @@ test.describe("UI Polish — Stage 5A minor quirks", () => {
     }
   });
 
-  test("Notes editor does not duplicate Start writing prompt", async ({ page }) => {
+  test("Notes editor uses the concise Title and body prompts without a redundant heading", async ({ page }) => {
     await page.goto("/notes");
     await page.getByRole("button", { name: /new note/i }).click();
-    await expect(page.getByRole("heading", { name: "Start writing" })).toBeVisible();
-    await expect(page.locator('textarea[placeholder="Start writing..."]')).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Note topic" })).toHaveAttribute("placeholder", "Title");
+    await expect(page.getByRole("textbox", { name: "Note content" })).toHaveAttribute("placeholder", "Write your note...");
+    await expect(page.getByRole("heading", { name: "Start writing" })).toHaveCount(0);
   });
 
   test("Core routes render immediately without lazy-loading delays", async ({ page }) => {
