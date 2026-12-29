@@ -11,7 +11,7 @@ const PHASE_ONE_TEST_IDS = [
   "WEB-JOURNAL-WORDCOUNT-001",
 ];
 
-test("NDD Phase 1 runs only seven automated visible app checks and exports a private report", async ({ page }) => {
+test("Continuous NDD completes Phase 1, pauses for guided input, and exports a private report", async ({ page }) => {
   test.setTimeout(10 * 60 * 1000);
   await page.addInitScript(() => {
     localStorage.clear();
@@ -75,7 +75,8 @@ test("NDD Phase 1 runs only seven automated visible app checks and exports a pri
   // into Phase 2, then pauses at its first guided check for user interaction.
   await expect(page.getByTestId("ndd-progress")).toContainText("7/231 tests recorded", { timeout: 240_000 });
   await expect(page.getByTestId("ndd-progress")).toContainText(/waiting/i, { timeout: 240_000 });
-  await expect(page.locator("nav")).toHaveCount(1);
+  // Keep the guided check screen exclusive until its required interaction is submitted.
+  await expect(page.locator("nav")).toHaveCount(0);
   const waitingSession = await page.evaluate(() => JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null"));
   expect(waitingSession.state).toBe("waiting");
   expect(waitingSession.nextTestIndex).toBe(7);
