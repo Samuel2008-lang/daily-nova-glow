@@ -8,6 +8,8 @@ import { BannerAd } from "@/components/BannerAd";
 import { useQuoteShareImage } from "@/components/QuoteShareImage";
 import {
   QUOTE_CACHE_REFRESHED_AT_KEY,
+  QUOTES_DATE_KEY,
+  QUOTE_INDEX_KEY,
   QUOTE_CACHE_REFILL_THRESHOLD,
   QUOTE_CACHE_TARGET,
   ensureDailyQuoteForToday,
@@ -64,166 +66,96 @@ const Quotes = () => {
 
   const loadQuotes = () => {
     try {
-      const today = getTodayKey();
-      const savedAllQuotes = localStorage.getItem(ALL_QUOTES_KEY);
-      const savedIndex = localStorage.getItem(QUOTE_INDEX_KEY);
-      const lastFetchDate = localStorage.getItem(QUOTES_DATE_KEY);
-      let loadedQuotes: Quote[] = [getDailyFallbackQuote()];
-      if (savedAllQuotes) {
-        const parsed = JSON.parse(savedAllQuotes);
-        if (Array.isArray(parsed) && parsed.length > 0 && lastFetchDate === today) loadedQuotes = parsed;
-      }
+      const loadedQuotes = ensureDailyQuoteForToday();
+      const savedIndex = Number.parseInt(localStorage.getItem(QUOTE_INDEX_KEY) || "0", 10);
+      const loadedIndex = Math.min(Math.max(savedIndex || 0, 0), loadedQuotes.length - 1);
       setAllQuotes(loadedQuotes);
-      const loadedIndex = savedIndex ? Math.min(parseInt(savedIndex, 10) || 0, loadedQuotes.length - 1) : 0;
       setCurrentIndex(loadedIndex);
       saveQuoteState(loadedQuotes, loadedIndex);
-      const fetchedDate = localStorage.getItem(QUOTE_DAILY_FETCHED_KEY);
-      setDailyQuotesFetched(fetchedDate === today || (!fetchedDate && lastFetchDate === today));
+      setHistory(readQuoteHistory());
+      setFavorites(readFavoriteQuotes());
     } catch (error) {
       console.error("Error loading quotes:", error);
+      const fallback = ensureDailyQuoteForToday();
+      setAllQuotes(fallback);
+      setCurrentIndex(0);
     }
   };
 
-  /** Get set of previously-deleted quote texts */
-  const getSeenQuotes = (): Set<string> => {
-    try {
-      const raw = localStorage.getItem(SEEN_QUOTES_KEY);
-      return raw ? new Set(JSON.parse(raw)) : new Set();
-    } catch { return new Set(); }
-  };
-
-  const addToSeen = (texts: string[]) => {
-    const seen = getSeenQuotes();
-    texts.forEach(t => seen.add(t));
-    // Keep seen list manageable (max 200)
-    const arr = Array.from(seen);
-    if (arr.length > 200) arr.splice(0, arr.length - 200);
-    localStorage.setItem(SEEN_QUOTES_KEY, JSON.stringify(arr));
-  };
-
-  /** Enforce max stored quotes + weekly auto-cleanup of oldest 9 */
-  const enforceStorageLimit = (quotes: Quote[]): Quote[] => {
-    let result = quotes;
-
-    const lastCleanup = localStorage.getItem(QUOTES_CLEANUP_KEY);
-    const now = Date.now();
-    const lastCleanupTime = lastCleanup ? parseInt(lastCleanup, 10) : 0;
-    const daysSinceCleanup = (now - lastCleanupTime) / (1000 * 60 * 60 * 24);
-
-    if (daysSinceCleanup >= CLEANUP_INTERVAL_DAYS && result.length > CLEANUP_COUNT) {
-      const removed = result.slice(0, CLEANUP_COUNT);
-      addToSeen(removed.map(q => q.text));
-      result = result.slice(CLEANUP_COUNT);
-      localStorage.setItem(QUOTES_CLEANUP_KEY, String(now));
-    }
-
-    // Hard cap at 20
-    if (result.length > MAX_STORED_QUOTES) {
-      const removed = result.slice(0, result.length - MAX_STORED_QUOTES);
-      addToSeen(removed.map(q => q.text));
-      result = result.slice(result.length - MAX_STORED_QUOTES);
-    }
-
-    localStorage.setItem(ALL_QUOTES_KEY, JSON.stringify(result));
-    return result;
-  };
-
-  /** Always returns one quote that is not already visible today. */
-  const getOfflineBonusQuote = (existing: Quote[]): Quote => {
-    const existingTexts = new Set(existing.map((quote) => quote.text));
-    const available = fallbackQuotes.filter((quote) => !existingTexts.has(quote.text));
-    if (available.length > 0) {
-      return available[existing.length % available.length];
-    }
-    return {
-      text: `A fresh beginning can start with one small step today — ${existing.length + 1}.`,
-      author: "Daily Nova",
-      category: "Inspiration",
-    };
-  };
-
-  const checkAndFetchDailyQuotes = async () => {
-    const today = getTodayKey();
-    const lastFetchDate = localStorage.getItem(QUOTE_DAILY_FETCHED_KEY);
-    if (lastFetchDate !== today) {
-      const success = await fetchNewQuotes(DAILY_QUOTE_LIMIT, true);
-      if (success) {
-        localStorage.setItem(QUOTE_DAILY_FETCHED_KEY, today);
-        setDailyQuotesFetched(true);
-        setCurrentIndex(0);
-        saveQuoteState(JSON.parse(localStorage.getItem(ALL_QUOTES_KEY) || "[]"), 0);
-      }
-    }
-  };
-  checkAndFetchDailyQuotesRef.current = checkAndFetchDailyQuotes;
-
-  const fetchNewQuotes = async (count = DAILY_QUOTE_LIMIT, replaceToday = false, retries = 3): Promise<boolean> => {
+  const refillQuoteCache = async () => {
+    const cached = readQuoteCache();
     if (!isOnline) {
-      toast({ title: "No internet connection", description: "Turn on mobile data to watch ads for more quotes.", variant: "destructive" });
-      return false;
+      if (cached.length < QUOTE_CACHE_TARGET) writeQuoteCache(mergeQuoteCache(fallbackQuotes, cached));
+      return;
     }
-
-    setIsLoading(true);
+    const lastRefresh = Number(localStorage.getItem(QUOTE_CACHE_REFRESHED_AT_KEY) || 0);
+    const cacheNeedsRefill = cached.length < QUOTE_CACHE_REFILL_THRESHOLD;
+    const cacheIsStale = !lastRefresh || Date.now() - lastRefresh >= CACHE_REFRESH_INTERVAL_MS;
+    if (!cacheNeedsRefill && !cacheIsStale) return;
+    if (lastRefresh && Date.now() - lastRefresh < CACHE_REQUEST_COOLDOWN_MS && cached.length > 0) return;
+    if (cacheRefillInProgress.current) return;
+    cacheRefillInProgress.current = true;
     try {
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
       const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
       if (!supabaseUrl || !supabaseKey) throw new Error("The quote service is not configured.");
-      const response = await fetch(`${supabaseUrl}/functions/v1/fetch-quotes`, {
+      const response = await fetch(supabaseUrl + "/functions/v1/fetch-quotes", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`,
+          Authorization: "Bearer " + supabaseKey,
         },
+        body: JSON.stringify({ count: QUOTE_CACHE_TARGET }),
       });
-      if (!response.ok) throw new Error(`Quote service request failed (${response.status}).`);
+      if (!response.ok) throw new Error("Quote service request failed (" + response.status + ").");
       const data: { quotes?: unknown } = await response.json();
-
-      if (data?.quotes && Array.isArray(data.quotes) && data.quotes.length > 0) {
-        const seen = getSeenQuotes();
-        type QuoteApiItem = { text?: string; q?: string; author?: string; a?: string; category?: string; type?: string };
-        const newQuotes: Quote[] = (data.quotes as QuoteApiItem[]).map((q) => ({
-          text: q.text || q.q || "",
-          author: q.author || q.a || "Unknown",
-          category: q.category || q.type || "Inspiration",
-        })).filter((q) => q.text && !seen.has(q.text)); // filter out previously-seen quotes
-
-        const pickedQuotes = newQuotes.slice(0, count);
-
-        if (pickedQuotes.length > 0) {
-          const existing = replaceToday ? [] : allQuotes;
-          const merged = [...existing, ...pickedQuotes];
-          const unique = merged.filter((q, i, arr) => arr.findIndex(x => x.text === q.text) === i);
-          const final = enforceStorageLimit(unique);
-          setAllQuotes(final);
-          const nextIndex = replaceToday ? 0 : Math.max(0, final.length - pickedQuotes.length);
-          setCurrentIndex(nextIndex);
-          saveQuoteState(final, nextIndex);
-          toast({ title: "New quotes loaded!", description: `${pickedQuotes.length} fresh quote${pickedQuotes.length === 1 ? "" : "s"} ready.` });
-          return true;
-        }
-      }
-
-      // If we got here, no new unique quotes — try again
-      if (retries > 0) {
-        await new Promise(r => setTimeout(r, 2000));
-        setIsLoading(false);
-        return fetchNewQuotes(count, replaceToday, retries - 1);
-      }
-      throw new Error("No new quotes available");
+      type QuoteApiItem = { text?: string; q?: string; author?: string; a?: string; category?: string; type?: string };
+      const incoming: Quote[] = Array.isArray(data?.quotes)
+        ? (data.quotes as QuoteApiItem[]).map((item) => ({
+            text: item.text || item.q || "",
+            author: item.author || item.a || "Unknown",
+            category: item.category || item.type || "Inspiration",
+          })).filter((quote) => quote.text.trim().length > 0)
+        : [];
+      const merged = mergeQuoteCache(cached, incoming);
+      writeQuoteCache(mergeQuoteCache(fallbackQuotes, merged));
+      localStorage.setItem(QUOTE_CACHE_REFRESHED_AT_KEY, String(Date.now()));
     } catch (error) {
-      console.error("Error fetching quotes:", error);
-      if (retries > 0) {
-        await new Promise(r => setTimeout(r, 2000));
-        setIsLoading(false);
-        return fetchNewQuotes(count, replaceToday, retries - 1);
-      }
-      toast({ title: "Couldn't fetch new quotes", description: "Using cached quotes instead.", variant: "destructive" });
+      console.warn("Quote cache refill failed; keeping offline quotes available.", error);
+      writeQuoteCache(mergeQuoteCache(fallbackQuotes, cached));
+      localStorage.setItem(QUOTE_CACHE_REFRESHED_AT_KEY, String(Date.now()));
     } finally {
-      setIsLoading(false);
+      cacheRefillInProgress.current = false;
     }
-    return false;
   };
+  refillQuoteCacheRef.current = refillQuoteCache;
+
+  useEffect(() => {
+    let midnightTimer = 0;
+    let disposed = false;
+    const scheduleMidnightRefresh = () => {
+      midnightTimer = window.setTimeout(() => {
+        if (disposed) return;
+        loadQuotes();
+        void refillQuoteCacheRef.current?.();
+        scheduleMidnightRefresh();
+      }, getMsUntilLocalMidnight());
+    };
+    const refreshIfDateChanged = () => {
+      if (localStorage.getItem(QUOTES_DATE_KEY) !== new Date().toDateString()) loadQuotes();
+    };
+    scheduleMidnightRefresh();
+    window.addEventListener("focus", refreshIfDateChanged);
+    document.addEventListener("visibilitychange", refreshIfDateChanged);
+    return () => {
+      disposed = true;
+      window.clearTimeout(midnightTimer);
+      window.removeEventListener("focus", refreshIfDateChanged);
+      document.removeEventListener("visibilitychange", refreshIfDateChanged);
+    };
+  }, []);
+
 
   const handleBonusQuoteReward = async () => {
     if (rewardInProgress.current) return;
