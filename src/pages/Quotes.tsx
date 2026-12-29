@@ -247,7 +247,7 @@ const Quotes = () => {
           </Button>
           
           {!showNavigation ? (
-            <Button onClick={seeMoreQuotes} size="lg" className="glow-pink" disabled={isLoading}>
+            <Button onClick={seeMoreQuotes} size="lg" className="glow-pink" >
               <Sparkles className="w-5 h-5 mr-2" />
               See More Quotes
             </Button>
