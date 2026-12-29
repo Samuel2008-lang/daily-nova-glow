@@ -4,7 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
 import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
-import { buildBrowserSpeechTranscript, buildNativeSpeechTranscript, buildSpeechInsertion, extractSpeechInsertion, selectLatestSpeechHypothesis, updateBrowserSpeechSegments, type BrowserSpeechSegment, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
+import { buildBrowserSpeechTranscript, buildSpeechInsertion, extractSpeechInsertion, NativeSpeechTranscriptAccumulator, selectLatestSpeechHypothesis, updateBrowserSpeechSegments, type BrowserSpeechSegment, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
 import { getSpeechRecognitionLanguage, requestSpeechProcessingDisclosure, SPEECH_DISCLOSURE_MESSAGE } from "@/lib/speech-consent";
 import { recordSpeechRecognitionDiagnostic } from "@/lib/speech-recognition-diagnostics";
 import { getSpeechRestartDelay } from "@/lib/speech-session";
@@ -107,8 +107,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const restartTimerRef = useRef<number | null>(null);
   const restartAttemptsRef = useRef(0);
   const userStoppedRef = useRef(false);
-  const completedSegmentsRef = useRef<string[]>([]);
-  const currentHypothesisRef = useRef("");
+  const nativeTranscriptRef = useRef(new NativeSpeechTranscriptAccumulator());
   const finalizedRef = useRef(false);
 
   const learnCorrections = useCallback(async (finalText: string) => {
@@ -135,9 +134,8 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       window.clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
     }
-    const raw = buildNativeSpeechTranscript(completedSegmentsRef.current, currentHypothesisRef.current);
-    completedSegmentsRef.current = [];
-    currentHypothesisRef.current = "";
+    const raw = nativeTranscriptRef.current.getTranscript();
+    nativeTranscriptRef.current.reset();
     accumulatedRef.current = "";
     recordingState.set(false);
     if (raw) {
@@ -193,8 +191,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       }
 
       accumulatedRef.current = "";
-      completedSegmentsRef.current = [];
-      currentHypothesisRef.current = "";
+      nativeTranscriptRef.current.reset();
       restartAttemptsRef.current = 0;
       userStoppedRef.current = false;
       emittedRef.current = [];
@@ -209,6 +206,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       // restart schedules the next attempt instead of silently stopping after
       // the second failure.
       const startNativeSession = async (): Promise<void> => {
+        nativeTranscriptRef.current.beginSession();
         try {
           await SpeechRecognition.start({
             language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined),
@@ -218,6 +216,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           });
         } catch (error) {
           console.warn("Native speech session restart failed:", error);
+          nativeTranscriptRef.current.endSession();
           if (finalizedRef.current || userStoppedRef.current) return;
           if (restartAttemptsRef.current >= 5) {
             void finalize();
@@ -237,13 +236,13 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
         const partialListener = await SpeechRecognition.addListener("partialResults", (data: { matches?: string[] }) => {
           // Android partialResults callbacks contain a fresh full hypothesis,
           // not incremental text to append. Replace the previous snapshot.
-          if (finalizedRef.current) return;
+          if (finalizedRef.current || !nativeTranscriptRef.current.isActive()) return;
           const text = selectLatestSpeechHypothesis(data.matches);
           recordSpeechRecognitionDiagnostic({ source: "android", phase: "partial", candidates: data.matches ?? [], selected: text });
           if (text) {
             restartAttemptsRef.current = 0;
-            currentHypothesisRef.current = text;
-            accumulatedRef.current = buildNativeSpeechTranscript(completedSegmentsRef.current, text);
+            nativeTranscriptRef.current.updateHypothesis(text);
+            accumulatedRef.current = nativeTranscriptRef.current.getTranscript();
             const range = capturedInsertionRangeRef.current ?? { start: initialContentRef.current.length, end: initialContentRef.current.length };
             // Render all earlier pause-separated segments plus this segment.
             // Passing only "text" here caused each resumed phrase to replace prior speech.
@@ -257,15 +256,15 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
             if (data.status === "started") {
               // Count only consecutive failed restarts; a successfully resumed
               // session must allow the user to pause and speak again later.
+              nativeTranscriptRef.current.beginSession();
               restartAttemptsRef.current = 0;
               return;
             }
             if (data.status === "stopped") {
-              if (currentHypothesisRef.current) completedSegmentsRef.current.push(currentHypothesisRef.current);
-              currentHypothesisRef.current = "";
-              // Keep the derived snapshot in sync with committed segments. It must
-              // never be used as a second copy during finalization.
-              accumulatedRef.current = buildNativeSpeechTranscript(completedSegmentsRef.current, "");
+              // Some Android recognizers emit duplicate stopped transitions.
+              // Commit only the active session; late repeats cannot duplicate text.
+              if (!nativeTranscriptRef.current.endSession()) return;
+              accumulatedRef.current = nativeTranscriptRef.current.getTranscript();
               if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
               if (restartAttemptsRef.current >= 5) {
                 void finalize();
@@ -289,7 +288,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
           void partialListener.remove();
           void stateListener.remove();
         };
-        await SpeechRecognition.start({ language: getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined), maxResults: 1, partialResults: true, popup: false });
+        await startNativeSession();
       } catch (err) {
         listenerCleanupRef.current?.();
         listenerCleanupRef.current = null;
@@ -370,6 +369,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   const userStoppedRef = useRef(false);
   const fatalErrorRef = useRef(false);
   const browserSegmentsRef = useRef<Map<number, BrowserSpeechSegment>>(new Map());
+  const completedBrowserSegmentsRef = useRef<string[]>([]);
   const latestTranscriptRef = useRef<string>("");
   const emittedRef = useRef<PendingSpeechCorrection[]>([]);
   const initialContentRef = useRef("");
@@ -399,6 +399,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     const text = latestTranscriptRef.current.trim();
     recordSpeechRecognitionDiagnostic({ source: "browser", phase: "final", stage: "provider", candidates: text ? [text] : [], selected: text });
     browserSegmentsRef.current.clear();
+    completedBrowserSegmentsRef.current = [];
     latestTranscriptRef.current = "";
     setIsListening(false);
     recordingState.set(false);
@@ -442,6 +443,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     capturedInsertionRangeRef.current = getCapturedRange(initialContentRef.current, getInsertionRangeRef.current);
 
     browserSegmentsRef.current.clear();
+    completedBrowserSegmentsRef.current = [];
     latestTranscriptRef.current = "";
     emittedRef.current = [];
     restartAttemptsRef.current = 0;
@@ -475,7 +477,7 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
         .sort(([left], [right]) => left - right)
         .map(([, segment]) => segment.transcript)
         .filter(Boolean);
-      const liveText = buildBrowserSpeechTranscript(browserSegmentsRef.current);
+      const liveText = buildBrowserSpeechTranscript(browserSegmentsRef.current, completedBrowserSegmentsRef.current);
       if (liveText) restartAttemptsRef.current = 0;
       latestTranscriptRef.current = liveText;
       recordSpeechRecognitionDiagnostic({ source: "browser", phase: "partial", candidates: orderedSegments, selected: liveText });
@@ -492,6 +494,13 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
         void emitAndReset();
         return;
       }
+      // A restarted Web Speech recognizer may reset resultIndex to zero.
+      // Commit the current session before restarting so new interim results
+      // cannot overwrite phrases spoken before the pause.
+      const completedPhrase = buildBrowserSpeechTranscript(browserSegmentsRef.current);
+      if (completedPhrase) completedBrowserSegmentsRef.current.push(completedPhrase);
+      browserSegmentsRef.current.clear();
+      latestTranscriptRef.current = completedBrowserSegmentsRef.current.join(" ").replace(/\s+/g, " ").trim();
       if (restartAttemptsRef.current >= 5) {
         void emitAndReset();
         return;
