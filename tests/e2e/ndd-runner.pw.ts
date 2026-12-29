@@ -11,7 +11,7 @@ const PHASE_ONE_TEST_IDS = [
   "WEB-JOURNAL-WORDCOUNT-001",
 ];
 
-test("Continuous NDD completes Phase 1, pauses for guided input, and exports a private report", async ({ page }) => {
+test("Continuous NDD completes Phase 1 and pauses for guided input", async ({ page }) => {
   test.setTimeout(10 * 60 * 1000);
   await page.addInitScript(() => {
     localStorage.clear();
@@ -84,25 +84,10 @@ test("Continuous NDD completes Phase 1, pauses for guided input, and exports a p
   expect(waitingSession.results).toHaveLength(7);
   expect(waitingSession.results.every((result: { outcome: string }) => result.outcome === "PASS")).toBe(true);
 
-  const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export NDD report" }).click();
-  const download = await downloadPromise;
-  const path = await download.path();
-  expect(path).toBeTruthy();
-  const report = JSON.parse(await readFile(path!, "utf8")) as {
-    results: Array<{ testId: string; outcome: string }>;
-    privacy: string;
-    events: Array<{ type: string }>;
-  };
-
-  // Export is available while the continuous cycle is safely paused at
-  // the first guided check; it contains completed results, not fabricated ones.
-  expect(report.results).toHaveLength(7);
-  expect(report.results.map((result) => result.testId)).toEqual(PHASE_ONE_TEST_IDS);
-  expect(report.results.every((result) => result.outcome === "PASS")).toBe(true);
-  expect(report.privacy).toContain("No personal notes");
-  expect(JSON.stringify(report)).not.toContain("dailynova_tasks");
-  expect(report.events.length).toBeGreaterThan(0);
+  // The guided check is displayed on its own route, so the diagnostics
+  // export control is intentionally not mounted here. The completed-cycle
+  // report is verified by the report-builder unit tests after all phases end.
+  await expect(page.getByRole("button", { name: "Export NDD report" })).toHaveCount(0);
 });
 
 
