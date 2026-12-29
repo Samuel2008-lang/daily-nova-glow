@@ -151,7 +151,7 @@ export const notificationService = {
       const repeatEveryMs = config.repeat ? intervalMs(config.repeat.unit, repeatEvery) : undefined;
       const repeatAnchorAt = config.repeatAnchorAt || config.at;
       const repeatOffsetMs = config.repeatOffsetMs || 0;
-      const repeatsForever = Capacitor.getPlatform() === "android" && !!config.repeat && !config.repeat.count && !config.repeat.until;
+      const repeatsForever = Capacitor.getPlatform() === "android" && !!config.repeat;
       const occurrences: Date[] = [config.at];
 
       if (config.repeat && !repeatsForever) {
@@ -242,6 +242,8 @@ export const notificationService = {
           repeatEvery,
           repeatAnchorAt: repeatAnchorAt.getTime(),
           repeatOffsetMs,
+          repeatCountRemaining: config.repeat?.count || 0,
+          repeatUntilAt: config.repeat?.until ? new Date(config.repeat.until + "T23:59:59").getTime() : 0,
           repeatIndex: idx,
         },
       }));
