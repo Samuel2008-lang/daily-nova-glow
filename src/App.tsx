@@ -61,7 +61,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import FormatPickerHost from "./components/FormatPicker";
 import { AlarmClock, BellRing, Bell, CalendarDays, Clock3, Mic, MicOff, CheckCircle2 } from "lucide-react";
 import { playSound, startVibration, stopVibration } from "./lib/alarm-audio";
-import { plainText } from "./lib/rich-text";
+import { plainText, RichText } from "./lib/rich-text";
 import { SNOOZE_OPTIONS } from "./lib/reminder-status";
 import { hasStoredPin } from "./lib/pin-security";
 import { isNddExclusiveModeActive, NDD_SESSION_CHANGE_EVENT } from "./lib/ndd/session-store";
@@ -385,8 +385,10 @@ const FullScreenReminderOverlay = () => {
 
   const task = storage.getTasks().find((t) => t.id === reminder.taskId);
   const title = task?.title || reminder.title || "Reminder";
-  const fullMemo = plainText(task?.memo || task?.description || "");
-  const description = plainText(task?.description || task?.memo || "").split("\n").filter((line) => line.trim() && line.trim() !== title.trim()).join("\n").trim();
+  const memo = task?.memo || task?.description || "";
+  const description = memo.split("\n")
+    .filter((line) => plainText(line).trim() && plainText(line).trim() !== title.trim())
+    .join("\n").trim();
   const scheduledAt = task?.dueDate ? new Date(`${task.dueDate}T${task.dueTime || "00:00"}:00`) : null;
 
   return (
@@ -432,7 +434,7 @@ const FullScreenReminderOverlay = () => {
               </div>
             </div>
             <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">{title}</h1>
-            {description && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{description}</p>}
+            {description && <RichText text={description} className="mt-3 text-sm leading-relaxed text-muted-foreground" />}
           </div>
 
           <div className="mt-6 grid grid-cols-2 gap-3">
