@@ -221,8 +221,12 @@ function patchNotificationPlugin() {
                     // DN_REPEAT_METADATA_OPT_LONG_PATCH: use non-throwing JSON accessors in the alarm scheduler.
                     long dnAnchorTime = dnRepeatMetadata.optLong("repeatAnchorAt", at.getTime());
                     long dnOffset = dnRepeatMetadata.optLong("repeatOffsetMs", 0L);
+                    long dnUntilTime = dnRepeatMetadata.optLong("repeatUntilAt", 0L);
+                    Integer dnRemainingCount = dnRepeatMetadata.getInteger("repeatCountRemaining", 0);
                     notificationIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", dnAnchorTime);
                     notificationIntent.putExtra("DN_REPEAT_OFFSET_MS", dnOffset);
+                    notificationIntent.putExtra("DN_REPEAT_UNTIL_AT", dnUntilTime);
+                    notificationIntent.putExtra("DN_REPEAT_COUNT_REMAINING", dnRemainingCount == null ? 0 : Math.max(0, dnRemainingCount));
                     if (dnRepeatUnit != null) {
                         notificationIntent.putExtra("DN_REPEAT_UNIT", dnRepeatUnit);
                         notificationIntent.putExtra("DN_REPEAT_EVERY", dnRepeatEvery == null ? 1 : Math.max(1, dnRepeatEvery));
@@ -366,8 +370,12 @@ function patchNotificationPlugin() {
                 } while (nextAnchor + repeatOffset <= now);
             }
             long nextTrigger = nextAnchor + repeatOffset;
+            long repeatUntilAt = intent.getLongExtra("DN_REPEAT_UNTIL_AT", 0L);
+            int repeatCountRemaining = intent.getIntExtra("DN_REPEAT_COUNT_REMAINING", 0);
+            if (repeatCountRemaining == 1 || (repeatUntilAt > 0L && nextTrigger > repeatUntilAt)) return true;
             Intent nextIntent = (Intent) intent.clone();
             nextIntent.putExtra("DN_REPEAT_NEXT_TRIGGER_AT", nextAnchor);
+            if (repeatCountRemaining > 1) nextIntent.putExtra("DN_REPEAT_COUNT_REMAINING", repeatCountRemaining - 1);
             int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) pendingFlags |= PendingIntent.FLAG_MUTABLE;
             PendingIntent nextPendingIntent = PendingIntent.getBroadcast(context, id, nextIntent, pendingFlags);
