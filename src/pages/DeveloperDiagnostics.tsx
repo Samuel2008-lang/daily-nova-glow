@@ -440,7 +440,7 @@ const syncNddNativeNotification = async (session: NddSession): Promise<void> => 
     if (permission.display !== "granted") return;
     const current = session.nextTestIndex + (session.currentTestId ? 1 : 0);
     const total = session.suiteTestCount ?? 0;
-    const status = session.state === "paused" ? "Paused" : session.state === "stopping" ? "Stopping" : "Running";
+    const status = session.state === "waiting" ? "Waiting for your input" : session.state === "paused" ? "Paused" : session.state === "stopping" ? "Stopping" : "Running";
     const suite = session.suiteLabel || "Developer diagnostics";
     await LocalNotifications.schedule({
       notifications: [{
@@ -660,8 +660,16 @@ const DeveloperDiagnostics = () => {
       suiteTestCount: selectedTests.length,
     };
     saveNddSession(nextSession);
+    let lastPublishedState = nextSession.state;
     const runner = new NddExecutionController(nextSession, selectedTests, {
       onSessionChange: (next) => {
+        if (next.state === "waiting" && lastPublishedState !== "waiting") {
+          void notifyNddMilestone(
+            "Daily Nova NDD needs your input",
+            `${next.currentTestId || "The current check"} is waiting for you. Open Diagnostics to complete it and resume the cycle.`,
+          );
+        }
+        lastPublishedState = next.state;
         setSession(next);
         setIsExecuting(Boolean(sharedContinuousRun) || Boolean(next.currentTestId) || ["preparing", "stopping"].includes(next.state));
         void syncNddNativeNotification(next);
