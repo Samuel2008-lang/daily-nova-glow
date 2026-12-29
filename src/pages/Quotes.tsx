@@ -32,7 +32,7 @@ const CACHE_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const CACHE_REQUEST_COOLDOWN_MS = 30 * 1000;
 
 const Quotes = () => {
-  const [allQuotes, setAllQuotes] = useState<Quote[]>([]);
+  const [allQuotes, setAllQuotes] = useState<Quote[]>(() => ensureDailyQuoteForToday());
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showNavigation, setShowNavigation] = useState(false);
@@ -245,6 +245,15 @@ const Quotes = () => {
             <Share2 className="w-5 h-5 mr-2" />
             Share Quote
           </Button>
+          <Button onClick={() => {
+            const result = toggleFavoriteQuote(currentQuote);
+            setFavorites(result.favorites);
+            if (result.limitReached) toast({ title: "Favourites limit reached", description: "You can save up to 30 favourite quotes." });
+            else toast({ title: result.added ? "Added to favourites" : "Removed from favourites" });
+          }} size="lg" variant="outline">
+            <Heart className={"mr-2 h-5 w-5 " + (favorites.some((quote) => quote.text === currentQuote.text) ? "fill-current text-pink-500" : "")} />
+            {favorites.some((quote) => quote.text === currentQuote.text) ? "Saved" : "Favourite"}
+          </Button>
           
           {!showNavigation ? (
             <Button onClick={seeMoreQuotes} size="lg" className="glow-pink" >
@@ -291,7 +300,41 @@ const Quotes = () => {
             </p>
           </div>
         )}
+        <div className="mt-8 flex justify-center gap-2 flex-wrap">
+          <Button variant={activeLibraryPanel === "history" ? "secondary" : "outline"} onClick={() => setActiveLibraryPanel(activeLibraryPanel === "history" ? null : "history")}>
+            <History className="mr-2 h-4 w-4" />History ({history.length})
+          </Button>
+          <Button variant={activeLibraryPanel === "favorites" ? "secondary" : "outline"} onClick={() => setActiveLibraryPanel(activeLibraryPanel === "favorites" ? null : "favorites")}>
+            <Bookmark className="mr-2 h-4 w-4" />Favourites ({favorites.length}/30)
+          </Button>
+        </div>
+        {activeLibraryPanel && (
+          <Card className="mt-4 glass p-4">
+            <h2 className="mb-3 font-semibold">{activeLibraryPanel === "history" ? "Recent quote history" : "Favourite quotes"}</h2>
+            {(activeLibraryPanel === "history" ? history : favorites).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No quotes here yet.</p>
+            ) : (
+              <div className="max-h-80 space-y-3 overflow-y-auto">
+                {(activeLibraryPanel === "history" ? history : favorites).map((quote, index) => (
+                  <div key={quote.text + index} className="flex items-start gap-3 border-b border-border/30 pb-3 last:border-0">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm leading-relaxed">“{quote.text}”</p>
+                      <p className="mt-1 text-xs text-muted-foreground">— {quote.author}</p>
+                    </div>
+                    {activeLibraryPanel === "favorites" && (
+                      <Button size="icon" variant="ghost" aria-label="Remove favourite" onClick={() => setFavorites(toggleFavoriteQuote(quote).favorites)}>
+                        <Heart className="h-4 w-4 fill-current text-pink-500" />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
       </div>
+      <p className="mt-5 text-center text-xs text-muted-foreground">Inspirational quotes provided by <a href="https://zenquotes.io/" target="_blank" rel="noreferrer" className="underline underline-offset-2">ZenQuotes</a>.</p>
       <BannerAd position="bottom" />
     </div>
   );
