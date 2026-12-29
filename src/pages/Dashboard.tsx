@@ -166,9 +166,6 @@ const Dashboard = () => {
               "{quote.text}"
             </p>
             <p className="text-sm text-muted-foreground">— {quote.author}</p>
-            <span className="mt-3 inline-flex items-center rounded-full border border-accent/40 px-3 py-1 text-xs font-medium text-accent">
-              {quote.category || "Inspiration"}
-            </span>
             <p className="text-xs text-primary mt-4">Click for more inspiration →</p>
           </Card>
         </Link>
