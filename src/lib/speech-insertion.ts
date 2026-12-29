@@ -159,12 +159,59 @@ export function updateBrowserSpeechSegments(
 /** Rebuild provider segments in order without deleting repeated words or phrases. */
 export function buildBrowserSpeechTranscript(
   segments: ReadonlyMap<number, BrowserSpeechSegment>,
+  completedSegments: readonly string[] = [],
 ): string {
-  return [...segments.entries()]
+  return [...completedSegments, ...[...segments.entries()]
     .sort(([left], [right]) => left - right)
-    .map(([, segment]) => segment.transcript)
+    .map(([, segment]) => segment.transcript)]
     .filter(Boolean)
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * Keeps Android pause-separated recognition sessions distinct.
+ * A stopped event commits the current hypothesis exactly once; late partial
+ * callbacks are ignored until a new session begins. Real repeated speech in a
+ * later session is preserved rather than text-deduplicated.
+ */
+export class NativeSpeechTranscriptAccumulator {
+  private completedSegments: string[] = [];
+  private currentHypothesis = "";
+  private active = false;
+
+  beginSession(): void {
+    if (this.active) return;
+    this.currentHypothesis = "";
+    this.active = true;
+  }
+
+  isActive(): boolean {
+    return this.active;
+  }
+
+  updateHypothesis(hypothesis: string): boolean {
+    if (!this.active) return false;
+    this.currentHypothesis = hypothesis.trim();
+    return true;
+  }
+
+  endSession(): boolean {
+    if (!this.active) return false;
+    if (this.currentHypothesis) this.completedSegments.push(this.currentHypothesis);
+    this.currentHypothesis = "";
+    this.active = false;
+    return true;
+  }
+
+  getTranscript(): string {
+    return buildNativeSpeechTranscript(this.completedSegments, this.currentHypothesis);
+  }
+
+  reset(): void {
+    this.completedSegments = [];
+    this.currentHypothesis = "";
+    this.active = false;
+  }
 }
