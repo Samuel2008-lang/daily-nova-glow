@@ -148,6 +148,12 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       const nextTasks = [savedTask, ...tasks];
       setTasks(nextTasks);
       saveTasks(nextTasks);
+      // A reminder created near midnight may be due tomorrow. Move to the
+      // matching list so the newly saved reminder is immediately visible.
+      const savedBucket = getReminderBucket(savedTask);
+      if (savedBucket === "today" || savedBucket === "upcoming") {
+        setTab(savedBucket);
+      }
       toast({
         title: "Reminder saved",
         description: data.dueDate ? `${data.dueDate} at ${formatTime(data.dueTime)}` : "Saved without time",
