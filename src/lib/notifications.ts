@@ -314,9 +314,18 @@ export const notificationService = {
   async cancelNotification(id: number) {
     if (!isNative) return;
     try {
-      const ids = Array.from({ length: 500 }, (_, i) => ({ id: id + i }));
-      await LocalNotifications.cancel({ notifications: ids });
-      await LocalNotifications.removeDeliveredNotifications?.({ notifications: ids } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
+      const end = id + 500;
+      const [pending, delivered] = await Promise.all([
+        LocalNotifications.getPending(),
+        LocalNotifications.getDeliveredNotifications(),
+      ]);
+      const inRange = (notification: { id: number }) => notification.id >= id && notification.id < end;
+      const pendingIds = pending.notifications.filter(inRange).map(({ id: notificationId }) => ({ id: notificationId }));
+      const deliveredIds = delivered.notifications.filter(inRange).map(({ id: notificationId }) => ({ id: notificationId }));
+      if (pendingIds.length) await LocalNotifications.cancel({ notifications: pendingIds });
+      if (deliveredIds.length) {
+        await LocalNotifications.removeDeliveredNotifications?.({ notifications: deliveredIds } as unknown as Parameters<typeof LocalNotifications.removeDeliveredNotifications>[0]);
+      }
     } catch (err) {
       console.error("Failed to cancel notification:", err);
     }
