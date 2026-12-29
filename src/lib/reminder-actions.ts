@@ -51,7 +51,7 @@ export const snoozeReminder = async (payload: ReminderActionPayload) => {
     storage.saveTasks(storage.getTasks().map((item) => item.id === task.id ? { ...item, snoozedUntil: snoozedUntil.toISOString() } : item));
   }
   const snoozeId = getTaskNotificationId(payload.taskId, 9000);
-  await notificationService.cancelNotification(snoozeId);
+  await notificationService.cancelExactNotification(snoozeId);
   await notificationService.scheduleTaskAlarm({
     id: snoozeId,
     title: task?.title || payload.title || "Reminder",
