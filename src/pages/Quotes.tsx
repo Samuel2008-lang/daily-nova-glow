@@ -161,25 +161,20 @@ const Quotes = () => {
     if (rewardInProgress.current) return;
     rewardInProgress.current = true;
     try {
-    if (allQuotes.length >= SESSION_CAP) {
-      toast({ title: "Daily limit reached", description: `You've unlocked all ${SESSION_CAP} quotes for today. Come back tomorrow!` });
-      return;
-    }
-    setShowNavigation(true);
-    const remaining = SESSION_CAP - allQuotes.length;
-    const want = Math.min(REWARDED_QUOTE_COUNT, remaining);
-    // A rewarded ad is one point, so this path appends exactly one quote.
-    // Network fetching gets one fast attempt; the local quote guarantees the reward offline.
-    const success = await fetchNewQuotes(want, false, 0);
-    if (!success) {
-      const bonus = getOfflineBonusQuote(allQuotes);
-      const final = enforceStorageLimit(appendSingleBonusQuote(allQuotes, bonus));
+      if (allQuotes.length >= SESSION_CAP) {
+        toast({ title: "Daily limit reached", description: "You've unlocked all " + SESSION_CAP + " quotes for today. Come back tomorrow!" });
+        return;
+      }
+      setShowNavigation(true);
+      const bonus = takeCachedQuote(new Set(allQuotes.map((quote) => quote.text)));
+      const final = [...allQuotes, bonus].slice(0, SESSION_CAP);
       const nextIndex = final.length - 1;
       setAllQuotes(final);
       setCurrentIndex(nextIndex);
       saveQuoteState(final, nextIndex);
-      toast({ title: "Quote unlocked", description: "A bonus quote is ready." });
-    }
+      setHistory(readQuoteHistory());
+      toast({ title: "Quote unlocked", description: "Your bonus quote is ready." });
+      void refillQuoteCacheRef.current?.();
     } finally {
       rewardInProgress.current = false;
     }
@@ -191,7 +186,7 @@ const Quotes = () => {
 
   const seeMoreQuotes = () => setShowNavigation(true);
 
-  const nextQuote = async () => {
+  const nextQuote = () => {
     const nextIdx = currentIndex + 1;
     if (nextIdx >= allQuotes.length) {
       if (allQuotes.length >= SESSION_CAP) {
@@ -239,23 +234,14 @@ const Quotes = () => {
         </div>
 
         <Card className="glass glow-pink p-12 text-center mb-8 min-h-[300px] flex flex-col justify-center">
-          {isLoading ? (
-            <div className="flex items-center justify-center gap-2">
-              <RefreshCw className="w-6 h-6 animate-spin text-accent" />
-              <span className="text-muted-foreground">Loading new quotes...</span>
-            </div>
-          ) : (
-            <>
-              <p className="text-2xl md:text-3xl italic text-foreground mb-6 leading-relaxed">
-                "{currentQuote.text}"
-              </p>
-              <p className="text-lg text-accent font-medium">— {currentQuote.author}</p>
-            </>
-          )}
+          <>
+            <p className="text-2xl md:text-3xl italic text-foreground mb-6 leading-relaxed">"{currentQuote.text}"</p>
+            <p className="text-lg text-accent font-medium">— {currentQuote.author}</p>
+          </>
         </Card>
 
         <div className="flex justify-center gap-4 flex-wrap">
-          <Button onClick={handleShare} size="lg" variant="outline" disabled={isLoading}>
+          <Button onClick={handleShare} size="lg" variant="outline">
             <Share2 className="w-5 h-5 mr-2" />
             Share Quote
           </Button>
@@ -267,7 +253,7 @@ const Quotes = () => {
             </Button>
           ) : (
             <>
-              <Button onClick={prevQuote} size="lg" variant="outline" disabled={currentIndex === 0 || isLoading}>
+              <Button onClick={prevQuote} size="lg" variant="outline" disabled={currentIndex === 0}>
                 <ChevronLeft className="w-5 h-5 mr-1" />
                 Previous
               </Button>
