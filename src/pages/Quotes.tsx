@@ -6,22 +6,16 @@ import { useToast } from "@/hooks/use-toast";
 import { RewardedAdButton } from "@/components/RewardedAdButton";
 import { BannerAd } from "@/components/BannerAd";
 import { useQuoteShareImage } from "@/components/QuoteShareImage";
+import { refillQuoteCache } from "@/lib/quote-cache-service";
 import {
-  QUOTE_CACHE_REFRESHED_AT_KEY,
   QUOTES_DATE_KEY,
   QUOTE_INDEX_KEY,
-  QUOTE_CACHE_REFILL_THRESHOLD,
-  QUOTE_CACHE_TARGET,
-  fallbackQuotes,
   ensureDailyQuoteForToday,
   getMsUntilLocalMidnight,
-  mergeQuoteCache,
-  readQuoteCache,
   readQuoteHistory,
   readFavoriteQuotes,
   toggleFavoriteQuote,
   takeCachedQuote,
-  writeQuoteCache,
   saveQuoteState,
   type Quote,
 } from "@/lib/quote-state";
@@ -29,8 +23,6 @@ import {
 const DAILY_QUOTE_LIMIT = 1;
 const REWARDED_QUOTE_COUNT = 1;
 const SESSION_CAP = DAILY_QUOTE_LIMIT + (4 * REWARDED_QUOTE_COUNT);
-const CACHE_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const CACHE_REQUEST_COOLDOWN_MS = 30 * 1000;
 
 const Quotes = () => {
   const [allQuotes, setAllQuotes] = useState<Quote[]>(() => ensureDailyQuoteForToday());
@@ -41,8 +33,6 @@ const Quotes = () => {
   const [favorites, setFavorites] = useState<Quote[]>([]);
   const [activeLibraryPanel, setActiveLibraryPanel] = useState<"history" | "favorites" | null>(null);
   const rewardInProgress = useRef(false);
-  const cacheRefillInProgress = useRef(false);
-  const refillQuoteCacheRef = useRef<(() => Promise<void>) | null>(null);
   const { toast } = useToast();
   const { shareAsImage } = useQuoteShareImage();
 
@@ -62,7 +52,7 @@ const Quotes = () => {
   }, []);
 
   useEffect(() => {
-    void refillQuoteCacheRef.current?.();
+    void refillQuoteCache();
   }, [isOnline]);
 
   const loadQuotes = () => {
@@ -83,54 +73,6 @@ const Quotes = () => {
     }
   };
 
-  const refillQuoteCache = async () => {
-    const cached = readQuoteCache();
-    if (!isOnline) {
-      if (cached.length < QUOTE_CACHE_TARGET) writeQuoteCache(mergeQuoteCache(fallbackQuotes, cached));
-      return;
-    }
-    const lastRefresh = Number(localStorage.getItem(QUOTE_CACHE_REFRESHED_AT_KEY) || 0);
-    const cacheNeedsRefill = cached.length < QUOTE_CACHE_REFILL_THRESHOLD;
-    const cacheIsStale = !lastRefresh || Date.now() - lastRefresh >= CACHE_REFRESH_INTERVAL_MS;
-    if (!cacheNeedsRefill && !cacheIsStale) return;
-    if (lastRefresh && Date.now() - lastRefresh < CACHE_REQUEST_COOLDOWN_MS && cached.length > 0) return;
-    if (cacheRefillInProgress.current) return;
-    cacheRefillInProgress.current = true;
-    try {
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
-      const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-      if (!supabaseUrl || !supabaseKey) throw new Error("The quote service is not configured.");
-      const response = await fetch(supabaseUrl + "/functions/v1/fetch-quotes", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: supabaseKey,
-          Authorization: "Bearer " + supabaseKey,
-        },
-        body: JSON.stringify({ count: QUOTE_CACHE_TARGET }),
-      });
-      if (!response.ok) throw new Error("Quote service request failed (" + response.status + ").");
-      const data: { quotes?: unknown } = await response.json();
-      type QuoteApiItem = { text?: string; q?: string; author?: string; a?: string; category?: string; type?: string };
-      const incoming: Quote[] = Array.isArray(data?.quotes)
-        ? (data.quotes as QuoteApiItem[]).map((item) => ({
-            text: item.text || item.q || "",
-            author: item.author || item.a || "Unknown",
-            category: item.category || item.type || "Inspiration",
-          })).filter((quote) => quote.text.trim().length > 0)
-        : [];
-      const merged = mergeQuoteCache(cached, incoming);
-      writeQuoteCache(mergeQuoteCache(fallbackQuotes, merged));
-      localStorage.setItem(QUOTE_CACHE_REFRESHED_AT_KEY, String(Date.now()));
-    } catch (error) {
-      console.warn("Quote cache refill failed; keeping offline quotes available.", error);
-      writeQuoteCache(mergeQuoteCache(fallbackQuotes, cached));
-      localStorage.setItem(QUOTE_CACHE_REFRESHED_AT_KEY, String(Date.now()));
-    } finally {
-      cacheRefillInProgress.current = false;
-    }
-  };
-  refillQuoteCacheRef.current = refillQuoteCache;
 
   useEffect(() => {
     let midnightTimer = 0;
@@ -139,7 +81,7 @@ const Quotes = () => {
       midnightTimer = window.setTimeout(() => {
         if (disposed) return;
         loadQuotes();
-        void refillQuoteCacheRef.current?.();
+        void refillQuoteCache();
         scheduleMidnightRefresh();
       }, getMsUntilLocalMidnight());
     };
@@ -175,7 +117,7 @@ const Quotes = () => {
       saveQuoteState(final, nextIndex);
       setHistory(readQuoteHistory());
       toast({ title: "Quote unlocked", description: "Your bonus quote is ready." });
-      void refillQuoteCacheRef.current?.();
+      void refillQuoteCache();
     } finally {
       rewardInProgress.current = false;
     }
