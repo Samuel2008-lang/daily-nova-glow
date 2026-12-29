@@ -237,6 +237,35 @@ export class NddExecutionController {
     let timeoutTriggered = false;
     let sessionAbortListener: (() => void) | undefined;
     let stopListener: (() => void) | undefined;
+    let waitingForInteraction = false;
+    const onInteractionRequired = (event: Event) => {
+      const detail = (event as CustomEvent<{ testId?: string; title?: string; screen?: string }>).detail;
+      if (detail?.testId && detail.testId !== test.id) return;
+      if (waitingForInteraction) return;
+      waitingForInteraction = true;
+      this.session = appendNddEvent({ ...this.session, state: "waiting" }, {
+        type: "interaction-required",
+        testId: test.id,
+        detail: [detail?.title, detail?.screen].filter(Boolean).join(" · ") || "The current NDD check needs your input.",
+      });
+      publish(this.session, this.options);
+    };
+    const onInteractionCompleted = (event: Event) => {
+      const detail = (event as CustomEvent<{ testId?: string }>).detail;
+      if (detail?.testId && detail.testId !== test.id) return;
+      if (!waitingForInteraction) return;
+      waitingForInteraction = false;
+      this.session = appendNddEvent({ ...this.session, state: this.paused ? "paused" : "running" }, {
+        type: "interaction-completed",
+        testId: test.id,
+        detail: "The required guided interaction was submitted.",
+      });
+      publish(this.session, this.options);
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("dailynova:ndd-interaction-required", onInteractionRequired);
+      window.addEventListener("dailynova:ndd-interaction-completed", onInteractionCompleted);
+    }
 
     try {
       if (this.abortController.signal.aborted) {
@@ -296,6 +325,10 @@ export class NddExecutionController {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       if (sessionAbortListener) this.abortController.signal.removeEventListener("abort", sessionAbortListener);
       if (stopListener) this.abortController.signal.removeEventListener("abort", stopListener);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("dailynova:ndd-interaction-required", onInteractionRequired);
+        window.removeEventListener("dailynova:ndd-interaction-completed", onInteractionCompleted);
+      }
       this.running = false;
     }
 
