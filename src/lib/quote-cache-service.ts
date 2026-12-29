@@ -5,13 +5,75 @@ import {
   fallbackQuotes,
   mergeQuoteCache,
   readQuoteCache,
+  readQuoteHistory,
+  readFavoriteQuotes,
   writeQuoteCache,
   type Quote,
 } from "@/lib/quote-state";
 
 const CACHE_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const CACHE_REQUEST_COOLDOWN_MS = 30 * 1000;
+const QUOTE_LIBRARY_FETCH_SIZE = 50;
 let refillInFlight: Promise<void> | null = null;
+
+const uniqueLibraryQuotes = (quotes: Quote[]): Quote[] => {
+  const seen = new Set<string>();
+  return quotes.filter((quote) => {
+    const text = quote?.text?.trim();
+    if (!text || seen.has(text)) return false;
+    seen.add(text);
+    return true;
+  }).map((quote) => ({
+    text: quote.text.trim(),
+    author: quote.author?.trim() || "Unknown",
+    category: quote.category?.trim() || "Inspiration",
+  }));
+};
+
+/**
+ * Loads a browse-only quote batch. It never writes the daily quote state,
+ * cache, history, favourites, or daily allowance.
+ */
+export const fetchQuoteLibrary = async (): Promise<Quote[]> => {
+  const localLibrary = uniqueLibraryQuotes([
+    ...readQuoteCache(),
+    ...readQuoteHistory(),
+    ...readFavoriteQuotes(),
+    ...fallbackQuotes,
+  ]);
+  if (typeof navigator !== "undefined" && !navigator.onLine) return localLibrary;
+
+  try {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\\/+$/, "");
+    const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!supabaseUrl || !supabaseKey) return localLibrary;
+
+    const response = await fetch(supabaseUrl + "/functions/v1/fetch-quotes", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: supabaseKey,
+        Authorization: "Bearer " + supabaseKey,
+      },
+      body: JSON.stringify({ count: QUOTE_LIBRARY_FETCH_SIZE }),
+    });
+    if (!response.ok) return localLibrary;
+
+    const data: { quotes?: unknown } = await response.json();
+    type QuoteApiItem = { text?: string; q?: string; author?: string; a?: string };
+    const incoming: Quote[] = Array.isArray(data?.quotes)
+      ? (data.quotes as QuoteApiItem[]).map((item) => ({
+          text: item.text || item.q || "",
+          author: item.author || item.a || "Unknown",
+          category: "Inspiration",
+        })).filter((quote) => quote.text.trim().length > 0)
+      : [];
+    return uniqueLibraryQuotes([...incoming, ...localLibrary]);
+  } catch (error) {
+    console.warn("Quote library request failed; showing locally available quotes.", error);
+    return localLibrary;
+  }
+};
 
 export const refillQuoteCache = async (): Promise<void> => {
   const cached = readQuoteCache();
