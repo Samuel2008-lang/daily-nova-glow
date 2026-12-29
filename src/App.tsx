@@ -107,6 +107,8 @@ const NotificationRouter = () => {
     };
     consumePendingNddRoute();
     window.addEventListener("dailynova:open-route", handleNddRoute);
+    const pendingRoutePoll = window.setInterval(consumePendingNddRoute, 400);
+    const pendingRoutePollStop = window.setTimeout(() => window.clearInterval(pendingRoutePoll), 10_000);
     let handle: { remove: () => void } | undefined;
     let receiveHandle: { remove: () => void } | undefined;
     (async () => {
@@ -174,6 +176,8 @@ const NotificationRouter = () => {
       handle?.remove();
       receiveHandle?.remove();
       window.removeEventListener("dailynova:open-route", handleNddRoute);
+      window.clearInterval(pendingRoutePoll);
+      window.clearTimeout(pendingRoutePollStop);
     };
   }, [navigate]);
   return null;
