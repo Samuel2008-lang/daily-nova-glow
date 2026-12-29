@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Sparkles, RefreshCw, Wifi, WifiOff, Share2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Sparkles, Wifi, WifiOff, Share2, ChevronLeft, ChevronRight, Heart, History, Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -7,36 +7,39 @@ import { RewardedAdButton } from "@/components/RewardedAdButton";
 import { BannerAd } from "@/components/BannerAd";
 import { useQuoteShareImage } from "@/components/QuoteShareImage";
 import {
-  ALL_QUOTES_KEY,
-  QUOTES_DATE_KEY,
-  QUOTE_INDEX_KEY,
-  QUOTE_DAILY_FETCHED_KEY,
-  appendSingleBonusQuote,
-  fallbackQuotes,
-  getDailyFallbackQuote,
-  getTodayKey,
+  QUOTE_CACHE_REFRESHED_AT_KEY,
+  QUOTE_CACHE_REFILL_THRESHOLD,
+  QUOTE_CACHE_TARGET,
+  ensureDailyQuoteForToday,
+  getMsUntilLocalMidnight,
+  mergeQuoteCache,
+  readQuoteCache,
+  readQuoteHistory,
+  readFavoriteQuotes,
+  toggleFavoriteQuote,
+  takeCachedQuote,
+  writeQuoteCache,
   saveQuoteState,
   type Quote,
 } from "@/lib/quote-state";
 
-const SEEN_QUOTES_KEY = "daily-quotes-seen"; // tracks deleted quote texts to prevent re-appearance
 const DAILY_QUOTE_LIMIT = 1;
-const REWARDED_QUOTE_COUNT = 1; // 1 ad = 1 quote point
-const SESSION_CAP = 5;          // max 5 quotes per day (1 daily + up to 4 from ads)
-const MAX_STORED_QUOTES = 20;
-const CLEANUP_COUNT = 9;
-const CLEANUP_INTERVAL_DAYS = 7;
-const QUOTES_CLEANUP_KEY = "daily-quotes-cleanup-date";
+const REWARDED_QUOTE_COUNT = 1;
+const SESSION_CAP = DAILY_QUOTE_LIMIT + (4 * REWARDED_QUOTE_COUNT);
+const CACHE_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const CACHE_REQUEST_COOLDOWN_MS = 30 * 1000;
 
 const Quotes = () => {
-  const [allQuotes, setAllQuotes] = useState<Quote[]>(fallbackQuotes);
+  const [allQuotes, setAllQuotes] = useState<Quote[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const [isLoading, setIsLoading] = useState(false);
   const [showNavigation, setShowNavigation] = useState(false);
-  const [dailyQuotesFetched, setDailyQuotesFetched] = useState(false);
+  const [history, setHistory] = useState<Quote[]>([]);
+  const [favorites, setFavorites] = useState<Quote[]>([]);
+  const [activeLibraryPanel, setActiveLibraryPanel] = useState<"history" | "favorites" | null>(null);
   const rewardInProgress = useRef(false);
-  const checkAndFetchDailyQuotesRef = useRef<(() => Promise<void>) | null>(null);
+  const cacheRefillInProgress = useRef(false);
+  const refillQuoteCacheRef = useRef<(() => Promise<void>) | null>(null);
   const { toast } = useToast();
   const { shareAsImage } = useQuoteShareImage();
 
@@ -56,10 +59,8 @@ const Quotes = () => {
   }, []);
 
   useEffect(() => {
-    if (isOnline && !dailyQuotesFetched) {
-      void checkAndFetchDailyQuotesRef.current?.();
-    }
-  }, [isOnline, dailyQuotesFetched]);
+    void refillQuoteCacheRef.current?.();
+  }, [isOnline]);
 
   const loadQuotes = () => {
     try {
