@@ -59,7 +59,7 @@ import type { ReminderActionPayload } from "./lib/reminder-actions";
 import { Button } from "./components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
 import FormatPickerHost from "./components/FormatPicker";
-import { AlarmClock, BellRing, Bell, CalendarDays, Clock3, Mic, MicOff } from "lucide-react";
+import { AlarmClock, BellRing, Bell, CalendarDays, Clock3, Mic, MicOff, CheckCircle2 } from "lucide-react";
 import { playSound, startVibration, stopVibration } from "./lib/alarm-audio";
 import { plainText } from "./lib/rich-text";
 import { SNOOZE_OPTIONS } from "./lib/reminder-status";
@@ -390,46 +390,94 @@ const FullScreenReminderOverlay = () => {
   const scheduledAt = task?.dueDate ? new Date(`${task.dueDate}T${task.dueTime || "00:00"}:00`) : null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Strong reminder alarm" className="fixed inset-0 z-[100] flex min-h-[100dvh] flex-col bg-background px-6 py-6 animate-fade-in">
-      <header className="flex items-center justify-between border-b border-border/50 pb-4">
-        <div className="flex items-center gap-2 text-primary"><AlarmClock className="h-5 w-5" /><span className="text-xs font-semibold uppercase">Strong alarm</span></div>
-        <span className="text-xs text-muted-foreground">Daily Nova</span>
-      </header>
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center text-center">
-        <div className="mb-8 flex items-center gap-2 text-sm text-muted-foreground">
-          <CalendarDays className="h-4 w-4" />
-          <span>{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</span>
-          {scheduledAt && Number.isFinite(scheduledAt.getTime()) && <><span aria-hidden="true">·</span><Clock3 className="h-4 w-4" /><span>Due {scheduledAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></>}
-        </div>
-        <div className="font-mono text-6xl font-semibold tabular-nums text-foreground" aria-label={now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}>
-          {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-        </div>
-        <div aria-hidden="true" className="my-8 flex h-10 items-center gap-1.5 text-primary">
-          {Array.from({ length: 11 }, (_, i) => <span key={i} className="w-1 rounded-full bg-current animate-wave" style={{ height: `${12 + ((i * 13) % 25)}px`, animationDelay: `${i * 70}ms` }} />)}
-        </div>
-        <div className="mb-8 max-w-md">
-          <h1 className="text-3xl font-bold text-foreground">{title}</h1>
-          {description && <p className="mt-3 whitespace-pre-wrap text-base text-muted-foreground">{description}</p>}
-        </div>
-        <div className="w-full max-w-sm space-y-3">
-          <div className="flex items-center justify-center gap-3">
-            <span className="text-sm text-muted-foreground">Snooze for</span>
+    <div role="dialog" aria-modal="true" aria-label="Strong reminder alarm"
+      className="fixed inset-0 z-[100] flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-gradient-to-b from-background via-background to-primary/10 px-4 py-6 animate-fade-in">
+      <section className="my-auto w-full max-w-xl overflow-hidden rounded-3xl border border-primary/20 bg-card shadow-2xl">
+        <header className="bg-primary/10 px-5 py-5 sm:px-7">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
+                <AlarmClock className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Daily Nova</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">Strong reminder</p>
+              </div>
+            </div>
+            <span className="rounded-full border border-primary/25 bg-background/70 px-3 py-1 text-xs font-semibold text-primary">Alarm active</span>
+          </div>
+          <div className="mt-6 text-center">
+            <p className="text-sm text-muted-foreground">{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+            <div className="mt-2 font-mono text-5xl font-bold tabular-nums tracking-tight text-foreground sm:text-6xl"
+              aria-label={now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}>
+              {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </div>
+            {scheduledAt && Number.isFinite(scheduledAt.getTime()) && (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Clock3 className="h-3.5 w-3.5" />
+                Scheduled for {scheduledAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+              </p>
+            )}
+          </div>
+        </header>
+
+        <main className="px-5 py-6 sm:px-7">
+          <div className="mx-auto max-w-md text-center">
+            <div className="mb-4 flex justify-center" aria-hidden="true">
+              <div className="flex h-10 items-center gap-1.5 text-primary">
+                {Array.from({ length: 9 }, (_, index) => (
+                  <span key={index} className="w-1.5 rounded-full bg-current animate-wave"
+                    style={{ height: (12 + ((index * 13) % 24)) + "px", animationDelay: (index * 70) + "ms" }} />
+                ))}
+              </div>
+            </div>
+            <h1 className="text-2xl font-bold leading-tight text-foreground sm:text-3xl">{title}</h1>
+            {description && <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{description}</p>}
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-border/60 bg-muted/40 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Reminder type</p>
+              <p className="mt-1 text-sm font-semibold text-foreground">Strong alarm</p>
+            </div>
+            <div className="rounded-2xl border border-border/60 bg-muted/40 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Scheduled time</p>
+              <p className="mt-1 text-sm font-semibold text-foreground">
+                {scheduledAt && Number.isFinite(scheduledAt.getTime())
+                  ? scheduledAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+                  : "Now"}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-border/60 p-4">
+            <label className="mb-2 block text-sm font-semibold text-foreground" htmlFor="reminder-snooze-duration">Snooze duration</label>
             <Select value={String(snoozeMinutes)} onValueChange={(value) => setSnoozeMinutes(Number(value))}>
-              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="reminder-snooze-duration" className="h-11 w-full"><SelectValue /></SelectTrigger>
               <SelectContent>{SNOOZE_OPTIONS.map((minutes) => <SelectItem key={minutes} value={String(minutes)}>{minutes} minutes</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <Button variant="outline" className="h-14 w-full gap-2 text-base" onClick={async () => { await snoozeReminder({ ...reminder, snoozeMinutes }); setReminder(null); }}>
-            <BellRing className="h-5 w-5" /> Snooze
-          </Button>
-          <Button className="h-14 w-full gap-2 text-base" onClick={async () => { await completeReminder(reminder); setReminder(null); }}>
-            <Bell className="h-5 w-5" /> Mark as completed
-          </Button>
-        </div>
-      </main>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Button variant="outline" className="h-12 gap-2 text-base" onClick={async () => {
+              await snoozeReminder({ ...reminder, snoozeMinutes });
+              setReminder(null);
+            }}>
+              <BellRing className="h-5 w-5" /> Snooze
+            </Button>
+            <Button className="h-12 gap-2 text-base" onClick={() => {
+              const completedReminder = reminder;
+              setReminder(null);
+              void completeReminder(completedReminder);
+            }}>
+              <CheckCircle2 className="h-5 w-5" /> Mark as completed
+            </Button>
+          </div>
+          <p className="mt-4 text-center text-xs text-muted-foreground">Completing this reminder will stop its future alerts.</p>
+        </main>
+      </section>
     </div>
-  );
-};
+  );};
 
 
 const App = () => {
