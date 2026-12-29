@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { storage } from "@/lib/storage";
 import { getNextUpcomingTask } from "@/lib/dashboard-next-task";
 import { getDailyFallbackQuote, getMsUntilLocalMidnight, QUOTE_STATE_EVENT, readActiveQuote, type Quote } from "@/lib/quote-state";
+import { refillQuoteCache } from "@/lib/quote-cache-service";
 
 const FALLBACK_QUOTE = getDailyFallbackQuote();
 
@@ -47,23 +48,30 @@ const Dashboard = () => {
       setQuote(readActiveQuote());
     };
     loadQuote();
+    void refillQuoteCache();
     let midnightTimer = 0;
     let disposed = false;
     const scheduleMidnightRefresh = () => {
       midnightTimer = window.setTimeout(() => {
         if (disposed) return;
         loadQuote();
+        void refillQuoteCache();
         scheduleMidnightRefresh();
       }, getMsUntilLocalMidnight());
     };
     const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") loadQuote();
+      if (document.visibilityState === "visible") {
+        loadQuote();
+        void refillQuoteCache();
+      }
     };
+    const refreshOnReconnect = () => { void refillQuoteCache(); };
     scheduleMidnightRefresh();
     window.addEventListener("focus", loadQuote);
     window.addEventListener("storage", loadQuote);
     window.addEventListener(QUOTE_STATE_EVENT, loadQuote);
     document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("online", refreshOnReconnect);
     return () => {
       disposed = true;
       window.clearTimeout(midnightTimer);
@@ -71,6 +79,7 @@ const Dashboard = () => {
       window.removeEventListener("storage", loadQuote);
       window.removeEventListener(QUOTE_STATE_EVENT, loadQuote);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("online", refreshOnReconnect);
     };
   }, []);
 
