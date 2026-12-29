@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, Bell, BellRing, AlarmClock, Repeat as RepeatIcon, Star, Search, ListChecks, Image as ImageIcon, RotateCcw, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +57,7 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const [attentionFilter, setAttentionFilter] = useState<"all" | "missed" | "paused" | "unscheduled">("all");
   const [thumbCache, setThumbCache] = useState<Record<string, string>>({});
   const { toast } = useToast();
+  const saveInProgressRef = useRef(false);
 
   useEffect(() => {
     const entryId = new URLSearchParams(window.location.search).get("entry");
@@ -93,50 +94,66 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   }, [tasks, thumbCache, nddSandbox]);
 
   const openNewEditor = () => {
+    saveInProgressRef.current = false;
     setEditingTask(null);
     setInitialTitle("");
     setEditorOpen(true);
   };
 
   const openEditFor = (t: Task) => {
+    saveInProgressRef.current = false;
     haptics.light();
     setEditingTask(t);
     setInitialTitle("");
     setEditorOpen(true);
   };
 
-  const handleSaveReminder = async (data: ReminderEditorPayload) => {
-    if (editingTask) {
-      if (!nddSandbox) await cancelTaskNotifications(editingTask);
-      const updated: Task = {
-        ...editingTask,
-        ...data,
-        title: data.title,
-      };
-      const next = tasks.map((x) => (x.id === editingTask.id ? updated : x));
-      setTasks(next);
-      saveTasks(next);
-      if (!nddSandbox && data.dueDate && data.dueTime) await scheduleTaskNotifications(updated);
+  const handleSaveReminder = (data: ReminderEditorPayload) => {
+    // A ref closes the double-tap window before React has time to rerender.
+    if (saveInProgressRef.current) return;
+    saveInProgressRef.current = true;
+
+    const editing = editingTask;
+    let savedTask: Task;
+    if (editing) {
+      savedTask = { ...editing, ...data, title: data.title };
+      const nextTasks = tasks.map((item) => item.id === editing.id ? savedTask : item);
+      setTasks(nextTasks);
+      saveTasks(nextTasks);
       toast({ title: "Reminder updated" });
     } else {
-      const task: Task = {
-        id: Date.now().toString(),
+      const id = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      savedTask = {
+        id,
         ...data,
         title: data.title,
         completed: false,
         createdAt: new Date().toISOString(),
       };
-      const next = [task, ...tasks];
-      setTasks(next);
-      saveTasks(next);
-      if (!nddSandbox && data.dueDate && data.dueTime) await scheduleTaskNotifications(task);
+      const nextTasks = [savedTask, ...tasks];
+      setTasks(nextTasks);
+      saveTasks(nextTasks);
       toast({
         title: "Reminder saved",
         description: data.dueDate ? `${data.dueDate} at ${formatTime(data.dueTime)}` : "Saved without time",
       });
     }
+
+    // Close immediately after the local save. Native scheduling is reconciled
+    // asynchronously and must not hold the editor open while Android responds.
     setEditingTask(null);
     setEditorOpen(false);
+    if (!nddSandbox) {
+      const scheduling = data.dueDate && data.dueTime
+        ? scheduleTaskNotifications(savedTask)
+        : editing ? cancelTaskNotifications(editing) : Promise.resolve();
+      void scheduling.catch((error) => {
+        console.error("Reminder saved, but notification scheduling needs attention:", error);
+        toast({ title: "Reminder saved", description: "Notification scheduling could not be confirmed. Check reminder permissions.", variant: "destructive" });
+      });
+    }
   };
 
   const toggleTask = async (id: string) => {
