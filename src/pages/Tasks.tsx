@@ -59,6 +59,19 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
   const { toast } = useToast();
   const saveInProgressRef = useRef(false);
 
+  // Notification actions can complete reminders outside this screen. Refresh
+  // the visible list when the native alarm overlay commits that change.
+  useEffect(() => {
+    if (nddSandbox) return;
+    const refreshTasks = () => setTasks(storage.getTasks());
+    window.addEventListener("dailynova:tasks-updated", refreshTasks);
+    window.addEventListener("focus", refreshTasks);
+    return () => {
+      window.removeEventListener("dailynova:tasks-updated", refreshTasks);
+      window.removeEventListener("focus", refreshTasks);
+    };
+  }, [nddSandbox]);
+
   useEffect(() => {
     const entryId = new URLSearchParams(window.location.search).get("entry");
     if (!entryId) return;
