@@ -117,7 +117,7 @@ jobs:
           retention-days: 7
 
   android-debug-apk:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.build_apk == true)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
     name: Build and verify Android debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
