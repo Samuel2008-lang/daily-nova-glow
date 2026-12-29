@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       build_apk:
-        description: "Build an installable debug APK only when explicitly requested."
+        description: "Build and verify the installable Daily Nova update APK."
         required: true
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
