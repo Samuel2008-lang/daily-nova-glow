@@ -98,6 +98,39 @@ describe("NDD execution controller", () => {
     expect(finished.state).toBe("completed");
   });
 
+  test("guided interaction waiting does not consume the test execution timeout", async () => {
+    const eventTarget = Object.assign(new EventTarget(), {
+      setTimeout,
+      clearTimeout,
+      localStorage: {
+        getItem: () => null,
+        setItem: () => undefined,
+        removeItem: () => undefined,
+      },
+    });
+    Object.defineProperty(globalThis, "window", { configurable: true, value: eventTarget });
+
+    const guided: NddTestDefinition = {
+      ...makeTest("guided-wait"),
+      timeoutMs: 20,
+      run: async () => new Promise((resolve) => {
+        const required = new Event("dailynova:ndd-interaction-required");
+        Object.defineProperty(required, "detail", { value: { testId: "guided-wait", title: "Please interact" } });
+        window.dispatchEvent(required);
+        setTimeout(() => {
+          const completed = new Event("dailynova:ndd-interaction-completed");
+          Object.defineProperty(completed, "detail", { value: { testId: "guided-wait" } });
+          window.dispatchEvent(completed);
+          resolve({ outcome: "PASS" });
+        }, 60);
+      }),
+    };
+    const controller = new NddExecutionController(createNddSession("continuous"), [guided]);
+    const finished = await controller.runContinuous();
+    expect(finished.results[0]?.outcome).toBe("PASS");
+    expect(finished.state).toBe("completed");
+  });
+
   test("stop aborts the active test and marks unstarted tests skipped", async () => {
     const entered = deferred();
     const controller = new NddExecutionController(createNddSession("continuous"), [
