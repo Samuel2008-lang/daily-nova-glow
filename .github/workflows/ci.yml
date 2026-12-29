@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: "Build an installable debug APK only when explicitly requested."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -111,6 +117,7 @@ jobs:
           retention-days: 7
 
   android-debug-apk:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
     name: Build and verify Android debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
