@@ -235,14 +235,33 @@ export class NddExecutionController {
     const abortActiveTest = () => testAbortController.abort();
     let timeoutId: number | undefined;
     let timeoutTriggered = false;
+    let timeoutStartedAt = Date.now();
+    let timeoutRemainingMs = timeoutMs;
     let sessionAbortListener: (() => void) | undefined;
     let stopListener: (() => void) | undefined;
     let waitingForInteraction = false;
+    const startTestTimeout = () => {
+      if (timeoutId !== undefined || timeoutTriggered || waitingForInteraction) return;
+      timeoutStartedAt = Date.now();
+      timeoutId = window.setTimeout(() => {
+        timeoutTriggered = true;
+        testAbortController.abort();
+      }, timeoutRemainingMs);
+    };
+    const pauseTestTimeout = () => {
+      if (timeoutId === undefined) return;
+      window.clearTimeout(timeoutId);
+      timeoutId = undefined;
+      timeoutRemainingMs = Math.max(0, timeoutRemainingMs - (Date.now() - timeoutStartedAt));
+    };
     const onInteractionRequired = (event: Event) => {
       const detail = (event as CustomEvent<{ testId?: string; title?: string; screen?: string }>).detail;
       if (detail?.testId && detail.testId !== test.id) return;
       if (waitingForInteraction) return;
       waitingForInteraction = true;
+      // A guided check can remain here until the user returns to the app.
+      // Time spent waiting for that interaction must not consume its execution timeout.
+      pauseTestTimeout();
       this.session = appendNddEvent({ ...this.session, state: "waiting" }, {
         type: "interaction-required",
         testId: test.id,
@@ -255,6 +274,7 @@ export class NddExecutionController {
       if (detail?.testId && detail.testId !== test.id) return;
       if (!waitingForInteraction) return;
       waitingForInteraction = false;
+      if (!this.paused && !this.stopped) startTestTimeout();
       this.session = appendNddEvent({ ...this.session, state: this.paused ? "paused" : "running" }, {
         type: "interaction-completed",
         testId: test.id,
@@ -277,11 +297,11 @@ export class NddExecutionController {
       }
 
       const timeout = new Promise<never>((_, reject) => {
-        timeoutId = window.setTimeout(() => {
-          timeoutTriggered = true;
-          testAbortController.abort();
-          reject(new Error("NDD_TEST_TIMEOUT"));
-        }, timeoutMs);
+        const onTimeout = () => reject(new Error("NDD_TEST_TIMEOUT"));
+        testAbortController.signal.addEventListener("abort", () => {
+          if (timeoutTriggered) onTimeout();
+        }, { once: true });
+        startTestTimeout();
       });
       const stopped = new Promise<never>((_, reject) => {
         stopListener = () => reject(new Error("NDD_TEST_STOPPED"));
