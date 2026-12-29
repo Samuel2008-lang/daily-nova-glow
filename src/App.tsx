@@ -94,6 +94,19 @@ const StorageIssueNotifier = () => {
 const NotificationRouter = () => {
   const navigate = useNavigate();
   useEffect(() => {
+    const consumePendingNddRoute = () => {
+      const pending = localStorage.getItem("dailynova_pending_route");
+      if (pending === "/__developer/diagnostics") {
+        localStorage.removeItem("dailynova_pending_route");
+        navigate(pending);
+      }
+    };
+    const handleNddRoute = (event: Event) => {
+      const route = (event as CustomEvent<{ route?: string }>).detail?.route;
+      if (route === "/__developer/diagnostics") navigate(route);
+    };
+    consumePendingNddRoute();
+    window.addEventListener("dailynova:open-route", handleNddRoute);
     let handle: { remove: () => void } | undefined;
     let receiveHandle: { remove: () => void } | undefined;
     (async () => {
@@ -160,6 +173,7 @@ const NotificationRouter = () => {
     return () => {
       handle?.remove();
       receiveHandle?.remove();
+      window.removeEventListener("dailynova:open-route", handleNddRoute);
     };
   }, [navigate]);
   return null;
