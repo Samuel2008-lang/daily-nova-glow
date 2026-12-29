@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { storage } from "@/lib/storage";
 import { getNextUpcomingTask } from "@/lib/dashboard-next-task";
-import { getDailyFallbackQuote, QUOTE_STATE_EVENT, readActiveQuote, type Quote } from "@/lib/quote-state";
+import { getDailyFallbackQuote, getMsUntilLocalMidnight, QUOTE_STATE_EVENT, readActiveQuote, type Quote } from "@/lib/quote-state";
 
 const FALLBACK_QUOTE = getDailyFallbackQuote();
 
@@ -47,13 +47,30 @@ const Dashboard = () => {
       setQuote(readActiveQuote());
     };
     loadQuote();
+    let midnightTimer = 0;
+    let disposed = false;
+    const scheduleMidnightRefresh = () => {
+      midnightTimer = window.setTimeout(() => {
+        if (disposed) return;
+        loadQuote();
+        scheduleMidnightRefresh();
+      }, getMsUntilLocalMidnight());
+    };
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") loadQuote();
+    };
+    scheduleMidnightRefresh();
     window.addEventListener("focus", loadQuote);
     window.addEventListener("storage", loadQuote);
     window.addEventListener(QUOTE_STATE_EVENT, loadQuote);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
+      disposed = true;
+      window.clearTimeout(midnightTimer);
       window.removeEventListener("focus", loadQuote);
       window.removeEventListener("storage", loadQuote);
       window.removeEventListener(QUOTE_STATE_EVENT, loadQuote);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, []);
 
