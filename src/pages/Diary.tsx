@@ -132,7 +132,6 @@ const Diary = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
         <div className="flex-1 flex flex-col px-4 pt-4 pb-2 overflow-hidden">
           <Input ref={diaryTagRef} onFocus={() => { diarySpeechTargetRef.current = "tag"; }} aria-label="Diary tag" placeholder="Optional tag (e.g. Family, School, Travel)" value={currentTag} onChange={(e) => setCurrentTag(e.target.value)} className="mb-3 bg-background/50" />
           <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-semibold text-muted-foreground">Start writing</h2>
             {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={handleVoiceClick} className={isListening ? "animate-pulse-glow text-success" : "text-muted-foreground hover:text-success"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"} title={isListening ? "Stop recording" : isProcessing ? "Processing speech" : "Start voice input"}>
               {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : isListening ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
             </Button>}
