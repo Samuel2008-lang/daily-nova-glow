@@ -44,7 +44,7 @@ export const fetchQuoteLibrary = async (): Promise<Quote[]> => {
   if (typeof navigator !== "undefined" && !navigator.onLine) return localLibrary;
 
   try {
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\\/+$/, "");
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
     const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
     if (!supabaseUrl || !supabaseKey) return localLibrary;
 
