@@ -389,6 +389,12 @@ export class NddExecutionController {
   }
 }
 
+export function getCircularNddPhaseOrder<T extends string>(phaseIds: readonly T[], startPhase: T): T[] {
+  const startIndex = phaseIds.indexOf(startPhase);
+  if (startIndex < 0) return [...phaseIds];
+  return [...phaseIds.slice(startIndex), ...phaseIds.slice(0, startIndex)];
+}
+
 export interface NddSuitePrerequisites {
   phaseOnePassed: boolean;
   stage5aPassed?: boolean;
