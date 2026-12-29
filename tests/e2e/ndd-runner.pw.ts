@@ -71,10 +71,17 @@ test("NDD Phase 1 runs only seven automated visible app checks and exports a pri
   await page.getByRole("button", { name: "Reset session" }).click();
   await page.getByRole("button", { name: "Continuous", exact: true }).click();
   await page.getByRole("button", { name: "Start Phase 1 checks" }).click();
-  await expect(page.getByTestId("ndd-progress")).toContainText("7/7 tests recorded", { timeout: 240_000 });
-  await expect(page.getByTestId("ndd-progress")).toContainText(/completed/i, { timeout: 240_000 });
+  // Continuous mode completes the seven automated Phase 1 checks, advances
+  // into Phase 2, then pauses at its first guided check for user interaction.
+  await expect(page.getByTestId("ndd-progress")).toContainText("7/231 tests recorded", { timeout: 240_000 });
+  await expect(page.getByTestId("ndd-progress")).toContainText(/waiting/i, { timeout: 240_000 });
   await expect(page.locator("nav")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Start Stage 5A voice checks" })).toBeVisible();
+  const waitingSession = await page.evaluate(() => JSON.parse(localStorage.getItem("dailynova_ndd_session_v1") || "null"));
+  expect(waitingSession.state).toBe("waiting");
+  expect(waitingSession.nextTestIndex).toBe(7);
+  expect(waitingSession.currentTestId).toBeTruthy();
+  expect(waitingSession.results).toHaveLength(7);
+  expect(waitingSession.results.every((result: { outcome: string }) => result.outcome === "PASS")).toBe(true);
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export NDD report" }).click();
@@ -87,6 +94,8 @@ test("NDD Phase 1 runs only seven automated visible app checks and exports a pri
     events: Array<{ type: string }>;
   };
 
+  // Export is available while the continuous cycle is safely paused at
+  // the first guided check; it contains completed results, not fabricated ones.
   expect(report.results).toHaveLength(7);
   expect(report.results.map((result) => result.testId)).toEqual(PHASE_ONE_TEST_IDS);
   expect(report.results.every((result) => result.outcome === "PASS")).toBe(true);
