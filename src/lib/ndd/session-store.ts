@@ -50,6 +50,8 @@ export type NddSession = {
   suiteId?: string;
   suiteLabel?: string;
   suiteTestCount?: number;
+  /** Phase order for a continuous five-phase run, retained for process-death recovery. */
+  cyclePhaseOrder?: string[];
   state: NddSessionState;
   createdAt: string;
   updatedAt: string;
@@ -81,6 +83,7 @@ const isSession = (value: unknown): value is NddSession => {
     && typeof value.createdAt === "string"
     && typeof value.updatedAt === "string"
     && typeof value.nextTestIndex === "number"
+    && (value.cyclePhaseOrder === undefined || (Array.isArray(value.cyclePhaseOrder) && value.cyclePhaseOrder.every((phase) => typeof phase === "string")))
     && Array.isArray(value.results)
     && Array.isArray(value.events);
 };
