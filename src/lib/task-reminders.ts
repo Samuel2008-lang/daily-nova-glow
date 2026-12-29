@@ -155,10 +155,7 @@ export const scheduleTaskNotifications = async (task: Task) => {
 };
 
 export const cancelTaskNotifications = async (task: Task) => {
-  await notificationService.cancelNotification(getTaskNotificationId(task.id, 2000));
-  await notificationService.cancelNotification(getTaskNotificationId(task.id, 3000));
-  await notificationService.cancelNotification(getTaskNotificationId(task.id, 4000));
-  await notificationService.cancelNotification(getTaskNotificationId(task.id, 9000));
+  await notificationService.cancelTaskNotifications(task.id);
 };
 
 export const rescheduleAllTaskNotifications = async () => {
