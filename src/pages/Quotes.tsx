@@ -211,7 +211,7 @@ const Quotes = () => {
 
   const handleShare = async () => {
     const currentQuote = allQuotes[currentIndex] || allQuotes[0];
-    await shareAsImage(currentQuote.text, currentQuote.author, currentQuote.category || "Inspiration");
+    await shareAsImage(currentQuote.text, currentQuote.author);
   };
 
   const currentQuote = allQuotes[currentIndex] || allQuotes[0];
