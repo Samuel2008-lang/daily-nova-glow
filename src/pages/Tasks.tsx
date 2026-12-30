@@ -214,15 +214,15 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
 
   const deleteTask = async (id: string) => {
     const task = tasks.find((t) => t.id === id);
-    if (task) {
-      if (!nddSandbox) await cancelTaskNotifications(task);
-      if (!nddSandbox && task.imageIds?.length) reminderImages.removeMany(task.imageIds);
-    }
     const next = tasks.filter((t) => t.id !== id);
     setTasks(next);
     saveTasks(next);
     haptics.warning();
     toast({ title: "Reminder deleted" });
+    if (task && !nddSandbox) {
+      if (task.imageIds?.length) reminderImages.removeMany(task.imageIds);
+      await cancelTaskNotifications(task);
+    }
   };
 
   const toggleImportant = (id: string) => {

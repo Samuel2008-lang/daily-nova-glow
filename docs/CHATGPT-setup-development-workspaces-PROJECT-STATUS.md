@@ -1470,3 +1470,10 @@ Shared daily quote and midnight change, quote cache/history/favourites limits, N
 - No cloud sync.
 - No subscription.
 - Encryption is wanted; the design is still under discussion and not implemented. Today only the PIN is protected (hashed); app content is not encrypted.
+
+### Later on 2026-12-30
+- `40891be`: full backups are password-encrypted (old plain backups still restore), main screens preload, loading state centred, CRDT/sync dropped from the data plan. CI passed.
+- Next commit: task complete/delete updates the screen before Android scheduling finishes.
+- Owner dropped true virtual scrolling.
+- Code review only (no device run): repeat-date logic, Habits/Search mic wiring, diagnostic pause/resume and notification hooks. No defects fixed there.
+- Known low-risk issue: notification IDs are hashed into overlapping numeric ranges (tasks and habits), so a rare collision is possible. Changing it needs a migration of scheduled alarms.

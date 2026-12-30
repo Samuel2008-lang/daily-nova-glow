@@ -155,6 +155,9 @@ const Timeline = () => {
     );
     storage.saveTasks(updated);
     const changed = updated.find((task) => task.id === rawId);
+    // Show the result immediately; Android scheduling must not delay the screen.
+    loadTimeline();
+    toast({ title: changed?.completed ? "Task completed ✓" : "Task reopened" });
     if (!target.completed) {
       await cancelTaskNotifications(target);
     } else if (changed) {
@@ -162,8 +165,6 @@ const Timeline = () => {
     }
     await syncWidget();
     window.dispatchEvent(new Event("dailynova:tasks-updated"));
-    loadTimeline();
-    toast({ title: changed?.completed ? "Task completed ✓" : "Task reopened" });
   };
 
   const toggleHabit = (rawId: string) => {
