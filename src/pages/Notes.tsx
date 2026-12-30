@@ -256,10 +256,10 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
               {noteTopic}
             </h1>
             <div className="flex gap-2 shrink-0">
-              <Button variant="outline" size="icon" onClick={shareNote}>
+              <Button variant="outline" size="icon" aria-label="Share note" onClick={shareNote}>
                 <Share2 className="w-4 h-4" />
               </Button>
-              <Button variant="outline" size="icon" onClick={saveToFile}>
+              <Button variant="outline" size="icon" aria-label="Save note to phone" onClick={saveToFile}>
                 <Download className="w-4 h-4" />
               </Button>
               <Button variant="outline" onClick={editNote}>

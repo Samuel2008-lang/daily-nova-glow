@@ -36,7 +36,7 @@ All colors MUST be HSL.
     --destructive-foreground: 0 0% 100%;
 
     --border: 240 8% 15%;
-    --input: 240 8% 15%;
+    --input: 240 8% 42%; /* 3:1 against card and background */
     --ring: 189 97% 55%;
 
     --radius: 0.75rem;

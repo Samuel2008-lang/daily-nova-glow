@@ -120,7 +120,7 @@ const DailyReset = () => {
               <Moon className="w-5 h-5 text-secondary" />
               <span className="text-sm font-medium text-secondary">Daily Reset</span>
             </div>
-            <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={handleSkip}>
+            <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" aria-label="Skip daily reset" onClick={handleSkip}>
               <X className="w-4 h-4" />
             </Button>
           </div>

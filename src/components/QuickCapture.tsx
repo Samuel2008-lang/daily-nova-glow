@@ -211,7 +211,7 @@ const QuickCapture = () => {
         <div className="glass border border-border/50 rounded-2xl p-4 space-y-3" style={{ boxShadow: "0 0 30px hsl(var(--primary) / 0.15)" }}>
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-muted-foreground">Quick Capture</span>
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setIsOpen(false)}>
+            <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Close quick capture" onClick={() => setIsOpen(false)}>
               <X className="w-4 h-4" />
             </Button>
           </div>
