@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef, type TouchEvent } from "react";
 import { FileText, CheckSquare, Target, BookOpen, BookMarked, Clock, Sun, Sunset, Moon, Check } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,9 @@ import { useToast } from "@/hooks/use-toast";
 import { calculateHabitStreak, getLocalDateString } from "@/lib/habit-streak";
 import { cancelTaskNotifications, scheduleTaskNotifications } from "@/lib/task-reminders";
 import { syncWidget } from "@/lib/widget-sync";
+import { reminderImages } from "@/lib/reminder-images";
+import SwipeRow from "@/components/SwipeRow";
+import DeleteConfirmation from "@/components/DeleteConfirmation";
 
 interface TimelineItem {
   id: string;
@@ -75,6 +78,9 @@ const PHASE_ACTIONS: Record<DayPhase, { to: string; label: string; icon: typeof 
 
 const Timeline = () => {
   const [items, setItems] = useState<TimelineItem[]>([]);
+  const [pendingDelete, setPendingDelete] = useState<TimelineItem | null>(null);
+  const [pull, setPull] = useState(0);
+  const pullStart = useRef<{ x: number; y: number } | null>(null);
   const { toast } = useToast();
   const phase = getDayPhase();
   const phaseConfig = PHASE_CONFIG[phase];
@@ -185,6 +191,40 @@ const Timeline = () => {
     toast({ title: isDone ? "Habit logged ✓" : "Habit unmarked" });
   };
 
+  const deleteItem = async (item: TimelineItem) => {
+    const keep = (entry: { id: string }) => entry.id !== item.rawId;
+    if (item.type === "note") storage.saveNotes(storage.getNotes().filter(keep));
+    if (item.type === "diary") storage.saveDiaryEntries(storage.getDiaryEntries().filter(keep));
+    if (item.type === "journal") storage.saveJournalEntries(storage.getJournalEntries().filter(keep));
+    if (item.type === "task") {
+      const task = storage.getTasks().find((entry) => entry.id === item.rawId);
+      if (task) {
+        await cancelTaskNotifications(task);
+        if (task.imageIds?.length) reminderImages.removeMany(task.imageIds);
+      }
+      storage.saveTasks(storage.getTasks().filter(keep));
+      await syncWidget();
+      window.dispatchEvent(new Event("dailynova:tasks-updated"));
+    }
+    loadTimeline();
+    toast({ title: "Deleted" });
+  };
+
+  const onPullStart = (event: TouchEvent) => {
+    pullStart.current = window.scrollY <= 0 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+  };
+  const onPullMove = (event: TouchEvent) => {
+    if (!pullStart.current) return;
+    const dx = event.touches[0].clientX - pullStart.current.x;
+    const dy = event.touches[0].clientY - pullStart.current.y;
+    setPull(dy > 0 && dy > Math.abs(dx) * 1.5 ? Math.min(dy, 100) : 0);
+  };
+  const onPullEnd = () => {
+    if (pull >= 70) { loadTimeline(); toast({ title: "Timeline refreshed" }); }
+    pullStart.current = null;
+    setPull(0);
+  };
+
   // Daily Reset data
   const resetData = (() => {
     try {
@@ -200,7 +240,17 @@ const Timeline = () => {
   const totalTasks = storage.getTasks().filter((t) => new Date(t.createdAt).toDateString() === new Date().toDateString()).length;
 
   return (
-    <div className="container mx-auto px-4 py-8 md:pt-24 pb-24 md:pb-8">
+    <div
+      className="container mx-auto px-4 py-8 md:pt-24 pb-24 md:pb-8 min-h-screen overscroll-y-contain"
+      onTouchStart={onPullStart}
+      onTouchMove={onPullMove}
+      onTouchEnd={onPullEnd}
+      onTouchCancel={onPullEnd}
+    >
+      {pull > 0 && (
+        <p role="status" className="text-center text-xs text-muted-foreground mb-2">{pull >= 70 ? "Release to refresh" : "Pull to refresh"}</p>
+      )}
+      <DeleteConfirmation open={pendingDelete !== null} onOpenChange={(open) => { if (!open) setPendingDelete(null); }} onConfirm={async () => { if (pendingDelete) await deleteItem(pendingDelete); setPendingDelete(null); }} />
       <div className="max-w-2xl mx-auto animate-fade-in">
         {/* Daily Flow Header */}
         <Card className="glass p-5 mb-6 border-border/30" style={{ boxShadow: `0 0 25px hsl(var(--primary) / 0.08)` }}>
@@ -294,7 +344,15 @@ const Timeline = () => {
                             const Icon = style.icon;
                             const isInteractive = item.type === "task" || item.type === "habit";
                             return (
-                              <div key={item.id} className="relative flex gap-3 pl-2">
+                              // Habits are deleted from the Habits page, which keeps a recoverable copy.
+                              // content-visibility skips rendering work for off-screen rows.
+                              <div key={item.id} style={{ contentVisibility: "auto", containIntrinsicSize: "auto 80px" }}>
+                              <SwipeRow
+                                onSwipeLeft={item.type === "habit" ? undefined : () => setPendingDelete(item)}
+                                onSwipeRight={!isInteractive ? undefined : () => { if (item.type === "task") toggleTask(item.rawId); else toggleHabit(item.rawId); }}
+                                rightLabel={item.completed ? "Reopen" : "Done"}
+                              >
+                              <div className="relative flex gap-3 pl-2">
                                 <div
                                   className={`relative z-10 flex-shrink-0 w-7 h-7 rounded-full bg-card border border-border flex items-center justify-center ${style.color} ${isInteractive ? "cursor-pointer hover:scale-110 transition-transform" : ""}`}
                                   onClick={() => {
@@ -327,6 +385,8 @@ const Timeline = () => {
                                   <p className={`text-sm font-medium ${item.completed ? "line-through text-muted-foreground" : "text-foreground"}`}>{item.title}</p>
                                   {item.preview && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{item.preview}</p>}
                                 </Card>
+                              </div>
+                              </SwipeRow>
                               </div>
                             );
                           })}

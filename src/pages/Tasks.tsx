@@ -15,6 +15,7 @@ import { colorValue } from "@/lib/reminder-constants";
 import { restartGeofenceEngine } from "@/lib/geo-reminders";
 import { syncWidget } from "@/lib/widget-sync";
 import { RichText, plainText } from "@/lib/rich-text";
+import SwipeRow from "@/components/SwipeRow";
 import ReminderEditor, { type ReminderEditorPayload } from "@/components/ReminderEditor";
 import DeleteConfirmation from "@/components/DeleteConfirmation";
 import { getReminderBucket, getReminderNavigationTarget, shouldShowReminderCount } from "@/lib/reminder-status";
@@ -265,8 +266,8 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     const intensityLabel = intensity.charAt(0).toUpperCase() + intensity.slice(1);
 
     return (
+      <SwipeRow key={task.id} onSwipeLeft={() => setDeleteId(task.id)} onSwipeRight={task.completed ? undefined : () => toggleTask(task.id)}>
       <Card
-        key={task.id}
         data-testid={nddSandbox ? "ndd-task-card" : undefined}
         className="glass p-0 overflow-hidden cursor-pointer border-border/40 hover:border-primary/40 transition-colors"
         onClick={() => !task.completed && openEditFor(task)}
@@ -374,6 +375,7 @@ const Tasks = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
           </div>
         </div>
       </Card>
+      </SwipeRow>
     );
   };
 

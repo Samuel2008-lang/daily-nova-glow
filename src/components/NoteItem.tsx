@@ -1,4 +1,5 @@
 import { useState } from "react";
+import SwipeRow from "@/components/SwipeRow";
 import { MoreVertical, Eye, Download, Trash2, Share2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -69,6 +70,7 @@ const NoteItem = ({ note, onView, onDelete }: NoteItemProps) => {
 
   return (
     <>
+      <SwipeRow onSwipeLeft={() => setShowDeleteDialog(true)}>
       <Card 
         className="glass p-4 cursor-pointer hover:border-primary/50 transition-all group"
         onClick={onView}
@@ -120,6 +122,7 @@ const NoteItem = ({ note, onView, onDelete }: NoteItemProps) => {
           </DropdownMenu>
         </div>
       </Card>
+      </SwipeRow>
 
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
