@@ -1465,3 +1465,8 @@ Shared daily quote and midnight change, quote cache/history/favourites limits, N
 - Cloud sync, end-to-end encryption, subscription: not started. Waiting for owner answers: (1) use Supabase for sync? (2) what does a subscription unlock and at what price? (3) is losing cloud data with a lost key acceptable?
 - SQLite/CRDT: plan only.
 
+
+### Owner decisions — 2026-12-30 (these override the open questions above)
+- No cloud sync.
+- No subscription.
+- Encryption is wanted; the design is still under discussion and not implemented. Today only the PIN is protected (hashed); app content is not encrypted.
