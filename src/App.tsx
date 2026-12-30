@@ -517,6 +517,14 @@ const App = () => {
     void initializeReminderSchedules().catch((error) => {
       console.error("Failed to initialize reminder schedules:", error);
     });
+    // Fetch the main screens shortly after startup so first navigation is quick.
+    window.setTimeout(() => {
+      void Promise.allSettled([
+        import("./pages/Notes"), import("./pages/Tasks"), import("./pages/Habits"),
+        import("./pages/Diary"), import("./pages/Journal"), import("./pages/Quotes"),
+        import("./pages/Timeline"), import("./pages/Search"), import("./pages/Settings"),
+      ]);
+    }, 1500);
     import("./lib/geo-reminders").then(({ startGeofenceEngine }) => startGeofenceEngine());
     import("./lib/widget-sync").then(({ syncWidget }) => syncWidget());
   }, []);
@@ -581,7 +589,7 @@ const App = () => {
             <NddDiagnosticsHost />
           </Suspense>
           <NddGuidedCheckOverlay />
-          <Suspense fallback={<div className="container mx-auto px-4 py-8 md:pt-24" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
+          <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center" role="status"><p className="text-muted-foreground">Loading…</p></div>}>
            <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/notes" element={<Notes />} />

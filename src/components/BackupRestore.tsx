@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { createFullBackup, parseFullBackup, previewFullBackup, restoreFullBackup, type BackupPreview, type DailyNovaBackup } from "@/lib/data-backup";
 import { exportData } from "@/lib/data-export";
+import { Input } from "@/components/ui/input";
+import { decryptBackup, encryptBackup, readEncryptedBackup, MIN_BACKUP_PASSWORD_LENGTH, type EncryptedBackup } from "@/lib/backup-crypto";
 
 type ConflictChoices = Record<string, "current" | "backup">;
 
@@ -20,14 +22,46 @@ export default function BackupRestore() {
   const [choices, setChoices] = useState<ConflictChoices>({});
   const [busy, setBusy] = useState<"create" | "preview" | "restore" | null>(null);
 
+  const [askNewPassword, setAskNewPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [repeatPassword, setRepeatPassword] = useState("");
+  const [locked, setLocked] = useState<EncryptedBackup | null>(null);
+  const [openPassword, setOpenPassword] = useState("");
+
+  const clearNewPassword = () => { setAskNewPassword(false); setNewPassword(""); setRepeatPassword(""); };
+  const passwordReady = newPassword.length >= MIN_BACKUP_PASSWORD_LENGTH && newPassword === repeatPassword;
+
   const createBackup = async () => {
+    if (!passwordReady) return;
     setBusy("create");
     try {
-      const data = await createFullBackup();
+      const data = await encryptBackup(JSON.stringify(await createFullBackup()), newPassword);
       await exportData(data, "json", `dailynova-full-backup-${new Date().toISOString().slice(0, 10)}`);
-      toast({ title: "Full backup created", description: "Your Daily Nova backup was exported as a JSON file." });
+      clearNewPassword();
+      toast({ title: "Full backup created", description: "Your backup is locked with your password." });
     } catch (error) {
       toast({ title: "Backup could not be created", description: describeError(error), variant: "destructive" });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const showPreview = async (raw: string) => {
+    const parsed = parseFullBackup(raw);
+    const nextPreview = await previewFullBackup(parsed);
+    setBackup(parsed);
+    setPreview(nextPreview);
+  };
+
+  const unlockBackup = async () => {
+    if (!locked || !openPassword) return;
+    setBusy("preview");
+    try {
+      await showPreview(await decryptBackup(locked, openPassword));
+      setLocked(null);
+      setOpenPassword("");
+    } catch (error) {
+      toast({ title: "Backup could not be opened", description: describeError(error), variant: "destructive" });
     } finally {
       setBusy(null);
     }
@@ -39,12 +73,14 @@ export default function BackupRestore() {
     setBackup(null);
     setPreview(null);
     setChoices({});
+    setLocked(null);
+    setOpenPassword("");
     setFileName(file.name);
     try {
-      const parsed = parseFullBackup(await file.text());
-      const nextPreview = await previewFullBackup(parsed);
-      setBackup(parsed);
-      setPreview(nextPreview);
+      const raw = await file.text();
+      const encrypted = readEncryptedBackup(raw);
+      if (encrypted) setLocked(encrypted);
+      else await showPreview(raw); // Older, unencrypted backups still restore.
     } catch (error) {
       setFileName("");
       toast({ title: "Backup could not be opened", description: describeError(error), variant: "destructive" });
@@ -92,7 +128,7 @@ export default function BackupRestore() {
         </p>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Button type="button" variant="outline" className="justify-start gap-2" onClick={createBackup} disabled={busy !== null}>
+        <Button type="button" variant="outline" className="justify-start gap-2" onClick={() => setAskNewPassword(true)} disabled={busy !== null}>
           <Download className="h-4 w-4" />
           {busy === "create" ? "Creating backup…" : "Create Full Backup"}
         </Button>
@@ -109,6 +145,31 @@ export default function BackupRestore() {
           onChange={(event) => void selectBackup(event.target.files?.[0])}
         />
       </div>
+
+      {askNewPassword && (
+        <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void createBackup(); }}>
+          <p className="text-xs text-muted-foreground">
+            Choose a password of at least {MIN_BACKUP_PASSWORD_LENGTH} characters. If you forget it, this backup cannot be opened by anyone.
+          </p>
+          <Input type="password" autoComplete="new-password" aria-label="Backup password" placeholder="Password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+          <Input type="password" autoComplete="new-password" aria-label="Repeat backup password" placeholder="Repeat password" value={repeatPassword} onChange={(event) => setRepeatPassword(event.target.value)} />
+          <div className="flex gap-2">
+            <Button type="submit" disabled={!passwordReady || busy !== null}>Save locked backup</Button>
+            <Button type="button" variant="ghost" onClick={clearNewPassword} disabled={busy !== null}>Cancel</Button>
+          </div>
+        </form>
+      )}
+
+      {locked && (
+        <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void unlockBackup(); }}>
+          <p className="text-xs text-muted-foreground break-all">{fileName} is locked. Enter its password.</p>
+          <Input type="password" autoComplete="current-password" aria-label="Password for this backup" placeholder="Password" value={openPassword} onChange={(event) => setOpenPassword(event.target.value)} />
+          <div className="flex gap-2">
+            <Button type="submit" disabled={!openPassword || busy !== null}>Unlock</Button>
+            <Button type="button" variant="ghost" onClick={() => { setLocked(null); setOpenPassword(""); setFileName(""); }} disabled={busy !== null}>Cancel</Button>
+          </div>
+        </form>
+      )}
 
       {preview && backup && (
         <Card className="space-y-3 border border-border/40 bg-background/50 p-3">
