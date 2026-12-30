@@ -504,20 +504,28 @@ export const notificationService = {
     await this.setupJournalReminder();
     const granted = await this.requestPermission();
     if (!granted) return;
-    await this.cancelNotification(1003);
-    await this.cancelNotification(1004);
+    // Exact IDs only: a range cancel from 1003 would also delete the Diary (1011)
+    // and Journal (1012) follow-ups scheduled just above.
+    await this.cancelExactNotification(1003);
+    await this.cancelExactNotification(1004);
     const hour = parseInt(localStorage.getItem("dailynova_notify_hour") || "20", 10);
     const minute = parseInt(localStorage.getItem("dailynova_notify_minute") || "0", 10);
     const habitsEnabled = isReminderChannelEnabled("habits");
     const tasksEnabled = isReminderChannelEnabled("tasks");
     if (habitsEnabled) {
-      await this.scheduleDailyReminder({ id: 1003, title: "🎯 Track Your Habits", body: "Have you completed your habits today? Check them off!", hour, minute: Math.min(minute + 10, 59) });
+      await this.scheduleDailyReminder({ id: 1003, title: "🎯 Track Your Habits", body: "Have you completed your habits today? Check them off!", ...addMinutes(hour, minute, 10) });
     }
     if (tasksEnabled) {
-      await this.scheduleDailyReminder({ id: 1004, title: "✅ Pending Tasks", body: "You have tasks waiting. Stay productive!", hour, minute: Math.min(minute + 15, 59) });
+      await this.scheduleDailyReminder({ id: 1004, title: "✅ Pending Tasks", body: "You have tasks waiting. Stay productive!", ...addMinutes(hour, minute, 15) });
     }
   },
 };
+
+/** Adds minutes to a clock time, rolling over the hour and midnight. */
+function addMinutes(hour: number, minute: number, extra: number) {
+  const total = (hour * 60 + minute + extra) % 1440;
+  return { hour: Math.floor(total / 60), minute: total % 60 };
+}
 
 function intervalMs(unit: "minute" | "hour" | "day" | "week" | "month" | "year", every: number): number {
   switch (unit) {
