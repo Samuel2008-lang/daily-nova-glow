@@ -135,6 +135,9 @@ All colors MUST be HSL.
 }
 
 @layer utilities {
+  /* Lighter red for text only, for contrast on dark cards. Button fills are unchanged. */
+  .text-destructive { color: hsl(0 84% 62%); }
+
   .glow {
     box-shadow: var(--shadow-glow);
     transition: box-shadow 0.3s ease;

@@ -8,6 +8,8 @@
 > **File:** `docs/CHATGPT-setup-development-workspaces-PROJECT-STATUS.md`
 > **Audience:** Any ChatGPT conversation or other AI assistant continuing this project; read this file before making assumptions.
 > **Status rule:** Record only verified work as completed. Mark assumptions and owner-reported status clearly.
+>
+> **Newer handover (2026-12-30):** Read "Claude session handover" at the end of this file first. It supersedes the older "Current activity" and "Current scope" lines below.
 
 ---
 
@@ -1436,3 +1438,30 @@ This completion does not claim:
 - Offline Nigerian-English speech benchmarking or a selected/integrated speech provider.
 
 The 10 moderate development-tooling audit findings and 12 non-blocking Fast Refresh lint warnings remain documented maintenance items. Production dependency audit is clear. No changes have been merged to `main` or `lovable/nova-development`; no production release has been performed. **Stage 6 has not started.**
+
+---
+
+## Claude session handover — 2026-12-30
+
+The owner asked Claude to fix his Daily Nova problem list on `setup/development-workspaces` and to record where it stopped. `main` and `lovable/nova-development` were not touched. The owner now also wants an Android APK.
+
+### Changes made
+- `685d2dc`: a range cancel (from ID 1003) was deleting Diary/Journal follow-up reminders 1011/1012; summary reminder minutes now roll over the hour.
+- `77b3e1c`: `SwipeRow` swipe actions (Tasks, Notes, Timeline), Timeline pull-to-refresh, `content-visibility` on Timeline rows.
+- `869ad70`: labels on several icon buttons, higher input border contrast, `docs/DATA-ARCHITECTURE-PLAN.md`.
+- The commit adding this section: lighter red for destructive text.
+
+### Verification
+- CI passed on `869ad70` (tests, browser smoke tests, lint, web build, Android debug APK). Check CI for later commits.
+- Nothing above has been tested on a physical phone. No new tests were written for these changes.
+
+### Seen in code but not verified on a device
+Shared daily quote and midnight change, quote cache/history/favourites limits, Notes/Journal prompts, voice stop button and pause handling, task double-save guard. The 231 diagnostic checks are covered by a catalogue test; they were not run.
+
+### Still open
+- Owner device testing: reminders (including Android "Alarms & reminders" permission), background notifications, voice with noise, rewarded ads, swipe and pull gestures.
+- Full WCAG audit (only a partial pass was done).
+- True list virtualisation for Timeline (only the lighter rendering hint is in).
+- Cloud sync, end-to-end encryption, subscription: not started. Waiting for owner answers: (1) use Supabase for sync? (2) what does a subscription unlock and at what price? (3) is losing cloud data with a lost key acceptable?
+- SQLite/CRDT: plan only.
+
