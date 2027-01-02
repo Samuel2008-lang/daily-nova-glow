@@ -13,7 +13,7 @@ const INLINE = /(\*\*[^*\n]+\*\*|(?<!\*)\*[^*\n]+\*(?!\*)|~~[^~\n]+~~|(?<!\w)_(?
 const renderInline = (text: string, keyPrefix: string): ReactNode[] =>
   text.split(INLINE).filter(Boolean).map((part, i) => {
     const key = `${keyPrefix}-${i}`;
-    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("__") && part.endsWith("__")) return <u key={key}>{part.slice(2, -2)}</u>;\n    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("*") && part.endsWith("*") && !part.startsWith("**")) return <strong key={key}>{part.slice(1, -1)}</strong>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={key} className="opacity-70">{part.slice(2, -2)}</s>;
     if (part.startsWith("_") && part.endsWith("_") && part.length > 2) return <em key={key}>{part.slice(1, -1)}</em>;
@@ -71,7 +71,7 @@ export const plainText = (text: string) =>
     .replace(/^#\s+/gm, "")
     .replace(/^[-*]\s+/gm, "• ");
 
-export type RichAction = "bold" | "italic" | "strike" | "bullet" | "number" | "heading";
+export type RichAction = "bold" | "italic" | "underline" | "strike" | "bullet" | "number" | "heading";
 
 /** Apply a formatting action to a textarea selection; returns new text + caret. */
 export const applyRichAction = (
@@ -121,7 +121,7 @@ export const applyRichAction = (
 
   switch (action) {
     case "bold": return wrap("**");
-    case "italic": return wrap("_");
+    case "italic": return wrap("_");\n    case "underline": return wrap("__");
     case "strike": return wrap("~~");
     case "bullet": return prefixLines(() => "- ");
     case "number": return prefixLines((i) => `${i + 1}. `);
