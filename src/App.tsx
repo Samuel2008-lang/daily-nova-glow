@@ -610,7 +610,8 @@ const App = () => {
         <Sonner />
         <StorageIssueNotifier />
         <BrowserRouter>
-          <NddExclusiveRouteGuard active={nddExclusive} />\n          <NativeBackNavigation />
+          <NddExclusiveRouteGuard active={nddExclusive} />
+          <NativeBackNavigation />
           <AppChrome nddExclusive={nddExclusive} />
           {/* Keep the lazy-loaded diagnostics controller in its own Suspense
               boundary so lazy feature routes cannot hide/unmount the runner. */}
