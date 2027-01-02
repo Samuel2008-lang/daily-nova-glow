@@ -8,7 +8,7 @@ import { Fragment, type ReactNode } from "react";
  * Supported: **bold**, _italic_, ~~strike~~, `- ` bullets, `1. ` numbers, `# ` heading.
  */
 
-const INLINE = /(\*\*[^*\n]+\*\*|(?<!\*)\*[^*\n]+\*(?!\*)|~~[^~\n]+~~|(?<!\w)_(?!\s)[^_\n]+?(?<!\s)_(?!\w))/g;
+const INLINE = /(\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*[^*\n]+\*(?!\*)|~~[^~\n]+~~|(?<!\w)_(?![_\s])[^_\n]+?(?<!\s)_(?!\w))/g;
 
 const renderInline = (text: string, keyPrefix: string): ReactNode[] =>
   text.split(INLINE).filter(Boolean).map((part, i) => {
