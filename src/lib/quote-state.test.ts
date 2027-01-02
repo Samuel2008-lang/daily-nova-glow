@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
-import { appendSingleBonusQuote, getQuoteAtIndex, mergeQuoteCache, fallbackQuotes, getDailyFallbackQuote, toggleFavoriteQuote, readFavoriteQuotes, type Quote } from "./quote-state";
+import { appendSingleBonusQuote, getQuoteAtIndex, mergeQuoteCache, fallbackQuotes, getDailyFallbackQuote, toggleFavoriteQuote, readFavoriteQuotes, ensureDailyQuoteForToday, ALL_QUOTES_KEY, QUOTES_DATE_KEY, type Quote } from "./quote-state";
 
 const daily: Quote = { text: "Daily", author: "A", category: "Purpose" };
 const bonus: Quote = { text: "Bonus", author: "B", category: "Courage" };
@@ -14,6 +14,31 @@ describe("shared quote state helpers", () => {
     const updated = appendSingleBonusQuote([daily], bonus);
     expect(updated).toHaveLength(2);
     expect(updated[1]).toEqual(bonus);
+  });
+});
+
+describe("persisted quote allowance", () => {
+  test("restores all 20 saved quotes instead of truncating the session to five", () => {
+    const values = new Map<string, string>();
+    const saved = Array.from({ length: 20 }, (_, index) => ({
+      text: "quote-" + index,
+      author: "Daily Nova",
+      category: "Inspiration",
+    }));
+    values.set(ALL_QUOTES_KEY, JSON.stringify(saved));
+    values.set(QUOTES_DATE_KEY, new Date().toDateString());
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { localStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+      } },
+    });
+    try {
+      expect(ensureDailyQuoteForToday()).toHaveLength(20);
+    } finally {
+      Reflect.deleteProperty(globalThis, "window");
+    }
   });
 });
 
