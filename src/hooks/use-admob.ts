@@ -141,8 +141,8 @@ export const useAdMob = () => {
             listeners.push(await AdMob.addListener(RewardAdPluginEvents.FailedToLoad, () => settle("failed")));
             listeners.push(await AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => settle("failed")));
 
-            await AdMob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded });
             timeout = window.setTimeout(() => settle("failed"), 60_000);
+            await AdMob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded });
             const directReward = await AdMob.showRewardVideoAd();
             if (directReward) settle("rewarded");
           } catch (error) {
