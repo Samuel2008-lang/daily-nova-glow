@@ -208,7 +208,7 @@ test("voice disclosure is shown before speech recognition starts, and declining 
   const dialogPromise = page.waitForEvent("dialog");
   const clickPromise = page.getByRole("button", { name: "Voice input" }).click();
   const disclosure = await dialogPromise;
-  expect(disclosure.message()).toContain("Audio may be processed by that service");
+  expect(disclosure.message()).toContain("Audio may be handled by that service");
   await disclosure.dismiss();
   await clickPromise;
   await expect.poll(() => page.evaluate(() => (window as Window & { __speechStarted?: boolean }).__speechStarted)).toBe(false);
@@ -251,7 +251,7 @@ test("accepting the voice disclosure proceeds to speech recognition", async ({ p
   const dialogPromise = page.waitForEvent("dialog");
   const clickPromise = page.getByRole("button", { name: "Voice input" }).click();
   const disclosure = await dialogPromise;
-  expect(disclosure.message()).toContain("Audio may be processed by that service");
+  expect(disclosure.message()).toContain("Audio may be handled by that service");
   await disclosure.accept();
   await clickPromise;
   await expect.poll(() => page.evaluate(() => (window as Window & { __speechStarted?: boolean }).__speechStarted)).toBe(true);
