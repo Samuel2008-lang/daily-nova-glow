@@ -1,11 +1,17 @@
 import { useState, useEffect, useRef } from "react";
-import { Sparkles, RefreshCw, Wifi, WifiOff, Share2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Sparkles, RefreshCw, Wifi, WifiOff, Share2, ChevronLeft, ChevronRight, Heart, MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { RewardedAdButton } from "@/components/RewardedAdButton";
 import { BannerAd } from "@/components/BannerAd";
 import { useQuoteShareImage } from "@/components/QuoteShareImage";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   ALL_QUOTES_KEY,
   QUOTES_DATE_KEY,
@@ -20,6 +26,7 @@ import {
 } from "@/lib/quote-state";
 
 const SEEN_QUOTES_KEY = "daily-quotes-seen"; // tracks deleted quote texts to prevent re-appearance
+const FAVORITES_KEY = "daily-quotes-favorites"; // set of favorited quote texts
 const DAILY_QUOTE_LIMIT = 1;
 const REWARDED_QUOTE_COUNT = 1; // 1 ad = 1 quote point
 const SESSION_CAP = 5;          // max 5 quotes per day (1 daily + up to 4 from ads)
@@ -35,6 +42,12 @@ const Quotes = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showNavigation, setShowNavigation] = useState(false);
   const [dailyQuotesFetched, setDailyQuotesFetched] = useState(false);
+  const [favorites, setFavorites] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(FAVORITES_KEY);
+      return raw ? new Set(JSON.parse(raw)) : new Set();
+    } catch { return new Set(); }
+  });
   const rewardInProgress = useRef(false);
   const checkAndFetchDailyQuotesRef = useRef<(() => Promise<void>) | null>(null);
   const { toast } = useToast();
@@ -285,12 +298,58 @@ const Quotes = () => {
     await shareAsImage(currentQuote.text, currentQuote.author, currentQuote.category || "Inspiration");
   };
 
+  const handleToggleFavorite = () => {
+    const currentQuote = allQuotes[currentIndex] || allQuotes[0];
+    if (!currentQuote) return;
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      if (next.has(currentQuote.text)) {
+        next.delete(currentQuote.text);
+        toast({ title: "Removed from favorites" });
+      } else {
+        next.add(currentQuote.text);
+        toast({ title: "Added to favorites" });
+      }
+      try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(Array.from(next))); } catch { /* storage full */ }
+      return next;
+    });
+  };
+
   const currentQuote = allQuotes[currentIndex] || allQuotes[0];
+  const isFavorited = currentQuote ? favorites.has(currentQuote.text) : false;
 
   return (
     <div className="container mx-auto px-4 py-8 md:pt-24 pb-24 md:pb-8">
       <div className="max-w-4xl mx-auto animate-fade-in">
-        <div className="text-center mb-12">
+        <div className="relative text-center mb-12">
+          <div className="absolute right-0 top-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="More options">
+                  <MoreVertical className="w-5 h-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={(e) => { e.preventDefault(); }}
+                  className="p-0"
+                >
+                  <RewardedAdButton
+                    onReward={handleBonusQuoteReward}
+                    onUnavailable={handleAdUnavailable}
+                    label={
+                      !isOnline
+                        ? "Watch Ad for More Quotes (offline)"
+                        : allQuotes.length >= SESSION_CAP
+                        ? `Daily limit reached (${SESSION_CAP}/${SESSION_CAP})`
+                        : `Watch Ad for More Quotes (${allQuotes.length}/${SESSION_CAP})`
+                    }
+                    className="w-full justify-start border-0 shadow-none hover:bg-accent/10 rounded-sm px-2 py-1.5 h-auto text-sm font-normal"
+                  />
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
           <div className="inline-block mb-4">
             <Sparkles className="w-16 h-16 text-accent animate-pulse-glow" />
           </div>
@@ -324,12 +383,23 @@ const Quotes = () => {
           )}
         </Card>
 
-        <div className="flex justify-center gap-4 flex-wrap">
+        <div className="flex justify-center items-center gap-3 flex-wrap">
           <Button onClick={handleShare} size="lg" variant="outline" disabled={isLoading}>
             <Share2 className="w-5 h-5 mr-2" />
-            Share Quote
+            Share
           </Button>
-          
+
+          <Button
+            onClick={handleToggleFavorite}
+            size="icon"
+            variant="outline"
+            aria-label={isFavorited ? "Remove from favorites" : "Add to favorites"}
+            className={isFavorited ? "text-pink-500 border-pink-500/60 hover:text-pink-400" : "text-muted-foreground hover:text-pink-500"}
+            disabled={isLoading}
+          >
+            <Heart className={`w-5 h-5 ${isFavorited ? "fill-current" : ""}`} />
+          </Button>
+
           {!showNavigation ? (
             <Button onClick={seeMoreQuotes} size="lg" className="glow-pink" disabled={isLoading}>
               <Sparkles className="w-5 h-5 mr-2" />
@@ -349,21 +419,9 @@ const Quotes = () => {
           )}
         </div>
 
-        {isOnline ? (
+        {!isOnline && (
           <div className="flex justify-center mt-4">
-            <RewardedAdButton
-              onReward={handleBonusQuoteReward}
-              onUnavailable={handleAdUnavailable}
-              label={
-                allQuotes.length >= SESSION_CAP
-                  ? `Daily limit reached (${SESSION_CAP}/${SESSION_CAP})`
-                  : `Watch Ad for More Quotes (${allQuotes.length}/${SESSION_CAP})`
-              }
-            />
-          </div>
-        ) : (
-          <div className="flex justify-center mt-4">
-            <p className="text-xs text-muted-foreground italic">No internet connection. Turn on mobile data to watch ads for more quotes.</p>
+            <p className="text-xs text-muted-foreground italic">No internet — turn on mobile data to watch ads for more quotes.</p>
           </div>
         )}
 
