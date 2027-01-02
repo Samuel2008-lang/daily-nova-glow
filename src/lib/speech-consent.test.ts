@@ -15,7 +15,7 @@ afterAll(() => {
 describe("speech privacy disclosure", () => {
   it("uses a short, plain-language explanation", () => {
     expect(SPEECH_DISCLOSURE_MESSAGE.length).toBeLessThan(180);
-    expect(SPEECH_DISCLOSURE_MESSAGE).toContain("turns your voice into text");
+    expect(SPEECH_DISCLOSURE_MESSAGE).toContain("to turn voice into text");
   });
 
   it("asks before first use and stores an explicit acceptance locally", () => {
