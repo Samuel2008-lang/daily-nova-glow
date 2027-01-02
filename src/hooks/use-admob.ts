@@ -119,14 +119,17 @@ export const useAdMob = () => {
     if (!isNative()) return "failed";
 
     try {
-      const { AdMob, RewardAdPluginEvents } = await import("@capacitor-community/admob");
+      const { AdMob } = await initializeAdMob();
+      const { RewardAdPluginEvents } = await import("@capacitor-community/admob");
 
       return await new Promise((resolve) => {
         let resolved = false;
         const listeners: AdListener[] = [];
+        let timeout: number | null = null;
         const settle = (result: "rewarded" | "dismissed" | "failed") => {
           if (resolved) return;
           resolved = true;
+          if (timeout !== null) window.clearTimeout(timeout);
           listeners.splice(0).forEach((listener) => listener.remove());
           resolve(result);
         };
@@ -139,6 +142,7 @@ export const useAdMob = () => {
             listeners.push(await AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => settle("failed")));
 
             await AdMob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded });
+            timeout = window.setTimeout(() => settle("failed"), 60_000);
             const directReward = await AdMob.showRewardVideoAd();
             if (directReward) settle("rewarded");
           } catch (error) {
