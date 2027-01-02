@@ -4,7 +4,7 @@
 
 ## 2027-01-02 — Active repair pass (latest branch head)
 
-Current branch head: `631235c10270e281826042fe6208dc1a000a8fb8`. All changes are on `setup/development-workspaces`; `main` and `lovable/nova-development` were not changed.
+Latest verified app/source commit: `c939a66b48225d3e222234280ada13a0a2523d16`. Documentation follow-up commits are on `setup/development-workspaces`; `main` and `lovable/nova-development` were not changed.
 
 Committed and confirmed in source:
 - Notes, Diary and Journal dictation controls are positioned inside the writing area; Notes Title remains separate from the microphone.
