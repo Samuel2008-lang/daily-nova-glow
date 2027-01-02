@@ -30,9 +30,8 @@ public class MainActivity extends BridgeActivity {
             super.onBackPressed();
             return;
         }
-        getBridge().getWebView().evaluateJavascript("window.location.pathname", value -> {
-            String route = value == null ? "/" : value.replace("\\"", "");
-            if (route.isEmpty() || "/".equals(route)) {
+        getBridge().getWebView().evaluateJavascript("window.location.pathname === '/'", value -> {
+            if ("true".equals(value)) {
                 finish();
                 return;
             }
