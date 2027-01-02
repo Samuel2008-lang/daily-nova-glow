@@ -17,12 +17,13 @@ Committed and confirmed in source:
 - Browser/unit test expectations were aligned with the current speech disclosure and agreed Notes placeholder.
 
 Verification:
-- Previous CI run **53232191102** successfully built and signature-verified a debug APK, but its overall CI failed because browser tests asserted old copy: speech disclosure expected “processed” instead of current “handled”, and Notes expected “Write your note...” instead of “Write your notes...”. Those test expectations were corrected.
-- Latest CI run **53233216873** and Cloudflare Preview run **53233216850** are in progress. Do not claim CI/build/test success until all jobs finish and their results are inspected.
-- The debug APK artifact from run 53232191102 exists, but it predates the latest test and recording-sound commits. Do not distribute it as the final repaired APK.
+- CI run **53233389856** (run 1719) completed successfully for commit `c939a66b48225d3e222234280ada13a0a2523d16`: browser smoke tests **72 passed**, unit tests passed, ESLint completed with **0 errors / 15 warnings**, production web build succeeded, Android native Java compilation succeeded, and debug APK package/signature verification succeeded.
+- Cloudflare Pages Preview run **53233389874** completed successfully.
+- Fresh debug APK artifact **18438864944** (`daily-nova-debug-apk`, about 18.6 MB ZIP) was generated from the verified commit and expires **16 January 2027**. It contains the installable APK inside the ZIP, not a direct `.apk` download.
+- The earlier browser-test failure was caused by stale assertions for the speech disclosure and Notes placeholder; the assertions were updated and the rerun passed.
 
 Still requires separate evidence or a user/device step:
-- Test the start/stop recording sounds and stable microphone placement on the Samsung S20 Ultra; recognition accuracy for distant/public-address speech cannot be guaranteed by software alone.
+- Test the start/stop recording sounds and stable microphone placement on the Samsung S20 Ultra; the sound code is committed and CI-built but audible playback needs physical-device confirmation. Recognition accuracy for distant/public-address speech cannot be guaranteed by software alone.
 - AdMob test-device registration requires the actual test-device ID from the Samsung device; do not invent or hardcode one. Do not treat live-ad behaviour as safe testing until the device is registered.
 - Reproduce the intermittent navigation/panel disappearance before claiming a root-cause fix.
 - Verify calendar selection and rich-text formatting through save/reopen, especially on Android.
