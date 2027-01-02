@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { Sparkles, Wifi, WifiOff, Share2, ChevronLeft, ChevronRight, Heart, History, Bookmark, Search } from "lucide-react";
+import { Sparkles, Wifi, WifiOff, Share2, ChevronLeft, ChevronRight, Heart, History, Bookmark, Search, MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { RewardedAdButton } from "@/components/RewardedAdButton";
 import { BannerAd } from "@/components/BannerAd";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useQuoteShareImage } from "@/components/QuoteShareImage";
 import { fetchQuoteLibrary, refillQuoteCache } from "@/lib/quote-cache-service";
 import {
@@ -23,7 +24,7 @@ import {
 
 const DAILY_QUOTE_LIMIT = 1;
 const REWARDED_QUOTE_COUNT = 1;
-const SESSION_CAP = DAILY_QUOTE_LIMIT + (4 * REWARDED_QUOTE_COUNT);
+const SESSION_CAP = 20;
 
 const Quotes = () => {
   const [allQuotes, setAllQuotes] = useState<Quote[]>(() => ensureDailyQuoteForToday());
@@ -181,17 +182,64 @@ const Quotes = () => {
   return (
     <div className="container mx-auto px-4 py-8 md:pt-24 pb-24 md:pb-8">
       <div className="max-w-4xl mx-auto animate-fade-in">
-        <div className="text-center mb-12">
+        <div className="relative mb-12 text-center">
+          <div className="absolute right-0 top-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Quote actions">
+                  <MoreVertical className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuItem onSelect={handleShare}>
+                  <Share2 className="mr-2 h-4 w-4" />Share quote
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => {
+                  const result = toggleFavoriteQuote(currentQuote);
+                  setFavorites(result.favorites);
+                  if (result.limitReached) toast({ title: "Favourites limit reached", description: "You can save up to 30 favourite quotes." });
+                  else toast({ title: result.added ? "Added to favourites" : "Removed from favourites" });
+                }}>
+                  <Heart className="mr-2 h-4 w-4" />{favorites.some((quote) => quote.text === currentQuote.text) ? "Remove favourite" : "Add to favourites"}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setShowNavigation(true)}>
+                  <Sparkles className="mr-2 h-4 w-4" />Browse more quotes
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={currentIndex === 0} onSelect={prevQuote}>
+                  <ChevronLeft className="mr-2 h-4 w-4" />Previous quote
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={nextQuote}>
+                  <ChevronRight className="mr-2 h-4 w-4" />Next quote
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setActiveLibraryPanel(activeLibraryPanel === "history" ? null : "history")}>
+                  <History className="mr-2 h-4 w-4" />Quote history ({history.length})
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setActiveLibraryPanel(activeLibraryPanel === "favorites" ? null : "favorites")}>
+                  <Bookmark className="mr-2 h-4 w-4" />Favourites ({favorites.length}/30)
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setLibraryOpen((open) => !open)}>
+                  <Search className="mr-2 h-4 w-4" />{libraryOpen ? "Close quote library" : "Open quote library"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <div className="px-2 py-2">
+                  <RewardedAdButton
+                    onReward={handleBonusQuoteReward}
+                    onUnavailable={handleAdUnavailable}
+                    disabled={allQuotes.length >= SESSION_CAP}
+                    label={allQuotes.length >= SESSION_CAP ? `Daily limit reached (${SESSION_CAP}/${SESSION_CAP})` : `Watch ad for a quote (${allQuotes.length}/${SESSION_CAP})`}
+                    className="w-full"
+                  />
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
           <div className="inline-block mb-4">
             <Sparkles className="w-16 h-16 text-accent animate-pulse-glow" />
           </div>
           <h1 className="text-4xl font-bold text-accent">Quote of the Day</h1>
           <div className="flex items-center justify-center gap-2 mt-2">
-            {isOnline ? (
-              <Wifi className="w-4 h-4 text-success" />
-            ) : (
-              <WifiOff className="w-4 h-4 text-muted-foreground" />
-            )}
+            {isOnline ? <Wifi className="w-4 h-4 text-success" /> : <WifiOff className="w-4 h-4 text-muted-foreground" />}
             <span className="text-xs text-muted-foreground">{isOnline ? "Online" : "Offline"}</span>
           </div>
         </div>
@@ -203,58 +251,7 @@ const Quotes = () => {
           </>
         </Card>
 
-        <div className="flex justify-center gap-4 flex-wrap">
-          <Button onClick={handleShare} size="lg" variant="outline">
-            <Share2 className="w-5 h-5 mr-2" />
-            Share Quote
-          </Button>
-          <Button onClick={() => {
-            const result = toggleFavoriteQuote(currentQuote);
-            setFavorites(result.favorites);
-            if (result.limitReached) toast({ title: "Favourites limit reached", description: "You can save up to 30 favourite quotes." });
-            else toast({ title: result.added ? "Added to favourites" : "Removed from favourites" });
-          }} size="lg" variant="outline">
-            <Heart className={"mr-2 h-5 w-5 " + (favorites.some((quote) => quote.text === currentQuote.text) ? "fill-current text-pink-500" : "")} />
-            {favorites.some((quote) => quote.text === currentQuote.text) ? "Saved" : "Favourite"}
-          </Button>
-          
-          {!showNavigation ? (
-            <Button onClick={seeMoreQuotes} size="lg" className="glow-pink" >
-              <Sparkles className="w-5 h-5 mr-2" />
-              See More Quotes
-            </Button>
-          ) : (
-            <>
-              <Button onClick={prevQuote} size="lg" variant="outline" disabled={currentIndex === 0}>
-                <ChevronLeft className="w-5 h-5 mr-1" />
-                Previous
-              </Button>
-              <Button onClick={nextQuote} size="lg" className="glow-pink group" >
-                Next
-                <ChevronRight className="w-5 h-5 ml-1" />
-              </Button>
-            </>
-          )}
-        </div>
 
-        {isOnline ? (
-          <div className="flex justify-center mt-4">
-            <RewardedAdButton
-              onReward={handleBonusQuoteReward}
-              onUnavailable={handleAdUnavailable}
-              disabled={allQuotes.length >= SESSION_CAP}
-              label={
-                allQuotes.length >= SESSION_CAP
-                  ? `Daily limit reached (${SESSION_CAP}/${SESSION_CAP})`
-                  : `Watch Ad for More Quotes (${allQuotes.length}/${SESSION_CAP})`
-              }
-            />
-          </div>
-        ) : (
-          <div className="flex justify-center mt-4">
-            <p className="text-xs text-muted-foreground italic">No internet connection. Turn on mobile data to watch ads for more quotes.</p>
-          </div>
-        )}
 
         {showNavigation && (
           <div className="text-center mt-8">
@@ -263,17 +260,7 @@ const Quotes = () => {
             </p>
           </div>
         )}
-        <div className="mt-8 flex justify-center gap-2 flex-wrap">
-          <Button variant={activeLibraryPanel === "history" ? "secondary" : "outline"} onClick={() => setActiveLibraryPanel(activeLibraryPanel === "history" ? null : "history")}>
-            <History className="mr-2 h-4 w-4" />History ({history.length})
-          </Button>
-          <Button variant={activeLibraryPanel === "favorites" ? "secondary" : "outline"} onClick={() => setActiveLibraryPanel(activeLibraryPanel === "favorites" ? null : "favorites")}>
-            <Bookmark className="mr-2 h-4 w-4" />Favourites ({favorites.length}/30)
-          </Button>
-          <Button variant={libraryOpen ? "secondary" : "outline"} aria-expanded={libraryOpen} onClick={() => setLibraryOpen((open) => !open)}>
-            <Search className="mr-2 h-4 w-4" />Quote Library
-          </Button>
-        </div>
+
         {activeLibraryPanel && (
           <Card className="mt-4 glass p-4">
             <h2 className="mb-3 font-semibold">{activeLibraryPanel === "history" ? "Recent quote history" : "Favourite quotes"}</h2>
@@ -342,7 +329,6 @@ const Quotes = () => {
         )}
 
       </div>
-      <p className="mt-5 text-center text-xs text-muted-foreground">Inspirational quotes provided by <a href="https://zenquotes.io/" target="_blank" rel="noreferrer" className="underline underline-offset-2">ZenQuotes</a>.</p>
       <BannerAd position="bottom" />
     </div>
   );
