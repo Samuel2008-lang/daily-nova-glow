@@ -22,8 +22,6 @@ import {
   type Quote,
 } from "@/lib/quote-state";
 
-const DAILY_QUOTE_LIMIT = 1;
-const REWARDED_QUOTE_COUNT = 1;
 const SESSION_CAP = 20;
 
 const Quotes = () => {
@@ -142,8 +140,6 @@ const Quotes = () => {
   const handleAdUnavailable = () => {
     toast({ title: "No bonus quote added", description: "Finish a rewarded ad to unlock one quote." });
   };
-
-  const seeMoreQuotes = () => setShowNavigation(true);
 
   const nextQuote = () => {
     const nextIdx = currentIndex + 1;
