@@ -252,7 +252,11 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
         let stateListener: { remove: () => Promise<void> };
         try {
           stateListener = await SpeechRecognition.addListener("listeningState", (data: { status?: "started" | "stopped" }) => {
-            if (finalizedRef.current || userStoppedRef.current) return;
+            if (finalizedRef.current) return;
+            if (userStoppedRef.current) {
+              if (data.status === "stopped") void finalize();
+              return;
+            }
             if (data.status === "started") {
               // Count only consecutive failed restarts; a successfully resumed
               // session must allow the user to pause and speak again later.
@@ -324,7 +328,7 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
     setIsProcessing(true);
     if (stopFallbackRef.current !== null) window.clearTimeout(stopFallbackRef.current);
     // Wait for the native plugin's stopped event so its final partial result can arrive.
-    stopFallbackRef.current = window.setTimeout(() => void finalize(), 1600);
+    stopFallbackRef.current = window.setTimeout(() => void finalize(), 3000);
     try {
       const { SpeechRecognition } = await import("@capacitor-community/speech-recognition");
       await SpeechRecognition.stop();
