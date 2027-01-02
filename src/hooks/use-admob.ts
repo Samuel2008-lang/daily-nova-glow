@@ -120,39 +120,23 @@ export const useAdMob = () => {
 
     try {
       const { AdMob } = await initializeAdMob();
-      const { RewardAdPluginEvents } = await import("@capacitor-community/admob");
-
-      return await new Promise((resolve) => {
-        let resolved = false;
-        const listeners: AdListener[] = [];
-        let timeout: number | null = null;
-        const settle = (result: "rewarded" | "dismissed" | "failed") => {
-          if (resolved) return;
-          resolved = true;
-          if (timeout !== null) window.clearTimeout(timeout);
-          listeners.splice(0).forEach((listener) => listener.remove());
-          resolve(result);
-        };
-
-        void (async () => {
-          try {
-            listeners.push(await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => settle("rewarded")));
-            listeners.push(await AdMob.addListener(RewardAdPluginEvents.Dismissed, () => settle("dismissed")));
-            listeners.push(await AdMob.addListener(RewardAdPluginEvents.FailedToLoad, () => settle("failed")));
-            listeners.push(await AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => settle("failed")));
-
-            timeout = window.setTimeout(() => settle("failed"), 60_000);
-            await AdMob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded });
-            const directReward = await AdMob.showRewardVideoAd();
-            if (directReward) settle("rewarded");
-          } catch (error) {
-            console.error("Failed to show rewarded ad:", error);
-            settle("failed");
-          }
-        })();
-      });
+      // The plugin's show promise resolves only after the reward is earned and
+      // rejects when the ad is dismissed before earning it. Use that single
+      // authoritative result so a Dismissed event cannot win a race against a
+      // reward that has already been earned.
+      await AdMob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded });
+      await AdMob.showRewardVideoAd();
+      return "rewarded";
     } catch (error) {
-      console.error("Failed to load AdMob plugin:", error);
+      const details = error && typeof error === "object"
+        ? error as { code?: unknown; message?: unknown }
+        : {};
+      const code = String(details.code ?? "");
+      const message = String(details.message ?? error ?? "");
+      if (code === "REWARDED_AD_CANCELLED" || message.includes("REWARDED_AD_CANCELLED")) {
+        return "dismissed";
+      }
+      console.error("Failed to show or complete rewarded ad:", error);
       return "failed";
     }
   }, []);
