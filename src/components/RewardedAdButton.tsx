@@ -39,7 +39,6 @@ export const RewardedAdButton = ({ onReward, onUnavailable, label = "Watch Ad fo
       if (result === "rewarded") {
         // Do not acknowledge the reward until the feature has actually committed it.
         await onReward();
-        toast({ title: "Reward unlocked!", description: "Your bonus quote is ready." });
       } else {
         // "dismissed" or "failed" — let the parent decide what to show.
         onUnavailable?.();
