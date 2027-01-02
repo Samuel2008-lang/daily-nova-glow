@@ -13,7 +13,8 @@ const INLINE = /(\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*[^*\n]+\*(?!\*)|~~[^~\n]+~
 const renderInline = (text: string, keyPrefix: string): ReactNode[] =>
   text.split(INLINE).filter(Boolean).map((part, i) => {
     const key = `${keyPrefix}-${i}`;
-    if (part.startsWith("__") && part.endsWith("__")) return <u key={key}>{part.slice(2, -2)}</u>;\n    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("__") && part.endsWith("__")) return <u key={key}>{part.slice(2, -2)}</u>;
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("*") && part.endsWith("*") && !part.startsWith("**")) return <strong key={key}>{part.slice(1, -1)}</strong>;
     if (part.startsWith("~~") && part.endsWith("~~")) return <s key={key} className="opacity-70">{part.slice(2, -2)}</s>;
     if (part.startsWith("_") && part.endsWith("_") && part.length > 2) return <em key={key}>{part.slice(1, -1)}</em>;
@@ -121,7 +122,8 @@ export const applyRichAction = (
 
   switch (action) {
     case "bold": return wrap("**");
-    case "italic": return wrap("_");\n    case "underline": return wrap("__");
+    case "italic": return wrap("_");
+    case "underline": return wrap("__");
     case "strike": return wrap("~~");
     case "bullet": return prefixLines(() => "- ");
     case "number": return prefixLines((i) => `${i + 1}. `);
@@ -191,6 +193,7 @@ export const activeRichActions = (value: string, selStart: number, selEnd: numbe
   };
   if (inside(/\*\*[^*\n]+\*\*/g)) active.push("bold");
   if (inside(/(?<!\w)_(?!\s)[^_\n]+?(?<!\s)_(?!\w)/g)) active.push("italic");
+  if (inside(/__[^_\n]+__/g)) active.push("underline");
   if (inside(/~~[^~\n]+~~/g)) active.push("strike");
   if (currentLine.startsWith("# ")) active.push("heading");
   if (/^[-*]\s/.test(currentLine)) active.push("bullet");
