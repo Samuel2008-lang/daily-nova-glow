@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
-import { playSound } from "@/lib/alarm-audio";
+import { prepareSoundPlayback, playSound } from "@/lib/alarm-audio";
 import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
 import { buildBrowserSpeechTranscript, buildSpeechInsertion, extractSpeechInsertion, NativeSpeechTranscriptAccumulator, selectLatestSpeechHypothesis, updateBrowserSpeechSegments, type BrowserSpeechSegment, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
@@ -170,6 +170,9 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
     if (isListening || isProcessing) return;
+    // Prime/resume audio while the tap is still a trusted user gesture. The
+    // actual start tone remains delayed until recognition has started.
+    prepareSoundPlayback();
     await dismissKeyboardBeforePermission();
     if (!confirmSpeechProcessingDisclosure()) return;
     initialContentRef.current = getCurrentTextRef.current?.() ?? "";
@@ -458,6 +461,9 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
 
   const startListening = useCallback(async (_autoEnhance: boolean = false, _context?: string) => {
     if (isListening || isProcessing) return;
+    // Prime/resume audio while the tap is still a trusted user gesture. The
+    // actual start tone remains delayed until recognition has started.
+    prepareSoundPlayback();
     if (!isSupported) {
       toast({ title: "Not supported", description: "Speech recognition is not supported in your browser.", variant: "destructive" });
       return;
