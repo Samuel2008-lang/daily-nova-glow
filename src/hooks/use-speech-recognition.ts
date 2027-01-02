@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Capacitor } from "@capacitor/core";
 import { recordingState } from "@/lib/recording-state";
+import { playSound } from "@/lib/alarm-audio";
 import { extractCorrections, getSpeechCorrections, isSafeSpeechCorrectionCandidate, recordSpeechCorrection } from "@/lib/speech-corrections";
 import { processSpeechText } from "../../packages/fsie/src/index";
 import { buildBrowserSpeechTranscript, buildSpeechInsertion, extractSpeechInsertion, NativeSpeechTranscriptAccumulator, selectLatestSpeechHypothesis, updateBrowserSpeechSegments, type BrowserSpeechSegment, type SpeechInsertion, type SpeechInsertionRange } from "@/lib/speech-insertion";
@@ -109,6 +110,8 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
   const userStoppedRef = useRef(false);
   const nativeTranscriptRef = useRef(new NativeSpeechTranscriptAccumulator());
   const finalizedRef = useRef(false);
+  const startTonePlayedRef = useRef(false);
+  const stopTonePlayedRef = useRef(false);
 
   const learnCorrections = useCallback(async (finalText: string) => {
     const pending = emittedRef.current;
@@ -156,6 +159,10 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       if (onResultAtRange) onResultAtRange(processed, range, initialText);
       else onResult(processed);
     }
+    if (!stopTonePlayedRef.current) {
+      stopTonePlayedRef.current = true;
+      playSound("gentle");
+    }
     capturedInsertionRangeRef.current = null;
     setIsListening(false);
     setIsProcessing(false);
@@ -190,6 +197,8 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
       }
 
       accumulatedRef.current = "";
+      startTonePlayedRef.current = false;
+      stopTonePlayedRef.current = false;
       nativeTranscriptRef.current.reset();
       restartAttemptsRef.current = 0;
       userStoppedRef.current = false;
@@ -213,6 +222,10 @@ const useNativeSpeechRecognition = (onResult: (text: string) => void, getCurrent
             partialResults: true,
             popup: false,
           });
+          if (!startTonePlayedRef.current) {
+            startTonePlayedRef.current = true;
+            playSound("gentle");
+          }
         } catch (error) {
           console.warn("Native speech session restart failed:", error);
           nativeTranscriptRef.current.endSession();
@@ -381,6 +394,8 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
   const getInsertionRangeRef = useRef(getInsertionRange);
   getInsertionRangeRef.current = getInsertionRange;
   const capturedInsertionRangeRef = useRef<{ start: number; end: number } | null>(null);
+  const startTonePlayedRef = useRef(false);
+  const stopTonePlayedRef = useRef(false);
 
   const learnCorrections = useCallback(async (finalText: string) => {
     const pending = emittedRef.current;
@@ -407,6 +422,10 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     setIsListening(false);
     recordingState.set(false);
     if (!text) {
+      if (!stopTonePlayedRef.current) {
+        stopTonePlayedRef.current = true;
+        playSound("gentle");
+      }
       setIsProcessing(false);
       capturedInsertionRangeRef.current = null;
       recognitionRef.current = null;
@@ -430,6 +449,10 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     if (onResultAtRange) onResultAtRange(finalText, range, initialText);
     else onResult(finalText);
     capturedInsertionRangeRef.current = null;
+    if (!stopTonePlayedRef.current) {
+      stopTonePlayedRef.current = true;
+      playSound("gentle");
+    }
     setIsProcessing(false);
   }, [onResult, onResultAtRange, toast]);
 
@@ -449,6 +472,8 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     completedBrowserSegmentsRef.current = [];
     latestTranscriptRef.current = "";
     emittedRef.current = [];
+    startTonePlayedRef.current = false;
+    stopTonePlayedRef.current = false;
     restartAttemptsRef.current = 0;
     userStoppedRef.current = false;
     fatalErrorRef.current = false;
@@ -463,6 +488,10 @@ const useWebSpeechRecognition = (onResult: (text: string) => void, getCurrentTex
     recognition.lang = getSpeechRecognitionLanguage(typeof navigator !== "undefined" ? navigator.language : undefined);
 
     recognition.onstart = () => {
+      if (!startTonePlayedRef.current) {
+        startTonePlayedRef.current = true;
+        playSound("gentle");
+      }
       setIsListening(true);
       recordingState.set(true);
       recognitionRef.current = recognition;
