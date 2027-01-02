@@ -334,7 +334,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             placeholder="Title"
             value={noteTopic}
             onChange={(e) => setNoteTopic(e.target.value)}
-            className="mb-3 bg-transparent border-0 border-b border-border/30 rounded-none px-0 text-xl font-semibold focus-visible:ring-0 focus-visible:border-primary"
+            className="mb-3 bg-transparent border-0 rounded-none px-0 text-xl font-semibold focus-visible:ring-0"
           />
           <Input
             ref={noteTagRef}
