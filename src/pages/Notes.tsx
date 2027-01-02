@@ -204,6 +204,12 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     setViewMode('write');
   };
 
+  const closeSelectedNote = () => {
+    setViewMode("closed");
+    setSelectedNote(null);
+    setSelectedDate(new Date());
+  };
+
   useEffect(() => {
     const entryId = new URLSearchParams(window.location.search).get("entry");
     if (!entryId) return;
@@ -220,10 +226,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
     persistNotes(updatedNotes);
     if (!nddSandbox) haptics.warning();
     toast({ title: "Note deleted", description: "Your note has been removed." });
-    if (selectedNote?.id === noteId) {
-      setViewMode('closed');
-      setSelectedNote(null);
-    }
+    if (selectedNote?.id === noteId) closeSelectedNote();
   };
 
   const shareNote = async () => {
@@ -266,7 +269,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
                 <Edit2 className="w-4 h-4 mr-2" />
                 Edit
               </Button>
-              <Button variant="ghost" onClick={() => { setViewMode('closed'); setSelectedNote(null); }}>
+              <Button variant="ghost" onClick={closeSelectedNote}>
                 <X className="w-4 h-4 mr-2" />
                 Close
               </Button>
