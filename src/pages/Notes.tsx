@@ -342,18 +342,18 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
             onChange={(e) => setNoteTag(e.target.value)}
             className="mb-3 bg-background/50"
           />
-          <div className="flex items-center justify-between mb-2">
-            {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={() => (isListening ? stopListening() : startNoteSpeech())} className={isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary"} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
+          <div className="relative flex-1 min-h-0">
+            <Textarea ref={noteEditorRef} onFocus={() => { noteSpeechTargetRef.current = "content"; }}
+              aria-label="Note content"
+              placeholder="Write your notes..."
+              value={noteContent}
+              onChange={(e) => setNoteContent(e.target.value)}
+              className="h-full w-full resize-none bg-transparent border-0 px-0 pr-12 text-base leading-relaxed focus-visible:ring-0"
+            />
+            {isSupported && <Button size="icon" variant="ghost" disabled={isProcessing} onClick={() => (isListening ? stopListening() : startNoteSpeech())} className={"absolute right-0 top-0 z-10 " + (isListening ? "animate-pulse-glow text-primary" : "text-muted-foreground hover:text-primary")} aria-label={isListening ? "Stop voice input" : isProcessing ? "Processing voice input" : "Start voice input"}>
               {isProcessing ? <LoaderCircle className="w-5 h-5 animate-spin" /> : isListening ? <Square className="w-4 h-4 fill-current" /> : <Mic className="w-5 h-5" />}
             </Button>}
           </div>
-          <Textarea ref={noteEditorRef} onFocus={() => { noteSpeechTargetRef.current = "content"; }}
-            aria-label="Note content"
-            placeholder="Write your note..."
-            value={noteContent}
-            onChange={(e) => setNoteContent(e.target.value)}
-            className="flex-1 resize-none bg-transparent border-0 px-0 text-base leading-relaxed focus-visible:ring-0"
-          />
           {isProcessing && <div role="status" aria-live="polite" className="flex items-center gap-2 px-3 py-2 mb-2 bg-primary/10 rounded-lg shrink-0"><LoaderCircle className="w-4 h-4 animate-spin text-primary" /><span className="text-xs text-primary font-medium">Processing speech…</span></div>}
           {isListening && (
             <div className="flex items-center gap-2 px-3 py-2 mb-2 bg-primary/10 rounded-lg shrink-0">
