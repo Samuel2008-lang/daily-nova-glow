@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { applyRichAction, continueListOnEnter, activeRichActions, plainText } from "./rich-text";
-import { markdownToHtml } from "./rich-text-html";
+import { markdownToHtml, htmlToMarkdown } from "./rich-text-html";
 
 describe("applyRichAction", () => {
   test("bold with no selection inserts empty markers, not placeholder text", () => {
@@ -27,7 +27,7 @@ describe("applyRichAction", () => {
     expect(res.text).toBe("hello world");
   });
 
-  test("italic toggles off without eating neighbouring text", () => {
+  test("underline wraps and toggles off selected text", () => {\n    const wrapped = applyRichAction("note words end", 5, 10, "underline");\n    expect(wrapped.text).toBe("note __words__ end");\n    expect(applyRichAction(wrapped.text, 7, 12, "underline").text).toBe("note words end");\n  });\n\n  test("italic toggles off without eating neighbouring text", () => {
     const wrapped = applyRichAction("note _thing_ end", 5, 12, "italic");
     expect(wrapped.text).toBe("note thing end");
   });
@@ -83,7 +83,7 @@ describe("continueListOnEnter", () => {
 });
 
 describe("activeRichActions", () => {
-  test("detects bold markers around the caret", () => {
+  test("detects underline markers around the caret", () => {\n    expect(activeRichActions("a __b__ c", 4, 4)).toContain("underline");\n  });\n\n  test("detects bold markers around the caret", () => {
     expect(activeRichActions("a **b** c", 6, 6)).toContain("bold");
   });
 
@@ -109,7 +109,7 @@ describe("plainText", () => {
     const out = plainText("# Title\n**bold** and _ital_ and ~~gone~~\n- bullet\n1. first");
     expect(out).toContain("Title");
     expect(out).toContain("bold");
-    expect(out).toContain("ital");
+    expect(out).toContain("ital");\n    expect(plainText("__under__")).toBe("under");
     expect(out).toContain("gone");
     expect(out).toContain("• bullet");
     expect(out).toContain("first");
@@ -125,3 +125,4 @@ describe("legacy reminder bold formatting", () => {
     expect(markdownToHtml("*bold*")).toBe("<div><b>bold</b></div>");
   });
 });
+\n\ndescribe("underline memo persistence", () => {\n  test("round-trips underline through the visual editor format", () => {\n    const root = document.createElement("div");\n    root.innerHTML = markdownToHtml("Keep __this__ underlined");\n    expect(root.innerHTML).toBe("Keep <u>this</u> underlined");\n    expect(markdownToHtml(htmlToMarkdown(root))).toBe(root.innerHTML);\n  });\n});\n
