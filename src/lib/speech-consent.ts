@@ -1,7 +1,7 @@
 export const SPEECH_DISCLOSURE_KEY = "dailynova_speech_processing_disclosure_v1";
 
 export const SPEECH_DISCLOSURE_MESSAGE =
-  "Your device's speech service turns your voice into text. Audio may be processed by that service; Daily Nova does not control how it handles audio. Continue?";
+  "Daily Nova uses your device's speech service to turn voice into text. Audio may be handled by that service. Continue?";
 
 type ConsentStorage = Pick<Storage, "getItem" | "setItem">;
 
