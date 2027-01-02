@@ -8,7 +8,7 @@ Verification status: **Automated CI passed** on source commit `c939a66b48225d3e2
 
 ## 2027-01-02 — Active repair pass (latest branch head)
 
-Current source head before this documentation update: `631235c10270e281826042fe6208dc1a000a8fb8`. All source changes are on `setup/development-workspaces`; `main` and `lovable/nova-development` remain untouched.
+Latest verified app/source commit: `c939a66b48225d3e222234280ada13a0a2523d16`. All source changes are on `setup/development-workspaces`; `main` and `lovable/nova-development` remain untouched.
 
 Committed:
 - Notes, Diary and Journal microphones are inside their writing areas; Notes Title has no microphone.
