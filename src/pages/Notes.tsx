@@ -126,6 +126,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
       description: `"${topic}" has been saved.`,
     });
     setViewMode('closed');
+    setSelectedDate(new Date());
     setNoteTopic("");
     setNoteContent("");
     setNoteTag("");
@@ -373,7 +374,7 @@ const Notes = ({ nddSandbox = false }: { nddSandbox?: boolean }) => {
         >
           <Button
             variant="outline"
-            onClick={() => { setViewMode('closed'); setSelectedNote(null); setNoteTopic(""); setNoteContent(""); setNoteTag(""); }}
+            onClick={() => { setViewMode('closed'); setSelectedNote(null); setSelectedDate(new Date()); setNoteTopic(""); setNoteContent(""); setNoteTag(""); }}
             className="flex-1"
           >
             Cancel
