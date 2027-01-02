@@ -73,7 +73,8 @@ const VisualMemoEditor = ({ value, onChange, placeholder, autoFocus, className =
     const block = String(document.queryCommandValue("formatBlock") || "").toLowerCase();
     setActive({
       bold: document.queryCommandState("bold") && !/h\d/.test(block),
-      italic: document.queryCommandState("italic"),\n      underline: document.queryCommandState("underline"),
+      italic: document.queryCommandState("italic"),
+      underline: document.queryCommandState("underline"),
       strike: document.queryCommandState("strikeThrough"),
       heading: /h\d/.test(block),
       list: document.queryCommandState("insertUnorderedList") || document.queryCommandState("insertOrderedList"),
@@ -230,7 +231,8 @@ const VisualMemoEditor = ({ value, onChange, placeholder, autoFocus, className =
       />
       <div className="mt-2 inline-flex items-center gap-1 rounded-xl border border-border/40 bg-muted/20 p-1">
         <button type="button" aria-label="Bold" className={btn(active.bold)} onMouseDown={keep} onClick={() => inline("bold")}><Bold className="w-4 h-4" /></button>
-        <button type="button" aria-label="Italic" className={btn(active.italic)} onMouseDown={keep} onClick={() => inline("italic")}><Italic className="w-4 h-4" /></button>\n        <button type="button" aria-label="Underline" className={btn(active.underline)} onMouseDown={keep} onClick={() => inline("underline")}><Underline className="w-4 h-4" /></button>
+        <button type="button" aria-label="Italic" className={btn(active.italic)} onMouseDown={keep} onClick={() => inline("italic")}><Italic className="w-4 h-4" /></button>
+        <button type="button" aria-label="Underline" className={btn(active.underline)} onMouseDown={keep} onClick={() => inline("underline")}><Underline className="w-4 h-4" /></button>
         <button type="button" aria-label="Strikethrough" className={btn(active.strike)} onMouseDown={keep} onClick={() => inline("strikeThrough")}><Strikethrough className="w-4 h-4" /></button>
         <button type="button" aria-label="Heading" className={btn(active.heading)} onMouseDown={keep} onClick={heading}><Heading className="w-4 h-4" /></button>
         <Popover open={listOpen} onOpenChange={setListOpen}>
