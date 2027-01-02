@@ -11,7 +11,8 @@ const inlineToHtml = (s: string) =>
     .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
     .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<b>$2</b>")
     .replace(/~~([^~\n]+)~~/g, "<s>$1</s>")
-    .replace(/(^|[^\w])_(?!\s)([^_\n]+?)_(?!\w)/g, "$1<i>$2</i>");
+    .replace(/__([^_\n]+)__/g, "<u>$1</u>")
+    .replace(/(^|[^\w_])_(?!\s)([^_\n]+?)_(?!\w)/g, "$1<i>$2</i>");
 
 const lineList = (line: string): { style: ListStyle; text: string } | null => {
   let m = line.match(/^\d+\.\s+(.*)$/);
