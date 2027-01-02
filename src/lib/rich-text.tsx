@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from "react";
  * Memos are stored as plain text with markdown-ish markers so they stay
  * searchable, notification-friendly and safe (no HTML is ever rendered).
  *
- * Supported: **bold**, _italic_, ~~strike~~, `- ` bullets, `1. ` numbers, `# ` heading.
+ * Supported: **bold**, __underline__, _italic_, ~~strike~~, `- ` bullets, `1. ` numbers, `# ` heading.
  */
 
 const INLINE = /(\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*[^*\n]+\*(?!\*)|~~[^~\n]+~~|(?<!\w)_(?![_\s])[^_\n]+?(?<!\s)_(?!\w))/g;
@@ -68,6 +68,7 @@ export const plainText = (text: string) =>
     .replace(/\*\*([^*\n]+)\*\*/g, "$1")
     .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "$1")
     .replace(/~~([^~\n]+)~~/g, "$1")
+    .replace(/__([^_\n]+)__/g, "$1")
     .replace(/(?<!\w)_([^_\n]+)_(?!\w)/g, "$1")
     .replace(/^#\s+/gm, "")
     .replace(/^[-*]\s+/gm, "• ");
