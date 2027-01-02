@@ -64,7 +64,8 @@ const inlineFromNode = (node: Node): string => {
   let out = inner;
   const tag = node.tagName;
   if (tag === "S" || tag === "STRIKE" || tag === "DEL" || st.textDecoration.includes("line-through")) out = `~~${out}~~`;
-  if (tag === "U" || st.textDecoration.includes("underline")) out = `__${out}__`;\n  if (tag === "I" || tag === "EM" || st.fontStyle === "italic") out = `_${out}_`;
+  if (tag === "U" || st.textDecoration.includes("underline")) out = `__${out}__`;
+  if (tag === "I" || tag === "EM" || st.fontStyle === "italic") out = `_${out}_`;
   if (tag === "B" || tag === "STRONG" || st.fontWeight === "bold" || Number(st.fontWeight) >= 600) out = `**${out}**`;
   return out;
 };
