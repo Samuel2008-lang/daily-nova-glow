@@ -328,6 +328,35 @@ const NddDiagnosticsHost = () => {
     </div>
   );
 };
+const NativeBackNavigation = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routeStack = useRef<string[]>([location.pathname]);
+
+  useEffect(() => {
+    const stack = routeStack.current;
+    if (stack[stack.length - 1] !== location.pathname) {
+      const previousIndex = stack.lastIndexOf(location.pathname);
+      if (previousIndex >= 0) stack.splice(previousIndex + 1);
+      else stack.push(location.pathname);
+    }
+
+    const handleHardwareBack = () => {
+      if (location.pathname === "/") return;
+      if (routeStack.current.length > 1) {
+        routeStack.current.pop();
+        navigate(routeStack.current[routeStack.current.length - 1] || "/", { replace: true });
+      } else {
+        navigate("/", { replace: true });
+      }
+    };
+    window.addEventListener("dailynova:hardware-back", handleHardwareBack);
+    return () => window.removeEventListener("dailynova:hardware-back", handleHardwareBack);
+  }, [location.pathname, navigate]);
+
+  return null;
+};
+
 const AppChrome = ({ nddExclusive }: { nddExclusive: boolean }) => {
   const location = useLocation();
   if (nddExclusive) return null;
@@ -581,7 +610,7 @@ const App = () => {
         <Sonner />
         <StorageIssueNotifier />
         <BrowserRouter>
-          <NddExclusiveRouteGuard active={nddExclusive} />
+          <NddExclusiveRouteGuard active={nddExclusive} />\n          <NativeBackNavigation />
           <AppChrome nddExclusive={nddExclusive} />
           {/* Keep the lazy-loaded diagnostics controller in its own Suspense
               boundary so lazy feature routes cannot hide/unmount the runner. */}
