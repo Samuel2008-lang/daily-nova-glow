@@ -4,7 +4,7 @@ Last updated: 2027-01-02
 Repository: Samuel2008-lang/daily-nova-glow
 Active branch: `setup/development-workspaces`
 Milestone: **Engineering Stage 5A voice / Stage 5B NDD / NDD Stage A**
-Verification status: **Not fully verified.** The previous CI run (53232191102) produced a valid, signature-verified debug APK but failed overall because six browser-test executions (two distinct stale assertions across desktop/mobile) expected outdated UI copy. Those test assertions have been updated. Latest CI run **53233216873** and Cloudflare Preview run **53233216850** are in progress. Physical S20 Ultra testing and actual AdMob test-device registration remain required.
+Verification status: **Automated CI passed** on source commit `c939a66b48225d3e222234280ada13a0a2523d16`: 72 browser smoke tests passed, unit tests passed, ESLint completed with 0 errors (15 warnings), production web build succeeded, Android native Java compilation succeeded, and debug APK package/signature checks succeeded. Cloudflare Pages Preview succeeded. Physical S20 Ultra acceptance testing and AdMob test-device registration remain outstanding.
 
 ## 2027-01-02 — Active repair pass (latest branch head)
 
@@ -21,13 +21,14 @@ Committed:
 - Browser/unit test expectations updated to match current speech-disclosure wording and Notes body placeholder.
 
 Outstanding validation / device-dependent work:
-- Confirm all CI jobs pass, including browser smoke tests, unit tests, lint, web build, Android native compilation and APK assembly.
+- Automated CI verification is complete for source commit `c939a66b48225d3e222234280ada13a0a2523d16`: 72 browser tests passed; unit tests, lint (0 errors / 15 warnings), production web build, Android Java compilation and APK verification all succeeded. Cloudflare Preview succeeded.
 - Verify saved/reopened bold, italic and underline formatting on web and Android.
 - Verify calendar selected-date reset and month arrows on device.
 - Verify microphone placement, start/stop sounds, processing indicator, and transcription across all dictation locations on the S20 Ultra. Far-field/public-address speech recognition depends on microphone distance, noise and provider capabilities; perfect accuracy cannot be promised.
 - Reproduce intermittent navigation/panel disappearance before changing shared layout/state code.
 - Register the S20 Ultra as an AdMob test device using its actual SDK test-device ID; do not invent one or use live ads as a substitute for test ads.
 - Verify a completed rewarded ad grants exactly one bonus quote on the registered test device.
+- Latest debug APK artifact: `daily-nova-debug-apk` (GitHub artifact ID `18438864944`, generated 2027-01-02, expires 2027-01-16); it is an artifact ZIP containing the installable APK.
 - Keep local-first/privacy constraints and TDD/CDD/BDD. No production deployment, release, or merge to `main` without explicit permission.
 
 ## Read first / continuation
