@@ -23,6 +23,28 @@ public class MainActivity extends BridgeActivity {
         routeToDiagnosticsIfRequested(intent);
     }
 
+
+    @Override
+    public void onBackPressed() {
+        if (getBridge() == null || getBridge().getWebView() == null) {
+            super.onBackPressed();
+            return;
+        }
+        getBridge().getWebView().evaluateJavascript("window.location.pathname", value -> {
+            String route = value == null ? "/" : value.replace("\\"", "");
+            if (route.isEmpty() || "/".equals(route)) {
+                finish();
+                return;
+            }
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().evaluateJavascript(
+                    "window.dispatchEvent(new Event('dailynova:hardware-back'));",
+                    null
+                );
+            }
+        });
+    }
+
     private void routeToDiagnosticsIfRequested(Intent intent) {
         if (intent == null || !"/__developer/diagnostics".equals(intent.getStringExtra("dailyNovaRoute"))) return;
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
