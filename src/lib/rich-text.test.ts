@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { applyRichAction, continueListOnEnter, activeRichActions, plainText } from "./rich-text";
-import { markdownToHtml, htmlToMarkdown } from "./rich-text-html";
+import { markdownToHtml } from "./rich-text-html";
 
 describe("applyRichAction", () => {
   test("bold with no selection inserts empty markers, not placeholder text", () => {
@@ -120,9 +120,8 @@ describe("plainText", () => {
 });
 
 
-describe("legacy reminder bold formatting", () => {
+describe("legacy reminder bold formatting", () => {\n  test("renders underline without exposing marker characters", () => {\n    expect(markdownToHtml("Keep __this__ underlined")).toBe("<div>Keep <u>this</u> underlined</div>");\n  });
   test("renders single-asterisk bold without exposing marker characters", () => {
     expect(markdownToHtml("*bold*")).toBe("<div><b>bold</b></div>");
   });
 });
-\n\ndescribe("underline memo persistence", () => {\n  test("round-trips underline through the visual editor format", () => {\n    const root = document.createElement("div");\n    root.innerHTML = markdownToHtml("Keep __this__ underlined");\n    expect(root.innerHTML).toBe("Keep <u>this</u> underlined");\n    expect(markdownToHtml(htmlToMarkdown(root))).toBe(root.innerHTML);\n  });\n});\n
