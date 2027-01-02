@@ -160,7 +160,7 @@ export function ensureDailyQuoteForToday(): Quote[] {
     if (window.localStorage.getItem(QUOTES_DATE_KEY) === today) {
       const raw = window.localStorage.getItem(ALL_QUOTES_KEY);
       const parsed: unknown = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(parsed) && parsed.length > 0) return uniqueQuotes(parsed as Quote[]).slice(0, 5);
+      if (Array.isArray(parsed) && parsed.length > 0) return uniqueQuotes(parsed as Quote[]).slice(0, 20);
     }
   } catch {
     // Replace malformed or stale daily state with a fresh local quote.
