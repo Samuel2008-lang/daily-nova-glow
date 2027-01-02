@@ -20,6 +20,19 @@ let ctx: AudioContext | null = null;
 let stopCurrent: (() => void) | null = null;
 let vibTimer: number | null = null;
 
+/** Resume the Web Audio context synchronously from a user gesture before async permission/provider work. */
+export const prepareSoundPlayback = (): void => {
+  try {
+    if (typeof window === "undefined") return;
+    const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    ctx = ctx || new AC();
+    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+  } catch {
+    // Audio is optional; recording must remain usable if the browser blocks it.
+  }
+};
+
 export const stopSound = () => {
   stopCurrent?.();
   stopCurrent = null;
