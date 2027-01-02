@@ -28,7 +28,7 @@ test.describe("UI Polish — Stage 5A minor quirks", () => {
     await page.goto("/notes");
     await page.getByRole("button", { name: /new note/i }).click();
     await expect(page.getByRole("textbox", { name: "Note topic" })).toHaveAttribute("placeholder", "Title");
-    await expect(page.getByRole("textbox", { name: "Note content" })).toHaveAttribute("placeholder", "Write your note...");
+    await expect(page.getByRole("textbox", { name: "Note content" })).toHaveAttribute("placeholder", "Write your notes...");
     await expect(page.getByRole("heading", { name: "Start writing" })).toHaveCount(0);
   });
 
