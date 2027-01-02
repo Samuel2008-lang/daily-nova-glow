@@ -4,25 +4,30 @@
 
 ## 2027-01-02 — Active repair pass (latest branch head)
 
-Current branch head: `b0224d4c7d2c289094cf12c585d3c1c229d65b64`. All changes below are on `setup/development-workspaces`; `main` and `lovable/nova-development` were not changed.
+Current branch head: `631235c10270e281826042fe6208dc1a000a8fb8`. All changes are on `setup/development-workspaces`; `main` and `lovable/nova-development` were not changed.
 
-Committed in this pass:
-- Notes, Diary and Journal dictation controls were repositioned inside the writing area; Notes Title remains separate from the mic.
-- Quotes page actions were consolidated into a top-right overflow menu; the ZenQuotes attribution line was removed; the visible session allowance is now 20.
-- Tasks rich-text editor now has an underline toolbar control, and underline markers are converted to/from editor HTML and rendered by the rich-text display layer. Regression tests were added for underline formatting.
-- Android hardware Back now sends non-root routes through an in-app route stack; at the root, the native Activity finishes normally.
-- Calendar month arrows are fully visible when enabled and dim when disabled. Closing a note resets the selected calendar date.
-- Rewarded ad requests now await AdMob initialization, have a bounded 60-second timeout, and no longer show duplicate success toasts.
-- Android dictation finalizes on the provider's stopped event, with a longer fallback; the duplicate keyboard-blur call was removed and the disclosure text shortened.
+Committed and confirmed in source:
+- Notes, Diary and Journal dictation controls are positioned inside the writing area; Notes Title remains separate from the microphone.
+- Quotes actions are consolidated in a top-right overflow menu; the ZenQuotes attribution was removed; daily session allowance is 20.
+- Tasks memo formatting supports bold, italic, underline, strikethrough, headings and lists; underline has a toolbar action and display renderer.
+- Android hardware Back uses the in-app route stack; at the root, MainActivity exits normally.
+- Notes calendar close resets selected date; calendar navigation buttons use visible enabled/disabled states.
+- Rewarded-ad flow awaits AdMob initialization, listens for reward/dismiss/failure events and times out safely.
+- Speech recognition uses replaceable interim hypotheses and pause-separated native/browser segments. A one-time sound was added at recording start and after processing completes.
+- Browser/unit test expectations were aligned with the current speech disclosure and agreed Notes placeholder.
 
-Not yet verified: the new code has not completed runner-backed CI, Android Java compilation, web build, lint, or browser/device acceptance. GitHub Actions run **53231824791** (Daily Nova CI, run 1706) is in progress; it includes web/unit/lint/build checks, Android native compilation, and the configured debug-APK job. Cloudflare Preview run **53231824779** is queued. Do not treat either as passed until completed and inspect the results.
+Verification:
+- Previous CI run **53232191102** successfully built and signature-verified a debug APK, but its overall CI failed because browser tests asserted old copy: speech disclosure expected “processed” instead of current “handled”, and Notes expected “Write your note...” instead of “Write your notes...”. Those test expectations were corrected.
+- Latest CI run **53233216873** and Cloudflare Preview run **53233216850** are in progress. Do not claim CI/build/test success until all jobs finish and their results are inspected.
+- The debug APK artifact from run 53232191102 exists, but it predates the latest test and recording-sound commits. Do not distribute it as the final repaired APK.
 
 Still requires separate evidence or a user/device step:
-- Actual far-field/loudspeaker speech recognition quality and microphone sound behaviour across all recording locations. The recognizer cannot guarantee accurate transcription in noisy/distant acoustic conditions.
-- AdMob test-device registration for the Samsung phone: its actual test-device ID is not available in repository data, so do not invent or hardcode one. Until registered, do not treat live ad behaviour as a safe test.
-- Intermittent navigation/panel disappearance needs reproduction evidence before a safe root-cause fix can be claimed.
-- Verify calendar selection behaviour and rich-text save/reopen in browser and Android.
-- Update this section after CI/preview results; preserve CDD, CDD and BDD. No merge to `main` or production release.
+- Test the start/stop recording sounds and stable microphone placement on the Samsung S20 Ultra; recognition accuracy for distant/public-address speech cannot be guaranteed by software alone.
+- AdMob test-device registration requires the actual test-device ID from the Samsung device; do not invent or hardcode one. Do not treat live-ad behaviour as safe testing until the device is registered.
+- Reproduce the intermittent navigation/panel disappearance before claiming a root-cause fix.
+- Verify calendar selection and rich-text formatting through save/reopen, especially on Android.
+- Confirm rewarded-ad delivery and reward callback on a registered test device.
+- Keep TDD/CDD/BDD practices. Do not merge to `main`, publish, release, or deploy to production without explicit permission.
 
 ## Resume instruction
 When the user says **“continue”**, do not ask them to explain Daily Nova again. Read this file, then `DEVELOPMENT_STATUS.md` and `docs/NDD_IMPLEMENTATION_PLAN.md`. Inspect the live GitHub branch head and its workflow runs, then continue with the first unfinished task in the status file. The repository is the source of truth, not an old chat summary.
